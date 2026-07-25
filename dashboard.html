@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Performance Dashboard — Say It Social</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --navy:#0B1220;--navy2:#111827;--surface:#161E30;--surface2:#1E2A42;
+  --blue:#1E6FFF;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#E8EDF8;--muted:#6B7A99;--muted2:#3A4560;--white:#fff;
+  --green:#22C55E;--amber:#F5A623;--red:#EF4444;--purple:#A78BFA;--cyan:#06B6D4;
+  --radius:12px;--radius-sm:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
+
+/* ── NAV ── */
+.topnav{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:58px;background:var(--navy2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;gap:12px}
+.nav-left{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);flex-shrink:0}
+.nav-logo{font-size:20px}
+.nav-title{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:var(--white);letter-spacing:-.01em}
+.nav-sub{font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.nav-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nav-pill{font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--muted);text-decoration:none;transition:all .15s;white-space:nowrap}
+.nav-pill:hover,.nav-pill.active{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* ── PAGE ── */
+.page{max-width:1280px;margin:0 auto;padding:28px 24px 60px}
+
+/* ── HERO ── */
+.hero{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:28px;flex-wrap:wrap}
+.hero-left .eyebrow{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--blue);font-weight:600;margin-bottom:6px}
+.hero-left h1{font-family:'Syne',sans-serif;font-weight:800;font-size:26px;color:var(--white);letter-spacing:-.02em}
+.hero-left p{font-size:13px;color:var(--muted);margin-top:5px}
+.hero-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctrl-select{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:8px 12px;color:var(--text);font-size:12px;font-family:'Inter',sans-serif;outline:none;cursor:pointer;font-weight:500}
+.ctrl-select:focus{border-color:var(--blue)}
+.btn-refresh{background:var(--blue);border:none;color:#fff;border-radius:var(--radius-sm);padding:8px 16px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;display:flex;align-items:center;gap:6px;transition:opacity .15s}
+.btn-refresh:hover{opacity:.85}
+.btn-refresh.loading{opacity:.6;pointer-events:none}
+
+/* ── AGENCY SUMMARY STRIP ── */
+.summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:28px}
+.sum-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
+.sum-card .label{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.sum-card .value{font-family:'Syne',sans-serif;font-weight:800;font-size:26px;color:var(--white);line-height:1}
+.sum-card .sub{font-size:11px;color:var(--muted);margin-top:4px}
+.sum-card .trend{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;margin-top:4px}
+.trend.up{color:var(--green)}
+.trend.down{color:var(--red)}
+.trend.flat{color:var(--muted)}
+
+/* ── SECTION HEADS ── */
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:28px 0 14px;flex-wrap:wrap}
+.sec-head h2{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--white)}
+.sec-head .sec-sub{font-size:12px;color:var(--muted)}
+
+/* ── CLIENT GRID ── */
+.client-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-bottom:28px}
+
+/* ── CLIENT PERFORMANCE CARD ── */
+.perf-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.perf-card-header{padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
+.perf-avatar{width:38px;height:38px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:13px;color:#fff;flex-shrink:0}
+.perf-client-name{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:var(--white)}
+.perf-month{font-size:11px;color:var(--muted);margin-top:1px}
+.perf-status{margin-left:auto;font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.04em}
+.ps-good{background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.2)}
+.ps-warn{background:rgba(245,166,35,.12);color:var(--amber);border:1px solid rgba(245,166,35,.2)}
+.ps-none{background:rgba(107,122,153,.1);color:var(--muted);border:1px solid var(--border)}
+
+/* metrics grid inside card */
+.metrics-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--border)}
+.metric-cell{background:var(--surface);padding:12px 14px}
+.metric-cell .mlabel{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.metric-cell .mval{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;color:var(--white);line-height:1}
+.metric-cell .mval.empty{font-size:14px;color:var(--muted2)}
+.metric-cell .mtrend{font-size:10px;font-weight:600;margin-top:3px;display:flex;align-items:center;gap:3px}
+.mtrend.up{color:var(--green)}
+.mtrend.down{color:var(--red)}
+.mtrend.flat{color:var(--muted)}
+
+/* platform tabs inside card */
+.plat-tabs{display:flex;gap:0;border-bottom:1px solid var(--border)}
+.plat-tab{flex:1;padding:8px 0;text-align:center;font-size:10px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;letter-spacing:.04em;text-transform:uppercase}
+.plat-tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+/* no data state */
+.no-data{padding:32px 16px;text-align:center;color:var(--muted)}
+.no-data .nd-icon{font-size:28px;margin-bottom:8px}
+.no-data .nd-text{font-size:12px}
+.no-data .nd-link{display:inline-block;margin-top:8px;font-size:11px;color:var(--blue);text-decoration:none}
+.no-data .nd-link:hover{text-decoration:underline}
+
+/* ── TREND CHART AREA ── */
+.chart-area{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px;margin-bottom:28px}
+.chart-area h3{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:var(--white);margin-bottom:4px}
+.chart-area .chart-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+.chart-controls{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.chart-ctrl{font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s}
+.chart-ctrl.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.chart-wrap{position:relative;height:220px}
+
+/* ── ATTENTION TABLE ── */
+.attn-table{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:28px}
+.attn-table-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.attn-table-head h3{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:var(--white)}
+.attn-table-head span{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:10px 18px;text-align:left;border-bottom:1px solid var(--border);background:var(--navy2)}
+td{font-size:12px;padding:11px 18px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.td-client{display:flex;align-items:center;gap:8px}
+.td-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.td-num{font-family:'Syne',sans-serif;font-weight:700}
+.td-trend{font-size:10px;font-weight:700}
+
+/* ── LOADING ── */
+.loading-state{text-align:center;padding:60px 24px;color:var(--muted)}
+.spinner{width:28px;height:28px;border:3px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 18px;font-size:13px;color:var(--white);z-index:999;transform:translateY(80px);opacity:0;transition:all .25s;pointer-events:none}
+.toast.show{transform:translateY(0);opacity:1}
+
+@media(max-width:700px){.client-grid{grid-template-columns:1fr}.summary-strip{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<!-- FIRESTORE MODULE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const app = initializeApp({
+  apiKey:"AIzaSyB54GIV9wfMaHqBs5Hy9Cy10Gu9kCqG33U",
+  authDomain:"sayitsocial-calendar.firebaseapp.com",
+  projectId:"sayitsocial-calendar",
+  storageBucket:"sayitsocial-calendar.firebasestorage.app",
+  messagingSenderId:"232081824561",
+  appId:"1:232081824561:web:0131d5e91d96ce8ea9ae10"
+});
+const db = getFirestore(app);
+
+window._loadAllReports = async (clients) => {
+  const result = {};
+  await Promise.all(clients.map(async c => {
+    try {
+      const snap = await getDocs(collection(db,"reports",c.id,"months"));
+      const months = {};
+      snap.forEach(d => months[d.id] = d.data());
+      result[c.id] = months;
+    } catch(e) { result[c.id] = {}; }
+  }));
+  return result;
+};
+
+// Signal to main script that Firestore is ready
+window._firestoreReady = true;
+if(window._onFirestoreReady) window._onFirestoreReady();
+</script>
+
+<!-- NAV -->
+<div class="topnav">
+  <a class="nav-left" href="index.html" style="text-decoration:none;">
+    <div class="nav-logo">📈</div>
+    <div>
+      <div class="nav-title">Say It Social</div>
+      <div class="nav-sub">Performance Dashboard</div>
+    </div>
+  </a>
+  <div class="nav-right">
+    <a class="nav-pill" href="index.html">🏠 Client Hub</a>
+    <a class="nav-pill" href="tasks.html">✅ Tasks</a>
+    <a class="nav-pill" href="briefs.html">✍️ Briefs</a>
+    <a class="nav-pill active" href="dashboard.html">📈 Dashboard</a>
+    <a class="nav-pill" href="reports.html">📊 Reports</a>
+    <a class="nav-pill" href="leads.html">📋 Leads</a>
+    <a class="nav-pill" href="team.html">👥 Team</a>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-left">
+      <div class="eyebrow">Say It Social · Agency View</div>
+      <h1>Performance Dashboard</h1>
+      <p>All clients. All platforms. One view. Data pulled from Reports Hub.</p>
+    </div>
+    <div class="hero-controls">
+      <select class="ctrl-select" id="monthPicker"></select>
+      <select class="ctrl-select" id="platformPicker">
+        <option value="combined">All Platforms (Combined)</option>
+        <option value="ig">Instagram</option>
+        <option value="fb">Facebook</option>
+        <option value="li">LinkedIn</option>
+        <option value="yt">YouTube</option>
+        <option value="tw">Twitter / X</option>
+      </select>
+      <button class="btn-refresh" id="refreshBtn" onclick="loadDashboard()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <!-- AGENCY SUMMARY -->
+  <div class="summary-strip" id="summaryStrip">
+    <div class="sum-card"><div class="label">Total Reach</div><div class="value" id="sumReach">—</div><div class="sub">across all clients</div></div>
+    <div class="sum-card"><div class="label">Total Impressions</div><div class="value" id="sumImpr">—</div><div class="sub">across all clients</div></div>
+    <div class="sum-card"><div class="label">Followers Gained</div><div class="value" id="sumFollowers">—</div><div class="sub">net new this month</div></div>
+    <div class="sum-card"><div class="label">Avg. Engagement</div><div class="value" id="sumEngagement">—</div><div class="sub">across active clients</div></div>
+    <div class="sum-card"><div class="label">Clients Logged</div><div class="value" id="sumLogged">—</div><div class="sub" id="sumLoggedSub">of 8 clients</div></div>
+  </div>
+
+  <!-- CLIENT CARDS -->
+  <div class="sec-head">
+    <h2>Client Breakdown</h2>
+    <span class="sec-sub" id="cardMonthLabel">—</span>
+  </div>
+  <div class="client-grid" id="clientGrid">
+    <div class="loading-state" style="grid-column:1/-1">
+      <div class="spinner"></div>
+      Loading performance data...
+    </div>
+  </div>
+
+  <!-- TREND CHART -->
+  <div class="chart-area">
+    <h3>Agency-Wide Trend</h3>
+    <div class="chart-sub" id="trendSub">Monthly reach across all clients — last 6 months</div>
+    <div class="chart-controls">
+      <button class="chart-ctrl active" data-metric="reach" onclick="switchMetric(this)">Reach</button>
+      <button class="chart-ctrl" data-metric="impressions" onclick="switchMetric(this)">Impressions</button>
+      <button class="chart-ctrl" data-metric="followers" onclick="switchMetric(this)">Followers</button>
+    </div>
+    <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+  </div>
+
+  <!-- ATTENTION TABLE -->
+  <div class="attn-table">
+    <div class="attn-table-head">
+      <h3>Client Snapshot</h3>
+      <span id="tableMonthLabel">—</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Client</th>
+          <th>Reach</th>
+          <th>Impressions</th>
+          <th>Followers +</th>
+          <th>Eng. Rate</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="snapshotTable">
+        <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CLIENTS = [
+  {id:'say-it-social',   name:'Say It Social',   color:'#F5A623'},
+  {id:'bsfc-thaltej',    name:'BSFC Thaltej',    color:'#3B82F6'},
+  {id:'bsfc-bopal',      name:'BSFC Bopal',      color:'#60A5FA'},
+  {id:'green-sapio',     name:'Green Sapio',     color:'#2EC4A9'},
+  {id:'shiva-optics',    name:'Shiva Optics',    color:'#64748B'},
+  {id:'rcsl',            name:'RCSL',             color:'#C8102E'},
+  {id:'vcsl',            name:'VCSL',             color:'#B8860B'},
+  {id:'sciro-nutrition', name:'Sciro Nutrition',  color:'#D4FF4B', textColor:'#0A0A0A'},
+];
+
+// Metric configs per platform prefix
+const PLAT_METRICS = {
+  ig: { reach:'ig_reach', impressions:'ig_views', followers:'ig_follows', interactions:'ig_interactions' },
+  fb: { reach:'fb_reach', impressions:'fb_views', followers:'fb_follows', interactions:'fb_interactions' },
+  li: { reach:'li_unique_visitors', impressions:'li_impressions', followers:'li_follows', interactions:'li_reactions' },
+  yt: { reach:'yt_views', impressions:'yt_views', followers:'yt_subscribers', interactions:'yt_likes' },
+  tw: { reach:'tw_impressions', impressions:'tw_impressions', followers:'tw_follows', interactions:'tw_likes' },
+};
+
+let _allData = {};   // { clientId: { 'YYYY-MM': {...}, ... } }
+let _selectedMetric = 'reach';
+let _trendChart = null;
+
+// ── MONTH PICKER ──────────────────────────────────────────────────────────────
+function buildMonthPicker() {
+  const sel = document.getElementById('monthPicker');
+  const now = new Date();
+  for(let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const val = d.toISOString().slice(0,7);
+    const label = d.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+    const opt = document.createElement('option');
+    opt.value = val; opt.textContent = label;
+    if(i === 0) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  sel.addEventListener('change', renderAll);
+  document.getElementById('platformPicker').addEventListener('change', renderAll);
+}
+
+// ── LOAD ──────────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const btn = document.getElementById('refreshBtn');
+  btn.classList.add('loading'); btn.textContent = '↻ Loading...';
+  document.getElementById('clientGrid').innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div>Pulling data from Firestore...</div>`;
+  try {
+    _allData = await window._loadAllReports(CLIENTS);
+    renderAll();
+    showToast('✅ Data refreshed');
+  } catch(e) {
+    showToast('❌ Could not load — check connection');
+    console.error(e);
+  } finally {
+    btn.classList.remove('loading'); btn.textContent = '↻ Refresh';
+  }
+}
+
+// ── GET METRICS FOR A CLIENT + MONTH ─────────────────────────────────────────
+function getMetrics(clientId, monthKey, platFilter) {
+  const d = _allData[clientId]?.[monthKey] || null;
+  if(!d) return null;
+
+  if(platFilter === 'combined') {
+    return {
+      reach:       (d.ig_reach||0)+(d.fb_reach||0)+(d.li_unique_visitors||0)+(d.tw_impressions||0),
+      impressions: (d.ig_views||0)+(d.fb_views||0)+(d.li_impressions||0)+(d.tw_impressions||0)+(d.yt_views||0),
+      followers:   (d.ig_follows||0)+(d.fb_follows||0)+(d.li_follows||0)+(d.yt_subscribers||0)+(d.tw_follows||0),
+      interactions:(d.ig_interactions||0)+(d.fb_interactions||0)+(d.li_reactions||0)+(d.yt_likes||0)+(d.tw_likes||0),
+    };
+  }
+  const pm = PLAT_METRICS[platFilter];
+  if(!pm) return null;
+  return {
+    reach:        d[pm.reach]||0,
+    impressions:  d[pm.impressions]||0,
+    followers:    d[pm.followers]||0,
+    interactions: d[pm.interactions]||0,
+  };
+}
+
+function getPrevMonth(mk) {
+  const [y,m] = mk.split('-').map(Number);
+  const d = new Date(y, m-2, 1);
+  return d.toISOString().slice(0,7);
+}
+
+function trend(cur, prev) {
+  if(!prev || prev === 0) return null;
+  return Math.round(((cur - prev) / prev) * 100);
+}
+
+function trendHtml(pct) {
+  if(pct === null) return `<span class="mtrend flat">—</span>`;
+  if(pct > 0) return `<span class="mtrend up">▲ ${pct}% vs last month</span>`;
+  if(pct < 0) return `<span class="mtrend down">▼ ${Math.abs(pct)}% vs last month</span>`;
+  return `<span class="mtrend flat">= No change</span>`;
+}
+
+function fmt(n) {
+  if(n === undefined || n === null) return '—';
+  if(n >= 1000000) return (n/1000000).toFixed(1)+'M';
+  if(n >= 1000) return (n/1000).toFixed(1)+'K';
+  return n.toLocaleString();
+}
+
+function engRate(m) {
+  if(!m) return '—';
+  const reach = m.reach || 1;
+  const er = ((m.interactions / reach) * 100).toFixed(2);
+  return er + '%';
+}
+
+// ── RENDER ALL ────────────────────────────────────────────────────────────────
+function renderAll() {
+  const mk   = document.getElementById('monthPicker').value;
+  const plat = document.getElementById('platformPicker').value;
+  const prevMk = getPrevMonth(mk);
+  const monthLabel = new Date(mk+'-15').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+
+  document.getElementById('cardMonthLabel').textContent = monthLabel;
+  document.getElementById('tableMonthLabel').textContent = monthLabel;
+
+  renderSummary(mk, prevMk, plat);
+  renderClientCards(mk, prevMk, plat);
+  renderSnapshotTable(mk, prevMk, plat);
+  renderTrendChart(_selectedMetric);
+}
+
+// ── SUMMARY STRIP ─────────────────────────────────────────────────────────────
+function renderSummary(mk, prevMk, plat) {
+  let totReach=0, totImpr=0, totFollowers=0, engSum=0, engCount=0, loggedCount=0;
+  CLIENTS.forEach(c => {
+    const m = getMetrics(c.id, mk, plat);
+    if(!m) return;
+    loggedCount++;
+    totReach     += m.reach;
+    totImpr      += m.impressions;
+    totFollowers += m.followers;
+    if(m.reach > 0) { engSum += (m.interactions/m.reach)*100; engCount++; }
+  });
+
+  document.getElementById('sumReach').textContent      = fmt(totReach);
+  document.getElementById('sumImpr').textContent       = fmt(totImpr);
+  document.getElementById('sumFollowers').textContent  = (totFollowers > 0 ? '+' : '') + fmt(totFollowers);
+  document.getElementById('sumEngagement').textContent = engCount > 0 ? (engSum/engCount).toFixed(2)+'%' : '—';
+  document.getElementById('sumLogged').textContent     = loggedCount;
+  document.getElementById('sumLoggedSub').textContent  = `of ${CLIENTS.length} clients`;
+}
+
+// ── CLIENT CARDS ─────────────────────────────────────────────────────────────
+function renderClientCards(mk, prevMk, plat) {
+  const grid = document.getElementById('clientGrid');
+  if(Object.keys(_allData).length === 0) {
+    grid.innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="nd-icon">📭</div><p style="color:var(--muted);font-size:13px">No data loaded yet. Click <b>Refresh</b> to pull from Firestore.<br>Data is entered in the <a href="reports.html" style="color:var(--blue)">Reports Hub</a>.</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = CLIENTS.map(c => {
+    const m    = getMetrics(c.id, mk, plat);
+    const prev = getMetrics(c.id, prevMk, plat);
+    const initials = c.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const txtCol = c.textColor || '#fff';
+
+    if(!m) {
+      return `<div class="perf-card">
+        <div class="perf-card-header">
+          <div class="perf-avatar" style="background:${c.color};color:${txtCol}">${initials}</div>
+          <div><div class="perf-client-name">${c.name}</div><div class="perf-month">No data this month</div></div>
+          <div class="perf-status ps-none">No data</div>
+        </div>
+        <div class="no-data">
+          <div class="nd-icon">📭</div>
+          <div class="nd-text">No data logged for this month</div>
+          <a class="nd-link" href="reports.html">→ Add in Reports Hub</a>
+        </div>
+      </div>`;
+    }
+
+    const tReach = trend(m.reach, prev?.reach);
+    const tImpr  = trend(m.impressions, prev?.impressions);
+    const tFoll  = trend(m.followers, prev?.followers);
+    const er     = m.reach > 0 ? ((m.interactions / m.reach)*100).toFixed(2)+'%' : '—';
+    const prevEr = prev && prev.reach > 0 ? (prev.interactions/prev.reach)*100 : null;
+    const curEr  = m.reach > 0 ? (m.interactions/m.reach)*100 : null;
+    const tEr    = trend(curEr, prevEr);
+
+    // Status signal
+    const hasGrowth = (tReach !== null && tReach >= 0) && (tFoll !== null && tFoll >= 0);
+    const statusHtml = tReach === null
+      ? `<div class="perf-status ps-none">First entry</div>`
+      : tReach >= 0
+        ? `<div class="perf-status ps-good">↑ Growing</div>`
+        : `<div class="perf-status ps-warn">↓ Dropped</div>`;
+
+    return `<div class="perf-card">
+      <div class="perf-card-header">
+        <div class="perf-avatar" style="background:${c.color};color:${txtCol}">${initials}</div>
+        <div><div class="perf-client-name">${c.name}</div><div class="perf-month">${new Date(mk+'-15').toLocaleDateString('en-IN',{month:'short',year:'numeric'})}</div></div>
+        ${statusHtml}
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-cell">
+          <div class="mlabel">Reach</div>
+          <div class="mval">${fmt(m.reach)}</div>
+          ${trendHtml(tReach)}
+        </div>
+        <div class="metric-cell">
+          <div class="mlabel">Impressions</div>
+          <div class="mval">${fmt(m.impressions)}</div>
+          ${trendHtml(tImpr)}
+        </div>
+        <div class="metric-cell">
+          <div class="mlabel">Followers +</div>
+          <div class="mval ${m.followers===0?'empty':''}">${m.followers > 0 ? '+'+fmt(m.followers) : fmt(m.followers)}</div>
+          ${trendHtml(tFoll)}
+        </div>
+        <div class="metric-cell">
+          <div class="mlabel">Engagement Rate</div>
+          <div class="mval ${er==='—'?'empty':''}">${er}</div>
+          ${trendHtml(tEr)}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── SNAPSHOT TABLE ────────────────────────────────────────────────────────────
+function renderSnapshotTable(mk, prevMk, plat) {
+  const rows = CLIENTS.map(c => {
+    const m    = getMetrics(c.id, mk, plat);
+    const prev = getMetrics(c.id, prevMk, plat);
+    if(!m) return `<tr>
+      <td><div class="td-client"><div class="td-dot" style="background:${c.color}"></div>${c.name}</div></td>
+      <td style="color:var(--muted2)">—</td><td style="color:var(--muted2)">—</td>
+      <td style="color:var(--muted2)">—</td><td style="color:var(--muted2)">—</td>
+      <td><span class="perf-status ps-none" style="font-size:10px">No data</span></td>
+    </tr>`;
+
+    const tR = trend(m.reach, prev?.reach);
+    const er = m.reach > 0 ? ((m.interactions/m.reach)*100).toFixed(2)+'%' : '—';
+    const trendCell = (t) => t === null ? '' : t >= 0
+      ? `<span class="td-trend" style="color:var(--green)"> ▲${t}%</span>`
+      : `<span class="td-trend" style="color:var(--red)"> ▼${Math.abs(t)}%</span>`;
+    const status = tR === null
+      ? `<span class="perf-status ps-none" style="font-size:10px">First entry</span>`
+      : tR >= 0
+        ? `<span class="perf-status ps-good" style="font-size:10px">↑ Growing</span>`
+        : `<span class="perf-status ps-warn" style="font-size:10px">↓ Needs attention</span>`;
+
+    return `<tr>
+      <td><div class="td-client"><div class="td-dot" style="background:${c.color}"></div>${c.name}</div></td>
+      <td><span class="td-num">${fmt(m.reach)}</span>${trendCell(tR)}</td>
+      <td><span class="td-num">${fmt(m.impressions)}</span></td>
+      <td><span class="td-num">${m.followers >= 0 ? '+' : ''}${fmt(m.followers)}</span></td>
+      <td><span class="td-num">${er}</span></td>
+      <td>${status}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('snapshotTable').innerHTML = rows;
+}
+
+// ── TREND CHART ───────────────────────────────────────────────────────────────
+function renderTrendChart(metric) {
+  const plat = document.getElementById('platformPicker').value;
+
+  // Build last 6 months
+  const now = new Date();
+  const months = [];
+  for(let i=5; i>=0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    months.push(d.toISOString().slice(0,7));
+  }
+  const labels = months.map(mk => new Date(mk+'-15').toLocaleDateString('en-IN',{month:'short',year:'2-digit'}));
+
+  const datasets = CLIENTS.slice(0,6).map(c => {
+    const data = months.map(mk => {
+      const m = getMetrics(c.id, mk, plat);
+      if(!m) return null;
+      if(metric === 'reach')       return m.reach;
+      if(metric === 'impressions') return m.impressions;
+      if(metric === 'followers')   return m.followers;
+      return m.reach;
+    });
+    return {
+      label: c.name,
+      data,
+      borderColor: c.color,
+      backgroundColor: c.color + '18',
+      borderWidth: 2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      tension: 0.35,
+      fill: false,
+      spanGaps: true,
+    };
+  });
+
+  const metricLabel = {reach:'Reach',impressions:'Impressions',followers:'Followers Gained'}[metric];
+  document.getElementById('trendSub').textContent = `Monthly ${metricLabel} — last 6 months across top 6 clients`;
+
+  if(_trendChart) { _trendChart.destroy(); _trendChart = null; }
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  _trendChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode:'index', intersect:false },
+      plugins: {
+        legend: { display:true, position:'bottom', labels:{ color:'#6B7A99', font:{size:11}, boxWidth:10, padding:14 }},
+        tooltip: {
+          backgroundColor:'#161E30',
+          borderColor:'rgba(255,255,255,.1)',
+          borderWidth:1,
+          titleColor:'#E8EDF8',
+          bodyColor:'#6B7A99',
+          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.raw)}` }
+        }
+      },
+      scales: {
+        x: { grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#6B7A99', font:{size:11} } },
+        y: { grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#6B7A99', font:{size:11}, callback: v => fmt(v) }, beginAtZero:true }
+      }
+    }
+  });
+}
+
+function switchMetric(el) {
+  document.querySelectorAll('.chart-ctrl').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  _selectedMetric = el.dataset.metric;
+  renderTrendChart(_selectedMetric);
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function _dashInit() {
+  buildMonthPicker();
+  loadDashboard();
+}
+
+// Wait for Firestore module to be ready before initialising
+window._onFirestoreReady = function() {
+  if(document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _dashInit);
+  } else {
+    _dashInit();
+  }
+};
+
+// Fallback: if module already loaded before main script ran
+if(window._firestoreReady) {
+  if(document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _dashInit);
+  } else {
+    _dashInit();
+  }
+}
+</script>
+</body>
+</html>
