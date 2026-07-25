@@ -334,6 +334,8 @@ footer { border-top: 1px solid var(--border); padding: 20px 0; text-align: cente
         <input class="nav-search" type="text" placeholder="Search clients..." oninput="filterClients(this.value)" />
       </div>
       <a href="tasks.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:600;color:var(--muted);text-decoration:none;transition:all .15s;" onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--border2)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'"><span class="nav-pill-icon">📌</span><span class="nav-pill-label">Tasks</span></a>
+      <a href="dashboard.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:600;color:var(--text);text-decoration:none;">📈 Dashboard</a>
+      <a href="briefs.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:600;color:var(--text);text-decoration:none;" >✍️ Briefs</a>
       <a href="leads.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:600;color:var(--muted);text-decoration:none;transition:all .15s;" onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--border2)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'"><span class="nav-pill-icon">📋</span><span class="nav-pill-label">Leads</span></a>
       <a href="team.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:600;color:var(--muted);text-decoration:none;transition:all .15s;" onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--border2)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'"><span class="nav-pill-icon">👥</span><span class="nav-pill-label">Team</span></a>
       <a href="reports.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:600;color:var(--muted);text-decoration:none;transition:all .15s;" onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--border2)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'"><span class="nav-pill-icon">📊</span><span class="nav-pill-label">Reports</span></a>
@@ -510,18 +512,6 @@ let clients = [
     phases: [
       { name: 'May 2026 Calendar', desc: 'Monthly admissions & content campaign', url: `${BASE}/bsfc-bopal/may-calendar.html`, status: 'active', posts: 12, weeks: 4 },
       { name: 'July 2025 — Brand Building', desc: 'Classroom Life · Child Development · Parent Community', url: `${BASE}/bsfc-bopal/july-2025.html`, status: 'active', posts: 25, weeks: 4 }
-    ]
-  },
-  {
-    id: 'ber-bandhej',
-    name: 'Ber Bandhej',
-    brand: 'Ber Bandhej — Garba in Bandhani',
-    location: 'Ahmedabad',
-    platforms: 'IG + FB',
-    emoji: '🎉',
-    color: '#E5762E',
-    phases: [
-      { name: 'Navratri Campaign — Full Strategy', desc: '3-month Garba event campaign · Bandhani thread · 45–50 posts', url: `${BASE}/ber-bandhej/strategy.html`, status: 'active', posts: 48, weeks: 12 }
     ]
   },
   {
