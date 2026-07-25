@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Brief Builder — Say It Social</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0B1220;--navy2:#111827;--surface:#161E30;--surface2:#1E2A42;
+  --blue:#1E6FFF;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#E8EDF8;--muted:#6B7A99;--muted2:#3A4560;--white:#fff;
+  --green:#22C55E;--amber:#F5A623;--red:#EF4444;--purple:#A78BFA;--cyan:#06B6D4;
+  --radius:12px;--radius-sm:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
+
+/* ── NAV ── */
+.topnav{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:58px;background:var(--navy2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;gap:12px}
+.nav-left{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);flex-shrink:0}
+.nav-logo{font-size:20px}
+.nav-title{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:var(--white);letter-spacing:-.01em}
+.nav-sub{font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.nav-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nav-pill{font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--muted);text-decoration:none;transition:all .15s;white-space:nowrap}
+.nav-pill:hover,.nav-pill.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.nav-user select{background:rgba(255,255,255,.07);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;outline:none;font-family:'Inter',sans-serif}
+
+/* ── LAYOUT ── */
+.page{max-width:1200px;margin:0 auto;padding:28px 24px 60px}
+
+/* ── HERO ── */
+.hero{margin-bottom:28px}
+.hero-eyebrow{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--blue);font-weight:600;margin-bottom:8px}
+.hero h1{font-family:'Syne',sans-serif;font-weight:800;font-size:28px;color:var(--white);letter-spacing:-.02em}
+.hero p{font-size:13px;color:var(--muted);margin-top:6px;max-width:560px}
+
+/* ── STATS BAR ── */
+.stats-bar{display:flex;gap:12px;margin-bottom:28px;flex-wrap:wrap}
+.stat-chip{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 16px;display:flex;align-items:center;gap:10px}
+.stat-chip .num{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:var(--white);line-height:1}
+.stat-chip .lbl{font-size:11px;color:var(--muted)}
+
+/* ── TWO-COL LAYOUT ── */
+.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+
+/* ── BRIEF FORM ── */
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.form-card-header{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.form-card-header h2{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--white)}
+.form-card-header span{font-size:11px;color:var(--muted)}
+.form-body{padding:22px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.form-row.full{grid-template-columns:1fr}
+.form-row.three{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:600px){.form-row,.form-row.three{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.field label .req{color:var(--red);margin-left:2px}
+.field input,.field select,.field textarea{background:var(--navy2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:9px 12px;color:var(--text);font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color .15s;width:100%}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue)}
+.field input::placeholder,.field textarea::placeholder{color:var(--muted2)}
+.field textarea{resize:vertical;min-height:80px;line-height:1.5}
+.field select option{background:var(--navy2)}
+.char-hint{font-size:10px;color:var(--muted2);margin-top:2px}
+
+/* format pills */
+.format-grid{display:flex;flex-wrap:wrap;gap:7px}
+.fmt-pill{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;user-select:none}
+.fmt-pill input{display:none}
+.fmt-pill.selected{border-color:var(--blue);background:rgba(30,111,255,.12);color:var(--blue)}
+.fmt-pill .fmt-icon{font-size:14px}
+
+/* platform pills */
+.platform-grid{display:flex;flex-wrap:wrap;gap:7px}
+.plat-pill{padding:5px 11px;border-radius:999px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;user-select:none}
+.plat-pill.sel-ig{border-color:#E1306C;background:rgba(225,48,108,.1);color:#E1306C}
+.plat-pill.sel-fb{border-color:#1877F2;background:rgba(24,119,242,.1);color:#1877F2}
+.plat-pill.sel-li{border-color:#0A66C2;background:rgba(10,102,194,.1);color:#0A66C2}
+.plat-pill.sel-yt{border-color:#FF0000;background:rgba(255,0,0,.1);color:#FF0000}
+.plat-pill.sel-x{border-color:#888;background:rgba(136,136,136,.1);color:#aaa}
+
+/* priority */
+.priority-grid{display:flex;gap:7px}
+.pri-pill{flex:1;text-align:center;padding:6px 0;border-radius:var(--radius-sm);border:1px solid var(--border2);font-size:11px;font-weight:700;cursor:pointer;transition:all .15s;letter-spacing:.04em;text-transform:uppercase}
+.pri-pill.sel-low{border-color:#6B7A99;background:rgba(107,122,153,.12);color:#6B7A99}
+.pri-pill.sel-normal{border-color:var(--blue);background:rgba(30,111,255,.12);color:var(--blue)}
+.pri-pill.sel-high{border-color:var(--amber);background:rgba(245,166,35,.12);color:var(--amber)}
+.pri-pill.sel-urgent{border-color:var(--red);background:rgba(239,68,68,.12);color:var(--red)}
+
+.divider{height:1px;background:var(--border);margin:18px 0}
+.section-label{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+
+.form-actions{display:flex;gap:10px;padding:18px 22px;border-top:1px solid var(--border);background:var(--navy2)}
+.btn-primary{flex:1;background:var(--blue);color:#fff;border:none;border-radius:var(--radius-sm);padding:11px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:opacity .15s}
+.btn-primary:hover{opacity:.85}
+.btn-secondary{background:transparent;border:1px solid var(--border2);color:var(--muted);border-radius:var(--radius-sm);padding:11px 16px;font-size:13px;font-weight:500;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s;white-space:nowrap}
+.btn-secondary:hover{border-color:var(--blue);color:var(--blue)}
+
+/* ── BRIEF CARDS PANEL ── */
+.panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+.panel-header h2{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--white)}
+.filter-row{display:flex;gap:8px;flex-wrap:wrap}
+.filter-select{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;color:var(--text);font-size:12px;font-family:'Inter',sans-serif;outline:none;cursor:pointer}
+.search-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;color:var(--text);font-size:12px;font-family:'Inter',sans-serif;outline:none;flex:1;min-width:120px}
+.search-box::placeholder{color:var(--muted)}
+.search-box:focus,.filter-select:focus{border-color:var(--blue)}
+
+/* brief cards */
+.briefs-list{display:flex;flex-direction:column;gap:12px}
+.brief-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:border-color .15s}
+.brief-card:hover{border-color:var(--border2)}
+.brief-card-top{padding:14px 16px;display:flex;align-items:flex-start;gap:12px}
+.brief-client-dot{width:36px;height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0;color:#fff;font-family:'Syne',sans-serif}
+.brief-meta{flex:1;min-width:0}
+.brief-title{font-size:13px;font-weight:600;color:var(--white);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brief-sub{font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.brief-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.badge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;letter-spacing:.04em}
+.badge-format{background:rgba(167,139,250,.12);color:var(--purple);border:1px solid rgba(167,139,250,.2)}
+.badge-plat{background:rgba(30,111,255,.1);color:#7AACFF;border:1px solid rgba(30,111,255,.2)}
+.badge-pri-low{background:rgba(107,122,153,.1);color:#6B7A99;border:1px solid rgba(107,122,153,.2)}
+.badge-pri-normal{background:rgba(30,111,255,.1);color:var(--blue);border:1px solid rgba(30,111,255,.2)}
+.badge-pri-high{background:rgba(245,166,35,.1);color:var(--amber);border:1px solid rgba(245,166,35,.2)}
+.badge-pri-urgent{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+
+/* brief status bar */
+.brief-status-bar{display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--border);flex-wrap:wrap}
+.status-cycle{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:3px 10px;border-radius:999px;border:1px solid transparent;transition:all .15s}
+.status-cycle:hover{background:rgba(255,255,255,.04)}
+.sdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.slbl{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.brief-assignee{margin-left:auto;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.assignee-avatar{width:20px;height:20px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff}
+.brief-deadline{font-size:11px;color:var(--muted)}
+.deadline-overdue{color:var(--red)}
+
+/* brief expand */
+.brief-body{display:none;padding:12px 16px 14px;border-top:1px solid var(--border);background:var(--navy2)}
+.brief-body.open{display:block}
+.brief-body-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:500px){.brief-body-grid{grid-template-columns:1fr}}
+.brief-field .bflabel{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.brief-field .bfval{font-size:12px;color:var(--text);line-height:1.5}
+.brief-field .bfval.empty{color:var(--muted2);font-style:italic}
+.brief-field.full{grid-column:1/-1}
+.brief-actions{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.btn-copy{background:rgba(255,255,255,.05);border:1px solid var(--border2);color:var(--muted);border-radius:var(--radius-sm);padding:6px 12px;font-size:11px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s}
+.btn-copy:hover{border-color:var(--blue);color:var(--blue)}
+.btn-delete{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:var(--red);border-radius:var(--radius-sm);padding:6px 12px;font-size:11px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s}
+.btn-delete:hover{background:rgba(239,68,68,.15)}
+
+/* empty state */
+.empty-briefs{text-align:center;padding:48px 24px;color:var(--muted)}
+.empty-briefs .eicon{font-size:36px;margin-bottom:12px}
+.empty-briefs .etitle{font-size:14px;font-weight:600;color:var(--text);margin-bottom:4px}
+.empty-briefs .edesc{font-size:12px}
+
+/* toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 18px;font-size:13px;color:var(--white);z-index:999;transform:translateY(80px);opacity:0;transition:all .25s;pointer-events:none;max-width:320px}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* whatsapp copy modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:24px;max-width:540px;width:100%;position:relative}
+.modal h3{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--white);margin-bottom:4px}
+.modal p{font-size:12px;color:var(--muted);margin-bottom:14px}
+.modal textarea{width:100%;background:var(--navy2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px;color:var(--text);font-size:12px;font-family:'Inter',sans-serif;resize:none;height:240px;outline:none;line-height:1.6}
+.modal-actions{display:flex;gap:8px;margin-top:12px}
+.modal-close{position:absolute;top:16px;right:16px;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1}
+</style>
+</head>
+<body>
+
+<!-- FIRESTORE MODULE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, doc, addDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const app = initializeApp({
+  apiKey:"AIzaSyB54GIV9wfMaHqBs5Hy9Cy10Gu9kCqG33U",
+  authDomain:"sayitsocial-calendar.firebaseapp.com",
+  projectId:"sayitsocial-calendar",
+  storageBucket:"sayitsocial-calendar.firebasestorage.app",
+  messagingSenderId:"232081824561",
+  appId:"1:232081824561:web:0131d5e91d96ce8ea9ae10"
+});
+const db = getFirestore(app);
+
+window._fbAddBrief = async (data) => {
+  return await addDoc(collection(db,"briefs"), { ...data, createdAt: serverTimestamp() });
+};
+window._fbDeleteBrief = async (id) => {
+  await deleteDoc(doc(db,"briefs",id));
+};
+window._fbUpdateBriefStatus = async (id, status) => {
+  const { updateDoc } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+  await updateDoc(doc(db,"briefs",id), { status });
+};
+window._fbWatchBriefs = (cb) => {
+  onSnapshot(collection(db,"briefs"), snap => {
+    const briefs = [];
+    snap.forEach(d => briefs.push({ id: d.id, ...d.data() }));
+    cb(briefs.sort((a,b) => (b.createdAt?.seconds||0) - (a.createdAt?.seconds||0)));
+  });
+};
+
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', () => window._briefsInit && window._briefsInit());
+} else {
+  window._briefsInit && window._briefsInit();
+}
+</script>
+
+<!-- NAV -->
+<div class="topnav">
+  <a class="nav-left" href="index.html" style="text-decoration:none;">
+    <div class="nav-logo">✍️</div>
+    <div>
+      <div class="nav-title">Say It Social</div>
+      <div class="nav-sub">Brief Builder</div>
+    </div>
+  </a>
+  <div class="nav-right">
+    <a class="nav-pill" href="index.html">🏠 Client Hub</a>
+    <a class="nav-pill" href="tasks.html">✅ Tasks</a>
+    <a class="nav-pill" href="dashboard.html">📈 Dashboard</a>
+    <a class="nav-pill" href="reports.html">📊 Reports</a>
+    <a class="nav-pill" href="leads.html">📋 Leads</a>
+    <a class="nav-pill" href="team.html">👥 Team</a>
+    <div class="nav-user">
+      <select id="whoAmI" onchange="setCurrentUser(this.value)">
+        <option value="">👤 Who are you?</option>
+        <option value="darshilsoni10@gmail.com">Darshil</option>
+        <option value="aayushimulay0903@gmail.com">Aayushi</option>
+        <option value="bikashsahooclg09@gmail.com">Bikash</option>
+        <option value="niyatiparikh98@gmail.com">Niyati</option>
+        <option value="patelriddhi221@gmail.com">Riddhi</option>
+        <option value="kavyabothrasocial@gmail.com">Kavya</option>
+        <option value="kritika70015@gmail.com">Kritika</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-eyebrow">Say It Social · Content Operations</div>
+    <h1>Brief Builder</h1>
+    <p>Create structured content briefs for the team. No more WhatsApp explanations — every brief lives here, assigned, tracked, and ready to act on.</p>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-chip"><div class="num" id="statTotal">0</div><div class="lbl">Total Briefs</div></div>
+    <div class="stat-chip"><div class="num" id="statPending" style="color:var(--amber)">0</div><div class="lbl">In Production</div></div>
+    <div class="stat-chip"><div class="num" id="statReview" style="color:var(--purple)">0</div><div class="lbl">Awaiting Review</div></div>
+    <div class="stat-chip"><div class="num" id="statDone" style="color:var(--green)">0</div><div class="lbl">Posted</div></div>
+    <div class="stat-chip"><div class="num" id="statUrgent" style="color:var(--red)">0</div><div class="lbl">Urgent</div></div>
+  </div>
+
+  <div class="layout">
+
+    <!-- LEFT: FORM -->
+    <div>
+      <div class="form-card">
+        <div class="form-card-header">
+          <h2>New Content Brief</h2>
+          <span id="formMode">Create</span>
+        </div>
+        <div class="form-body">
+
+          <!-- Row 1: Client + Post Title -->
+          <div class="form-row">
+            <div class="field">
+              <label>Client <span class="req">*</span></label>
+              <select id="fClient">
+                <option value="">— Select client —</option>
+                <option>Say It Social</option>
+                <option>BSFC Thaltej</option>
+                <option>BSFC Bopal</option>
+                <option>Green Sapio</option>
+                <option>Shiva Optics</option>
+                <option>RCSL</option>
+                <option>VCSL</option>
+                <option>Sciro Nutrition</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Post Title / Theme <span class="req">*</span></label>
+              <input type="text" id="fTitle" placeholder="e.g. Classroom tour reel — Week 3">
+            </div>
+          </div>
+
+          <!-- Row 2: Assigned To + Deadline -->
+          <div class="form-row">
+            <div class="field">
+              <label>Assigned To <span class="req">*</span></label>
+              <select id="fAssignee">
+                <option value="">— Select team member —</option>
+                <option value="darshilsoni10@gmail.com">Darshil</option>
+                <option value="aayushimulay0903@gmail.com">Aayushi</option>
+                <option value="bikashsahooclg09@gmail.com">Bikash</option>
+                <option value="niyatiparikh98@gmail.com">Niyati</option>
+                <option value="patelriddhi221@gmail.com">Riddhi</option>
+                <option value="kavyabothrasocial@gmail.com">Kavya</option>
+                <option value="kritika70015@gmail.com">Kritika</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Deadline <span class="req">*</span></label>
+              <input type="date" id="fDeadline">
+            </div>
+          </div>
+
+          <!-- Format -->
+          <div class="field form-row full" style="margin-bottom:14px">
+            <div>
+              <label style="display:block;margin-bottom:8px">Format <span class="req">*</span></label>
+              <div class="format-grid">
+                <label class="fmt-pill"><input type="radio" name="format" value="Static / Graphic"><span class="fmt-icon">🖼</span>Static</label>
+                <label class="fmt-pill"><input type="radio" name="format" value="Reel / Video"><span class="fmt-icon">🎬</span>Reel</label>
+                <label class="fmt-pill"><input type="radio" name="format" value="Story"><span class="fmt-icon">⭕</span>Story</label>
+                <label class="fmt-pill"><input type="radio" name="format" value="Carousel"><span class="fmt-icon">📑</span>Carousel</label>
+                <label class="fmt-pill"><input type="radio" name="format" value="LinkedIn Article"><span class="fmt-icon">✍️</span>Article</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Platforms -->
+          <div class="field form-row full" style="margin-bottom:14px">
+            <div>
+              <label style="display:block;margin-bottom:8px">Platform(s)</label>
+              <div class="platform-grid">
+                <div class="plat-pill" data-plat="Instagram" onclick="togglePlat(this)">Instagram</div>
+                <div class="plat-pill" data-plat="Facebook" onclick="togglePlat(this)">Facebook</div>
+                <div class="plat-pill" data-plat="LinkedIn" onclick="togglePlat(this)">LinkedIn</div>
+                <div class="plat-pill" data-plat="YouTube" onclick="togglePlat(this)">YouTube</div>
+                <div class="plat-pill" data-plat="Twitter/X" onclick="togglePlat(this)">Twitter/X</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Priority -->
+          <div class="field form-row full" style="margin-bottom:14px">
+            <div>
+              <label style="display:block;margin-bottom:8px">Priority</label>
+              <div class="priority-grid">
+                <div class="pri-pill" data-pri="Low" onclick="setPri(this)">Low</div>
+                <div class="pri-pill sel-normal" data-pri="Normal" onclick="setPri(this)">Normal</div>
+                <div class="pri-pill" data-pri="High" onclick="setPri(this)">High</div>
+                <div class="pri-pill" data-pri="Urgent" onclick="setPri(this)">🔴 Urgent</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="section-label">Creative Direction</div>
+
+          <!-- Creative brief fields -->
+          <div class="form-row full">
+            <div class="field">
+              <label>Hook / Opening Line</label>
+              <input type="text" id="fHook" placeholder="The first line or visual that stops the scroll">
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="field">
+              <label>Content Direction</label>
+              <textarea id="fDirection" placeholder="What this post needs to communicate — tone, key messages, structure, angle..."></textarea>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>Visual Brief</label>
+              <textarea id="fVisual" placeholder="Colours, style, assets to use, aesthetic direction..." style="min-height:70px"></textarea>
+            </div>
+            <div class="field">
+              <label>Caption Notes</label>
+              <textarea id="fCaption" placeholder="Key points for caption, CTA, tone..." style="min-height:70px"></textarea>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>Hashtags</label>
+              <textarea id="fHashtags" placeholder="#BrightStartThaltej #Udgamverse..." style="min-height:60px"></textarea>
+            </div>
+            <div class="field">
+              <label>Reference Links</label>
+              <textarea id="fRefs" placeholder="Drive links, inspiration URLs, examples..." style="min-height:60px"></textarea>
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="field">
+              <label>Assets Needed / Pending</label>
+              <input type="text" id="fAssets" placeholder="e.g. Classroom photo from Aayushi, client logo final version">
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="field">
+              <label>Additional Notes</label>
+              <textarea id="fNotes" placeholder="Anything else the team needs to know..." style="min-height:60px"></textarea>
+            </div>
+          </div>
+
+        </div>
+        <div class="form-actions">
+          <button class="btn-secondary" onclick="clearForm()">Clear</button>
+          <button class="btn-primary" onclick="saveBrief()">✦ Create Brief</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: BRIEFS LIST -->
+    <div>
+      <div class="panel-header">
+        <h2>All Briefs</h2>
+      </div>
+      <div class="filter-row" style="margin-bottom:14px">
+        <input class="search-box" id="searchBox" placeholder="🔍 Search briefs..." oninput="renderBriefs()">
+        <select class="filter-select" id="filterClient" onchange="renderBriefs()">
+          <option value="">All clients</option>
+          <option>Say It Social</option>
+          <option>BSFC Thaltej</option>
+          <option>BSFC Bopal</option>
+          <option>Green Sapio</option>
+          <option>Shiva Optics</option>
+          <option>RCSL</option>
+          <option>VCSL</option>
+          <option>Sciro Nutrition</option>
+        </select>
+        <select class="filter-select" id="filterStatus" onchange="renderBriefs()">
+          <option value="">All status</option>
+          <option value="briefed">Briefed</option>
+          <option value="in-production">In Production</option>
+          <option value="review">Awaiting Review</option>
+          <option value="approved">Approved</option>
+          <option value="posted">Posted</option>
+        </select>
+        <select class="filter-select" id="filterAssignee" onchange="renderBriefs()">
+          <option value="">All team</option>
+          <option value="darshilsoni10@gmail.com">Darshil</option>
+          <option value="aayushimulay0903@gmail.com">Aayushi</option>
+          <option value="bikashsahooclg09@gmail.com">Bikash</option>
+          <option value="niyatiparikh98@gmail.com">Niyati</option>
+          <option value="patelriddhi221@gmail.com">Riddhi</option>
+          <option value="kavyabothrasocial@gmail.com">Kavya</option>
+          <option value="kritika70015@gmail.com">Kritika</option>
+        </select>
+      </div>
+      <div class="briefs-list" id="briefsList">
+        <div class="empty-briefs">
+          <div class="eicon">✍️</div>
+          <div class="etitle">No briefs yet</div>
+          <div class="edesc">Create your first brief using the form on the left</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- WHATSAPP COPY MODAL -->
+<div class="modal-bg" id="waCopyModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeWaModal()">✕</button>
+    <h3>📱 Copy to WhatsApp</h3>
+    <p>Copy this brief summary and paste it into your team group.</p>
+    <textarea id="waText" readonly></textarea>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="copyWaText()" style="flex:1">Copy to Clipboard</button>
+      <button class="btn-secondary" onclick="closeWaModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+const TEAM = [
+  {email:'darshilsoni10@gmail.com',     name:'Darshil'},
+  {email:'aayushimulay0903@gmail.com',  name:'Aayushi'},
+  {email:'bikashsahooclg09@gmail.com',  name:'Bikash'},
+  {email:'niyatiparikh98@gmail.com',    name:'Niyati'},
+  {email:'patelriddhi221@gmail.com',    name:'Riddhi'},
+  {email:'kavyabothrasocial@gmail.com', name:'Kavya'},
+  {email:'kritika70015@gmail.com',      name:'Kritika'},
+];
+
+const CLIENT_COLORS = {
+  'Say It Social':'#F5A623','BSFC Thaltej':'#3B82F6','BSFC Bopal':'#60A5FA',
+  'Green Sapio':'#2EC4A9','Shiva Optics':'#64748B','RCSL':'#C8102E',
+  'VCSL':'#B8860B','Sciro Nutrition':'#D4FF4B',
+};
+const CLIENT_TEXT = {'Sciro Nutrition':'#0A0A0A'};
+
+const STATUS_MAP = {
+  'briefed':       {label:'Briefed',          dot:'#6B7A99', txt:'#6B7A99', bg:'rgba(107,122,153,.1)'},
+  'in-production': {label:'In Production',    dot:'#F5A623', txt:'#F5A623', bg:'rgba(245,166,35,.1)'},
+  'review':        {label:'Awaiting Review',  dot:'#A78BFA', txt:'#A78BFA', bg:'rgba(167,139,250,.1)'},
+  'approved':      {label:'Approved',         dot:'#06B6D4', txt:'#06B6D4', bg:'rgba(6,182,212,.1)'},
+  'posted':        {label:'Posted',           dot:'#22C55E', txt:'#22C55E', bg:'rgba(34,197,94,.1)'},
+};
+const STATUS_KEYS = Object.keys(STATUS_MAP);
+
+let _allBriefs = [];
+let _selectedPri = 'Normal';
+let _selectedPlats = [];
+let _currentUser = '';
+
+// ── USER ──
+function setCurrentUser(email) {
+  _currentUser = email;
+  if(email) localStorage.setItem('sis_briefs_user', email);
+  const sel = document.getElementById('whoAmI');
+  if(sel) sel.value = email;
+}
+
+// ── FORMAT PILLS ──
+document.querySelectorAll('.fmt-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('.fmt-pill').forEach(p => p.classList.remove('selected'));
+    pill.classList.add('selected');
+  });
+});
+
+// ── PLATFORM TOGGLE ──
+function togglePlat(el) {
+  const plat = el.dataset.plat;
+  if(_selectedPlats.includes(plat)) {
+    _selectedPlats = _selectedPlats.filter(p => p !== plat);
+    el.className = 'plat-pill';
+  } else {
+    _selectedPlats.push(plat);
+    const cls = {Instagram:'sel-ig',Facebook:'sel-fb',LinkedIn:'sel-li',YouTube:'sel-yt','Twitter/X':'sel-x'}[plat]||'';
+    el.className = 'plat-pill ' + cls;
+  }
+}
+
+// ── PRIORITY ──
+function setPri(el) {
+  _selectedPri = el.dataset.pri;
+  document.querySelectorAll('.pri-pill').forEach(p => {
+    const map = {Low:'sel-low',Normal:'sel-normal',High:'sel-high',Urgent:'sel-urgent'};
+    p.className = 'pri-pill' + (p.dataset.pri === _selectedPri ? ' ' + map[p.dataset.pri] : '');
+  });
+}
+
+// ── SAVE BRIEF ──
+async function saveBrief() {
+  const client   = document.getElementById('fClient').value.trim();
+  const title    = document.getElementById('fTitle').value.trim();
+  const assignee = document.getElementById('fAssignee').value;
+  const deadline = document.getElementById('fDeadline').value;
+  const format   = document.querySelector('.fmt-pill.selected input')?.value || '';
+
+  if(!client || !title || !assignee || !deadline || !format) {
+    showToast('⚠️ Please fill in all required fields'); return;
+  }
+
+  const brief = {
+    client, title, assignee, deadline, format,
+    platforms: [..._selectedPlats],
+    priority:  _selectedPri,
+    status:    'briefed',
+    hook:      document.getElementById('fHook').value.trim(),
+    direction: document.getElementById('fDirection').value.trim(),
+    visual:    document.getElementById('fVisual').value.trim(),
+    caption:   document.getElementById('fCaption').value.trim(),
+    hashtags:  document.getElementById('fHashtags').value.trim(),
+    refs:      document.getElementById('fRefs').value.trim(),
+    assets:    document.getElementById('fAssets').value.trim(),
+    notes:     document.getElementById('fNotes').value.trim(),
+    createdBy: _currentUser,
+  };
+
+  try {
+    await window._fbAddBrief(brief);
+    showToast('✅ Brief created and saved');
+    clearForm();
+  } catch(e) {
+    showToast('❌ Could not save — check connection');
+    console.error(e);
+  }
+}
+
+// ── CLEAR FORM ──
+function clearForm() {
+  ['fClient','fTitle','fAssignee','fDeadline','fHook','fDirection','fVisual','fCaption','fHashtags','fRefs','fAssets','fNotes']
+    .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  document.querySelectorAll('.fmt-pill').forEach(p => p.classList.remove('selected'));
+  document.querySelectorAll('.plat-pill').forEach(p => { p.className = 'plat-pill'; });
+  _selectedPlats = [];
+  _selectedPri = 'Normal';
+  setPri(document.querySelector('.pri-pill[data-pri="Normal"]'));
+}
+
+// ── RENDER BRIEFS ──
+function renderBriefs() {
+  const search    = document.getElementById('searchBox').value.toLowerCase();
+  const fClient   = document.getElementById('filterClient').value;
+  const fStatus   = document.getElementById('filterStatus').value;
+  const fAssignee = document.getElementById('filterAssignee').value;
+
+  let filtered = _allBriefs.filter(b => {
+    if(fClient   && b.client   !== fClient)   return false;
+    if(fStatus   && b.status   !== fStatus)   return false;
+    if(fAssignee && b.assignee !== fAssignee) return false;
+    if(search && !`${b.title} ${b.client} ${b.direction} ${b.hook}`.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  const list = document.getElementById('briefsList');
+  if(!filtered.length) {
+    list.innerHTML = `<div class="empty-briefs"><div class="eicon">🔍</div><div class="etitle">No briefs found</div><div class="edesc">Try a different filter or search</div></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(b => buildCard(b)).join('');
+
+  // stats
+  document.getElementById('statTotal').textContent   = _allBriefs.length;
+  document.getElementById('statPending').textContent = _allBriefs.filter(b => b.status==='in-production').length;
+  document.getElementById('statReview').textContent  = _allBriefs.filter(b => b.status==='review').length;
+  document.getElementById('statDone').textContent    = _allBriefs.filter(b => b.status==='posted').length;
+  document.getElementById('statUrgent').textContent  = _allBriefs.filter(b => b.priority==='Urgent').length;
+}
+
+function buildCard(b) {
+  const s       = STATUS_MAP[b.status] || STATUS_MAP['briefed'];
+  const color   = CLIENT_COLORS[b.client] || '#6B7A99';
+  const txtCol  = CLIENT_TEXT[b.client]   || '#fff';
+  const initials = b.client.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const memberName = TEAM.find(t=>t.email===b.assignee)?.name || b.assignee;
+  const memberInit = memberName[0]?.toUpperCase() || '?';
+  const priClass = {Low:'badge-pri-low',Normal:'badge-pri-normal',High:'badge-pri-high',Urgent:'badge-pri-urgent'}[b.priority]||'badge-pri-normal';
+
+  const today = new Date().toISOString().slice(0,10);
+  const isOverdue = b.deadline && b.deadline < today && b.status !== 'posted';
+  const deadlineText = b.deadline ? new Date(b.deadline+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}) : '—';
+
+  const plats = (b.platforms||[]).map(p=>`<span class="badge badge-plat">${p}</span>`).join('');
+  const priPart = b.priority && b.priority !== 'Normal' ? `<span class="badge ${priClass}">${b.priority}</span>` : '';
+
+  return `<div class="brief-card" id="bc-${b.id}">
+  <div class="brief-card-top" onclick="toggleCard('${b.id}')" style="cursor:pointer">
+    <div class="brief-client-dot" style="background:${color};color:${txtCol}">${initials}</div>
+    <div class="brief-meta">
+      <div class="brief-title">${esc(b.title)}</div>
+      <div class="brief-sub">
+        <span>${esc(b.client)}</span>
+        <span>·</span>
+        <span>${b.format||'—'}</span>
+        <span>·</span>
+        <span class="${isOverdue?'deadline-overdue':'brief-deadline'}">📅 ${deadlineText}${isOverdue?' ⚠':''}
+        </span>
+      </div>
+      <div class="brief-badges">
+        <span class="badge badge-format">${b.format||'—'}</span>
+        ${plats}
+        ${priPart}
+      </div>
+    </div>
+  </div>
+  <div class="brief-status-bar">
+    <div class="status-cycle" onclick="cycleStatus('${b.id}')" style="background:${s.bg}">
+      <div class="sdot" style="background:${s.dot}"></div>
+      <div class="slbl" style="color:${s.txt}">${s.label}</div>
+    </div>
+    <div class="brief-assignee">
+      <div class="assignee-avatar">${memberInit}</div>
+      ${esc(memberName)}
+    </div>
+  </div>
+  <div class="brief-body" id="bb-${b.id}">
+    <div class="brief-body-grid">
+      <div class="brief-field"><div class="bflabel">Hook</div><div class="bfval ${!b.hook?'empty':''}">${b.hook?esc(b.hook):'Not set'}</div></div>
+      <div class="brief-field"><div class="bflabel">Visual Brief</div><div class="bfval ${!b.visual?'empty':''}">${b.visual?esc(b.visual):'Not set'}</div></div>
+      <div class="brief-field full"><div class="bflabel">Content Direction</div><div class="bfval ${!b.direction?'empty':''}" style="white-space:pre-wrap">${b.direction?esc(b.direction):'Not set'}</div></div>
+      <div class="brief-field"><div class="bflabel">Caption Notes</div><div class="bfval ${!b.caption?'empty':''}">${b.caption?esc(b.caption):'Not set'}</div></div>
+      <div class="brief-field"><div class="bflabel">Hashtags</div><div class="bfval ${!b.hashtags?'empty':''}">${b.hashtags?esc(b.hashtags):'Not set'}</div></div>
+      <div class="brief-field"><div class="bflabel">Assets Needed</div><div class="bfval ${!b.assets?'empty':''}">${b.assets?esc(b.assets):'None listed'}</div></div>
+      <div class="brief-field"><div class="bflabel">Reference Links</div><div class="bfval ${!b.refs?'empty':''}">${b.refs?esc(b.refs):'None'}</div></div>
+      ${b.notes?`<div class="brief-field full"><div class="bflabel">Additional Notes</div><div class="bfval">${esc(b.notes)}</div></div>`:''}
+    </div>
+    <div class="brief-actions">
+      <button class="btn-copy" onclick="openWaCopy('${b.id}')">📱 Copy for WhatsApp</button>
+      <button class="btn-delete" onclick="deleteBrief('${b.id}')">Delete</button>
+    </div>
+  </div>
+</div>`;
+}
+
+function toggleCard(id) {
+  const body = document.getElementById('bb-'+id);
+  if(body) body.classList.toggle('open');
+}
+
+async function cycleStatus(id) {
+  const brief = _allBriefs.find(b => b.id === id);
+  if(!brief) return;
+  const cur  = STATUS_KEYS.indexOf(brief.status);
+  const next = STATUS_KEYS[(cur+1) % STATUS_KEYS.length];
+  try {
+    await window._fbUpdateBriefStatus(id, next);
+  } catch(e) { console.error(e); }
+}
+
+async function deleteBrief(id) {
+  if(!confirm('Delete this brief? This cannot be undone.')) return;
+  try {
+    await window._fbDeleteBrief(id);
+    showToast('Brief deleted');
+  } catch(e) { showToast('Could not delete'); }
+}
+
+// ── WHATSAPP COPY ──
+function openWaCopy(id) {
+  const b = _allBriefs.find(x => x.id === id);
+  if(!b) return;
+  const memberName = TEAM.find(t=>t.email===b.assignee)?.name || b.assignee;
+  const plats = (b.platforms||[]).join(', ') || '—';
+  const text = [
+    `📋 *CONTENT BRIEF — ${b.client.toUpperCase()}*`,
+    ``,
+    `*Title:* ${b.title}`,
+    `*Format:* ${b.format}`,
+    `*Platform:* ${plats}`,
+    `*Assigned to:* ${memberName}`,
+    `*Deadline:* ${b.deadline || '—'}`,
+    `*Priority:* ${b.priority}`,
+    ``,
+    b.hook      ? `*Hook:* ${b.hook}` : null,
+    b.direction ? `*Direction:*\n${b.direction}` : null,
+    b.visual    ? `*Visual:* ${b.visual}` : null,
+    b.caption   ? `*Caption notes:* ${b.caption}` : null,
+    b.hashtags  ? `*Hashtags:* ${b.hashtags}` : null,
+    b.assets    ? `*Assets needed:* ${b.assets}` : null,
+    b.refs      ? `*References:* ${b.refs}` : null,
+    b.notes     ? `*Notes:* ${b.notes}` : null,
+    ``,
+    `_Say It Social — Brief Builder_`,
+  ].filter(l => l !== null).join('\n');
+
+  document.getElementById('waText').value = text;
+  document.getElementById('waCopyModal').classList.add('open');
+}
+function closeWaModal() {
+  document.getElementById('waCopyModal').classList.remove('open');
+}
+function copyWaText() {
+  const ta = document.getElementById('waText');
+  ta.select();
+  document.execCommand('copy');
+  showToast('✅ Copied to clipboard — paste in WhatsApp');
+}
+
+// ── UTILS ──
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ── INIT ──
+window._briefsInit = function() {
+  // Restore user
+  const saved = localStorage.getItem('sis_briefs_user') || localStorage.getItem('sis_tasks_user');
+  if(saved) { _currentUser = saved; document.getElementById('whoAmI').value = saved; }
+
+  // Set default deadline to today + 3 days
+  const d = new Date(); d.setDate(d.getDate()+3);
+  document.getElementById('fDeadline').value = d.toISOString().slice(0,10);
+
+  // Watch Firestore
+  if(window._fbWatchBriefs) {
+    window._fbWatchBriefs(briefs => {
+      _allBriefs = briefs;
+      renderBriefs();
+    });
+  }
+
+  // Initial stats
+  document.getElementById('statTotal').textContent = '0';
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  if(window._briefsInit) window._briefsInit();
+});
+</script>
+</body>
+</html>
