@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Brief Builder — Say It Social</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
 :root{
   --navy:#0B1220;--navy2:#111827;--surface:#161E30;--surface2:#1E2A42;
@@ -15,13 +15,13 @@
   --radius:12px;--radius-sm:8px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
+body{font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;background:var(--navy);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
 
 /* ── NAV ── */
 .topnav{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:58px;background:var(--navy2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;gap:12px}
 .nav-left{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);flex-shrink:0}
 .nav-logo{font-size:20px}
-.nav-title{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:var(--white);letter-spacing:-.01em}
+.nav-title{font-family: 'Plus Jakarta Sans', sans-serif;font-weight:800;font-size:14px;color:var(--white);letter-spacing:-.01em}
 .nav-sub{font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .nav-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .nav-pill{font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--muted);text-decoration:none;transition:all .15s;white-space:nowrap}
@@ -34,13 +34,13 @@ body{font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:v
 /* ── HERO ── */
 .hero{margin-bottom:28px}
 .hero-eyebrow{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--blue);font-weight:600;margin-bottom:8px}
-.hero h1{font-family:'Syne',sans-serif;font-weight:800;font-size:28px;color:var(--white);letter-spacing:-.02em}
+.hero h1{font-family: 'Plus Jakarta Sans', sans-serif;font-weight:800;font-size:28px;color:var(--white);letter-spacing:-.02em}
 .hero p{font-size:13px;color:var(--muted);margin-top:6px;max-width:560px}
 
 /* ── STATS BAR ── */
 .stats-bar{display:flex;gap:12px;margin-bottom:28px;flex-wrap:wrap}
 .stat-chip{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 16px;display:flex;align-items:center;gap:10px}
-.stat-chip .num{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:var(--white);line-height:1}
+.stat-chip .num{font-family: 'Plus Jakarta Sans', sans-serif;font-weight:800;font-size:22px;color:var(--white);line-height:1}
 .stat-chip .lbl{font-size:11px;color:var(--muted)}
 
 /* ── TWO-COL LAYOUT ── */
@@ -50,7 +50,7 @@ body{font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:v
 /* ── BRIEF FORM ── */
 .form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
 .form-card-header{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
-.form-card-header h2{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--white)}
+.form-card-header h2{font-family: 'Plus Jakarta Sans', sans-serif;font-weight:800;font-size:16px;color:var(--white)}
 .form-card-header span{font-size:11px;color:var(--muted)}
 .form-body{padding:22px}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
@@ -102,7 +102,7 @@ body{font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:v
 
 /* ── BRIEF CARDS PANEL ── */
 .panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap}
-.panel-header h2{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--white)}
+.panel-header h2{font-family: 'Plus Jakarta Sans', sans-serif;font-weight:800;font-size:16px;color:var(--white)}
 .filter-row{display:flex;gap:8px;flex-wrap:wrap}
 .filter-select{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;color:var(--text);font-size:12px;font-family:'Inter',sans-serif;outline:none;cursor:pointer}
 .search-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;color:var(--text);font-size:12px;font-family:'Inter',sans-serif;outline:none;flex:1;min-width:120px}
@@ -114,7 +114,7 @@ body{font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:v
 .brief-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:border-color .15s}
 .brief-card:hover{border-color:var(--border2)}
 .brief-card-top{padding:14px 16px;display:flex;align-items:flex-start;gap:12px}
-.brief-client-dot{width:36px;height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0;color:#fff;font-family:'Syne',sans-serif}
+.brief-client-dot{width:36px;height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0;color:#fff;font-family: 'Plus Jakarta Sans', sans-serif}
 .brief-meta{flex:1;min-width:0}
 .brief-title{font-size:13px;font-weight:600;color:var(--white);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brief-sub{font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -167,11 +167,22 @@ body{font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:v
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
 .modal-bg.open{display:flex}
 .modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:24px;max-width:540px;width:100%;position:relative}
-.modal h3{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--white);margin-bottom:4px}
+.modal h3{font-family: 'Plus Jakarta Sans', sans-serif;font-weight:800;font-size:16px;color:var(--white);margin-bottom:4px}
 .modal p{font-size:12px;color:var(--muted);margin-bottom:14px}
 .modal textarea{width:100%;background:var(--navy2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px;color:var(--text);font-size:12px;font-family:'Inter',sans-serif;resize:none;height:240px;outline:none;line-height:1.6}
 .modal-actions{display:flex;gap:8px;margin-top:12px}
 .modal-close{position:absolute;top:16px;right:16px;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1}
+
+/* ── DESIGNER VIEW ── */
+.brief-card.mine{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue);}
+.brief-card.mine .brief-card-top{background:rgba(30,111,255,.04);}
+.mine-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;background:rgba(30,111,255,.15);color:var(--blue);border:1px solid rgba(30,111,255,.3);border-radius:999px;padding:2px 8px;letter-spacing:.04em;}
+.brief-card.others{opacity:.55;transition:opacity .2s;}
+.brief-card.others:hover{opacity:.85;}
+.brief-card .brief-body.always-open{display:block;}
+.copy-caption-btn{background:rgba(30,111,255,.12);border:1px solid rgba(30,111,255,.2);color:var(--blue);border-radius:var(--radius-sm);padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s;}
+.copy-caption-btn:hover{background:rgba(30,111,255,.2);}
+.section-divider{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:8px 0 6px;border-bottom:1px solid var(--border);margin-bottom:10px;}
 </style>
 </head>
 <body>
@@ -622,7 +633,32 @@ function renderBriefs() {
     return;
   }
 
-  list.innerHTML = filtered.map(b => buildCard(b)).join('');
+  // Sort: assigned to current user first, then by deadline
+  if(_currentUser) {
+    filtered.sort((a,b) => {
+      const aIsMine = a.assignee === _currentUser;
+      const bIsMine = b.assignee === _currentUser;
+      if(aIsMine && !bIsMine) return -1;
+      if(!aIsMine && bIsMine) return 1;
+      return (a.deadline||'').localeCompare(b.deadline||'');
+    });
+
+    // Add section dividers
+    const myBriefs    = filtered.filter(b => b.assignee === _currentUser);
+    const otherBriefs = filtered.filter(b => b.assignee !== _currentUser);
+    let out = '';
+    if(myBriefs.length) {
+      out += `<div class="section-divider">👤 Your Briefs — ${myBriefs.length}</div>`;
+      out += myBriefs.map(b => buildCard(b, true)).join('');
+    }
+    if(otherBriefs.length) {
+      out += `<div class="section-divider" style="margin-top:16px">All Other Briefs — ${otherBriefs.length}</div>`;
+      out += otherBriefs.map(b => buildCard(b, false)).join('');
+    }
+    list.innerHTML = out;
+  } else {
+    list.innerHTML = filtered.map(b => buildCard(b, false)).join('');
+  }
 
   // stats
   document.getElementById('statTotal').textContent   = _allBriefs.length;
@@ -632,7 +668,7 @@ function renderBriefs() {
   document.getElementById('statUrgent').textContent  = _allBriefs.filter(b => b.priority==='Urgent').length;
 }
 
-function buildCard(b) {
+function buildCard(b, isMine) {
   const s       = STATUS_MAP[b.status] || STATUS_MAP['briefed'];
   const color   = CLIENT_COLORS[b.client] || '#6B7A99';
   const txtCol  = CLIENT_TEXT[b.client]   || '#fff';
@@ -648,7 +684,10 @@ function buildCard(b) {
   const plats = (b.platforms||[]).map(p=>`<span class="badge badge-plat">${p}</span>`).join('');
   const priPart = b.priority && b.priority !== 'Normal' ? `<span class="badge ${priClass}">${b.priority}</span>` : '';
 
-  return `<div class="brief-card" id="bc-${b.id}">
+  const cardClass = _currentUser ? (isMine ? 'mine' : 'others') : '';
+  const mineTag   = isMine ? '<span class="mine-tag">👤 Yours</span>' : '';
+  const bodyOpen  = isMine ? 'always-open' : '';
+  return `<div class="brief-card ${cardClass}" id="bc-${b.id}">
   <div class="brief-card-top" onclick="toggleCard('${b.id}')" style="cursor:pointer">
     <div class="brief-client-dot" style="background:${color};color:${txtCol}">${initials}</div>
     <div class="brief-meta">
@@ -665,6 +704,7 @@ function buildCard(b) {
         <span class="badge badge-format">${b.format||'—'}</span>
         ${plats}
         ${priPart}
+        ${mineTag}
       </div>
     </div>
   </div>
@@ -678,7 +718,7 @@ function buildCard(b) {
       ${esc(memberName)}
     </div>
   </div>
-  <div class="brief-body" id="bb-${b.id}">
+  <div class="brief-body ${bodyOpen}" id="bb-${b.id}">
     <div class="brief-body-grid">
       <div class="brief-field"><div class="bflabel">Hook</div><div class="bfval ${!b.hook?'empty':''}">${b.hook?esc(b.hook):'Not set'}</div></div>
       <div class="brief-field"><div class="bflabel">Visual Brief</div><div class="bfval ${!b.visual?'empty':''}">${b.visual?esc(b.visual):'Not set'}</div></div>
@@ -690,6 +730,7 @@ function buildCard(b) {
       ${b.notes?`<div class="brief-field full"><div class="bflabel">Additional Notes</div><div class="bfval">${esc(b.notes)}</div></div>`:''}
     </div>
     <div class="brief-actions">
+      ${b.caption ? `<button class="copy-caption-btn" onclick="copyCaption('${b.id}','${esc(b.caption||'')}')">📋 Copy Caption</button>` : ''}
       <button class="btn-copy" onclick="openWaCopy('${b.id}')">📱 Copy for WhatsApp</button>
       <button class="btn-delete" onclick="deleteBrief('${b.id}')">Delete</button>
     </div>
@@ -762,6 +803,19 @@ function copyWaText() {
 }
 
 // ── UTILS ──
+function copyCaption(id, txt) {
+  // Get fresh value from the expanded body in case it's been edited
+  const body = document.getElementById('bb-'+id);
+  const val = txt || '';
+  navigator.clipboard.writeText(val).then(() => showToast('✅ Caption copied!')).catch(() => {
+    // Fallback
+    const ta = document.createElement('textarea');
+    ta.value = val; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showToast('✅ Caption copied!');
+  });
+}
+
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -771,9 +825,12 @@ function showToast(msg) {
 
 // ── INIT ──
 window._briefsInit = function() {
-  // Restore user
+  // Restore user and re-render so highlight applies on load
   const saved = localStorage.getItem('sis_briefs_user') || localStorage.getItem('sis_tasks_user');
-  if(saved) { _currentUser = saved; document.getElementById('whoAmI').value = saved; }
+  if(saved) {
+    _currentUser = saved;
+    document.getElementById('whoAmI').value = saved;
+  }
 
   // Set default deadline to today + 3 days
   const d = new Date(); d.setDate(d.getDate()+3);
