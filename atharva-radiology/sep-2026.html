@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Atharva Radiology — September 2026 Content Calendar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EEF3F5;
+    --card:#FFFFFF;
+    --ink:#0C1922;
+    --slate:#1C3444;
+    --slate-2:#2A4A5E;
+    --muted:#5E7480;
+    --line:#D3DEE3;
+    --signal:#0AA2B0;
+    --signal-deep:#067885;
+    --signal-glow:rgba(10,162,176,.14);
+    --reel:#D97A2B;      --reel-bg:#FBEEE1;    --reel-line:#EAC49B;
+    --carousel:#0E8C9A;  --carousel-bg:#DEF0F1; --carousel-line:#9DD3D8;
+    --static:#4C5E86;    --static-bg:#E7EAF3;  --static-line:#BAC4DC;
+    --disp:'Plus Jakarta Sans',system-ui,sans-serif;
+    --body:'Plus Jakarta Sans',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.5;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px 90px;}
+
+  /* HERO */
+  .hero{
+    background:radial-gradient(120% 140% at 88% -10%,rgba(10,162,176,.22),transparent 55%),linear-gradient(160deg,#0C1922 0%,#15303F 100%);
+    color:#EAF3F5;border-radius:0 0 20px 20px;padding:30px clamp(22px,4vw,46px) 34px;position:relative;overflow:hidden;
+  }
+  .hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+    background-image:linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);
+    background-size:44px 44px;mask-image:radial-gradient(80% 90% at 80% 0%,#000,transparent 70%);}
+  .hero-inner{max-width:1120px;margin:0 auto;position:relative;z-index:2;}
+  .brandbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;}
+  .agency{font-family:var(--disp);font-weight:700;letter-spacing:.24em;font-size:12px;color:#7FC9D2;text-transform:uppercase;}
+  .status{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#9FB4BD;display:flex;align-items:center;gap:8px;}
+  .status .dot{width:8px;height:8px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 4px var(--signal-glow);animation:pulse 2.4s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .eyebrow{margin:26px 0 6px;font-family:var(--disp);letter-spacing:.28em;font-size:12px;text-transform:uppercase;color:#7FC9D2;}
+  h1{font-family:var(--disp);font-weight:700;margin:0;letter-spacing:-.01em;font-size:clamp(30px,5.4vw,54px);line-height:1.02;}
+  h1 .thin{color:#8AA6B2;font-weight:400;}
+  .tagline{margin:12px 0 0;color:#B7CCD4;max-width:52ch;font-size:15px;}
+  .readout{margin-top:26px;display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:rgba(255,255,255,.12);border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.12);}
+  .stat{background:linear-gradient(180deg,rgba(20,44,58,.6),rgba(12,25,34,.6));padding:14px 16px;}
+  .stat .n{font-family:var(--disp);font-size:26px;font-weight:700;color:#EAF3F5;line-height:1;}
+  .stat .n small{font-size:13px;color:var(--signal);margin-left:2px;}
+  .stat .l{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#93A9B2;margin-top:7px;}
+  @media(max-width:720px){.readout{grid-template-columns:repeat(3,1fr);}}
+  @media(max-width:420px){.readout{grid-template-columns:repeat(2,1fr);}}
+
+  /* CONTROLS */
+  .controls{position:sticky;top:0;z-index:20;margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 4px;background:linear-gradient(var(--paper) 72%,transparent);}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;}
+  .chip{font-family:var(--body);font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--slate);padding:7px 14px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;transition:.16s;user-select:none;}
+  .chip .swatch{width:9px;height:9px;border-radius:50%;}
+  .chip[data-f="reel"] .swatch{background:var(--reel);}
+  .chip[data-f="carousel"] .swatch{background:var(--carousel);}
+  .chip[data-f="static"] .swatch{background:var(--static);}
+  .chip:hover{border-color:var(--signal);color:var(--ink);}
+  .chip.active{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .chip.active .swatch{box-shadow:0 0 0 2px rgba(255,255,255,.4);}
+  .views{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px;}
+  .vbtn{border:none;background:transparent;font-family:var(--body);font-size:13px;font-weight:500;color:var(--muted);padding:6px 15px;border-radius:999px;cursor:pointer;transition:.16s;}
+  .vbtn.active{background:var(--signal);color:#fff;}
+
+  /* SECTION TITLES */
+  .sec-title{font-family:var(--disp);font-weight:700;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:38px 0 18px;display:flex;align-items:center;gap:12px;}
+  .sec-title::after{content:"";flex:1;height:1px;background:var(--line);}
+
+  /* TIMELINE */
+  .phase{position:relative;padding-left:0;margin-bottom:8px;}
+  .phase-head{display:flex;align-items:baseline;gap:16px;padding:16px 0 14px;border-top:2px solid var(--slate);}
+  .phase-no{font-family:var(--disp);font-weight:700;font-size:30px;color:var(--signal);line-height:1;min-width:56px;}
+  .phase-meta .wk{font-family:var(--disp);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);}
+  .phase-meta .ph{font-family:var(--disp);font-weight:700;font-size:19px;color:var(--slate);margin-top:2px;}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:6px 0 30px;}
+  @media(max-width:860px){.cards{grid-template-columns:1fr 1fr;}}
+  @media(max-width:560px){.cards{grid-template-columns:1fr;}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 15px;display:flex;flex-direction:column;gap:10px;transition:.18s;border-top:3px solid var(--line);position:relative;}
+  .card:hover{transform:translateY(-3px);box-shadow:0 10px 26px -14px rgba(12,25,34,.4);}
+  .card.reel{border-top-color:var(--reel);}
+  .card.carousel{border-top-color:var(--carousel);}
+  .card.static{border-top-color:var(--static);}
+  .card.dim{opacity:.28;filter:saturate(.4);transform:none;box-shadow:none;}
+
+  .card-top{display:flex;justify-content:space-between;align-items:center;}
+  .datechip{display:flex;align-items:baseline;gap:6px;}
+  .datechip .d{font-family:var(--disp);font-weight:700;font-size:22px;color:var(--ink);line-height:1;}
+  .datechip .dow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .fmt{font-family:var(--disp);font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;border-radius:6px;}
+  .fmt.reel{background:var(--reel-bg);color:var(--reel);border:1px solid var(--reel-line);}
+  .fmt.carousel{background:var(--carousel-bg);color:var(--carousel);border:1px solid var(--carousel-line);}
+  .fmt.static{background:var(--static-bg);color:var(--static);border:1px solid var(--static-line);}
+
+  .topic{font-family:var(--disp);font-weight:700;font-size:15.5px;line-height:1.28;color:var(--ink);}
+  .pillar{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--signal-deep);font-weight:700;}
+  .line{font-size:13px;color:var(--slate-2);font-style:italic;border-left:2px solid var(--signal);padding-left:9px;}
+  .points{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;}
+  .points li{font-size:12.5px;color:var(--muted);padding-left:15px;position:relative;}
+  .points li::before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:1px;background:var(--line);}
+  .card.reel .points li::before{background:var(--reel-line);}
+  .card.carousel .points li::before{background:var(--carousel-line);}
+  .card.static .points li::before{background:var(--static-line);}
+  .note{margin-top:2px;font-size:11.5px;color:var(--muted);background:#F6F2EC;border:1px dashed #E0D4C2;border-radius:8px;padding:8px 10px;}
+  .note b{color:#B06A22;}
+
+  /* STATUS BADGE */
+  .card-status{display:flex;align-items:center;gap:7px;margin-top:auto;padding:8px 10px;border-radius:8px;cursor:pointer;user-select:none;transition:filter .15s;border:1px solid var(--line);background:var(--paper);width:fit-content;}
+  .card-status:hover{filter:brightness(.96);}
+  .s-dot{width:7px;height:7px;border-radius:50%;flex:none;}
+  .s-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
+
+  /* GRID VIEW */
+  #gridView{display:none;}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;}
+  .cal .head{font-family:var(--disp);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:center;padding:6px 0;}
+  .cell{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:96px;padding:8px;display:flex;flex-direction:column;gap:6px;}
+  .cell.empty{background:transparent;border:1px dashed var(--line);opacity:.5;}
+  .cell .num{font-family:var(--disp);font-weight:700;font-size:13px;color:var(--muted);}
+  .cell .pin{font-size:11px;line-height:1.25;padding:6px 7px;border-radius:7px;font-weight:500;}
+  .cell .pin.reel{background:var(--reel-bg);color:var(--reel);}
+  .cell .pin.carousel{background:var(--carousel-bg);color:var(--carousel);}
+  .cell .pin.static{background:var(--static-bg);color:var(--static);}
+  .cell .pin .pf{font-family:var(--disp);font-size:9px;letter-spacing:.08em;text-transform:uppercase;display:block;opacity:.8;margin-bottom:1px;}
+  .pin.dim{opacity:.25;}
+  @media(max-width:720px){.cal{grid-template-columns:repeat(3,1fr);}.cal .head{display:none;}.cell.empty{display:none;}.cell{min-height:auto;}}
+
+  /* FOOTER PANELS */
+  .panels{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-top:10px;}
+  @media(max-width:760px){.panels{grid-template-columns:1fr;}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;}
+  .panel h3{font-family:var(--disp);font-weight:700;font-size:14px;letter-spacing:.02em;margin:0 0 14px;color:var(--slate);}
+  .divrow{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--line);}
+  .divrow:last-child{border-bottom:none;}
+  .divrow .tag{font-family:var(--disp);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:5px;white-space:nowrap;margin-top:1px;}
+  .tag.reel{background:var(--reel-bg);color:var(--reel);}
+  .tag.carousel{background:var(--carousel-bg);color:var(--carousel);}
+  .tag.static{background:var(--static-bg);color:var(--static);}
+  .divrow .items{font-size:13px;color:var(--slate-2);}
+  .paid{background:linear-gradient(160deg,#15303F,#0C1922);color:#EAF3F5;border:none;}
+  .paid h3{color:#7FC9D2;}
+  .paid .when{display:inline-block;font-family:var(--disp);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#0C1922;background:var(--signal);padding:4px 10px;border-radius:6px;margin-bottom:12px;font-weight:700;}
+  .paid ul{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:9px;}
+  .paid li{font-size:13px;color:#C6DBE2;padding-left:18px;position:relative;}
+  .paid li::before{content:"→";position:absolute;left:0;color:var(--signal);}
+  .paid .cta{margin-top:14px;font-size:12.5px;color:#9FB4BD;border-top:1px solid rgba(255,255,255,.14);padding-top:12px;}
+  .rules{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .rule{font-size:11.5px;color:var(--muted);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px 11px;}
+
+  /* STATUS LEGEND */
+  .status-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin:16px 0 0;}
+  .sl-label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-right:4px;}
+  .sl-item{display:inline-flex;align-items:center;gap:5px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 11px;}
+  .sl-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+
+  footer{margin-top:40px;text-align:center;color:var(--muted);font-size:12px;}
+  footer b{color:var(--slate);font-family:var(--disp);font-weight:700;letter-spacing:.04em;}
+  @media print{.controls{display:none;}body{background:#fff;}.card,.panel{break-inside:avoid;}#gridView{display:block !important;}}
+</style>
+</head>
+<body>
+
+<!-- FIRESTORE MODULE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const app = initializeApp({
+  apiKey:"AIzaSyB54GIV9wfMaHqBs5Hy9Cy10Gu9kCqG33U",
+  authDomain:"sayitsocial-calendar.firebaseapp.com",
+  projectId:"sayitsocial-calendar",
+  storageBucket:"sayitsocial-calendar.firebasestorage.app",
+  messagingSenderId:"232081824561",
+  appId:"1:232081824541:web:0131d5e91d96ce8ea9ae10"
+});
+const db = getFirestore(app);
+const CID = "atharva-sep-2026";
+
+window._fbSaveStatus = async (postId, status) => {
+  try { await setDoc(doc(db,"campaigns",CID,"posts",postId),{status},{merge:true}); }
+  catch(e) { console.warn("Firestore save failed:",e); }
+};
+window._fbSaveBrief = async (postId, data) => {
+  try { await setDoc(doc(db,"campaigns",CID,"briefs",postId), data, {merge:true}); }
+  catch(e) { console.warn("[SIS Brief] Save failed:", e); }
+};
+window._fbWatchBriefs = (cid, cb) => {
+  onSnapshot(collection(db,"campaigns",cid,"briefs"), snap => {
+    const briefs = [];
+    snap.forEach(d => briefs.push({id: d.id, ...d.data()}));
+    cb(briefs);
+  });
+};
+
+const STATUS_MAP = {
+  'not-started': {bg:'var(--paper)',  dot:'#93A9B2', txt:'#5E7480', label:'NOT STARTED'},
+  'in-progress': {bg:'#FFF8EE',       dot:'#D97A2B', txt:'#8A4A00', label:'IN PROGRESS'},
+  'ready':       {bg:'#DEF0F1',       dot:'#0AA2B0', txt:'#067885', label:'READY TO POST'},
+  'posted':      {bg:'#E7EAF3',       dot:'#4C5E86', txt:'#2A3A60', label:'POSTED'},
+};
+
+onSnapshot(collection(db,"campaigns",CID,"posts"), snap => {
+  snap.forEach(d => {
+    const data = d.data();
+    if(!data.status) return;
+    const s = STATUS_MAP[data.status];
+    if(!s) return;
+    document.querySelectorAll('[data-id="'+d.id+'"]').forEach(el => {
+      el.dataset.status = data.status;
+      el.style.background = s.bg;
+      const dot = el.querySelector('.s-dot');
+      const lbl = el.querySelector('.s-label');
+      if(dot) dot.style.background = s.dot;
+      if(lbl) { lbl.style.color = s.txt; lbl.textContent = s.label; }
+    });
+  });
+});
+
+window._firestoreReady = true;
+if(window._onFirestoreReady) window._onFirestoreReady();
+</script>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="brandbar">
+      <span class="agency">Say It Social</span>
+      <span class="status"><span class="dot"></span>Launch month · Live plan</span>
+    </div>
+    <p class="eyebrow">Content Calendar · September 2026</p>
+    <h1>Atharva Radiology<br><span class="thin">Launch sequence, week by week.</span></h1>
+    <p class="tagline">A five-phase rollout that moves from quiet curiosity to clinical authority — building trust before the first appointment is ever booked.</p>
+    <div class="readout">
+      <div class="stat"><div class="n">13</div><div class="l">Feed posts</div></div>
+      <div class="stat"><div class="n">4</div><div class="l">Reels</div></div>
+      <div class="stat"><div class="n">5</div><div class="l">Carousels</div></div>
+      <div class="stat"><div class="n">4</div><div class="l">Static</div></div>
+      <div class="stat"><div class="n">3<small>/wk</small></div><div class="l">Tue · Thu · Sat</div></div>
+      <div class="stat"><div class="n">2–3</div><div class="l">Day gap</div></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="status-legend">
+    <span class="sl-label">Status:</span>
+    <span class="sl-item"><span class="sl-dot" style="background:#93A9B2"></span><span style="color:#5E7480;font-weight:700;font-size:10px;letter-spacing:.06em">NOT STARTED</span></span>
+    <span class="sl-item"><span class="sl-dot" style="background:#D97A2B"></span><span style="color:#8A4A00;font-weight:700;font-size:10px;letter-spacing:.06em">IN PROGRESS</span></span>
+    <span class="sl-item"><span class="sl-dot" style="background:#0AA2B0"></span><span style="color:#067885;font-weight:700;font-size:10px;letter-spacing:.06em">READY TO POST</span></span>
+    <span class="sl-item"><span class="sl-dot" style="background:#4C5E86"></span><span style="color:#2A3A60;font-weight:700;font-size:10px;letter-spacing:.06em">POSTED</span></span>
+    <span style="font-size:11px;color:var(--muted);margin-left:8px">Click any badge to update</span>
+  </div>
+
+  <div class="controls">
+    <div class="filters">
+      <span class="chip active" data-f="all">All formats</span>
+      <span class="chip" data-f="reel"><span class="swatch"></span>Reels</span>
+      <span class="chip" data-f="carousel"><span class="swatch"></span>Carousels</span>
+      <span class="chip" data-f="static"><span class="swatch"></span>Static</span>
+    </div>
+    <div class="views">
+      <button class="vbtn active" data-v="timeline">Timeline</button>
+      <button class="vbtn" data-v="grid">Month grid</button>
+    </div>
+  </div>
+
+  <section id="timelineView"></section>
+  <section id="gridView">
+    <div class="sec-title">September 2026 at a glance</div>
+    <div class="cal" id="cal"></div>
+  </section>
+
+  <div class="sec-title">Content division &amp; paid rollout</div>
+  <div class="panels">
+    <div class="panel">
+      <h3>Final content division</h3>
+      <div class="divrow"><span class="tag reel">Reels</span><span class="items">Machine Assembly · Centre Showcase · Doctor Reveal · First-MRI Educational Reel</span></div>
+      <div class="divrow"><span class="tag carousel">Carousels</span><span class="items">MRI vs CT vs X-Ray vs Ultrasound · More Than Machine Specs · What a Radiologist Does · First-MRI Preparation · Knee MRI Case File</span></div>
+      <div class="divrow"><span class="tag static">Static</span><span class="items">Pre-launch teaser · Brand reveal · Doctor-reveal teaser · Patient-reassurance message</span></div>
+      <div class="rules">
+        <span class="rule">No everyday posting</span>
+        <span class="rule">2–3 day gaps</span>
+        <span class="rule">One reel every week</span>
+        <span class="rule">Ads start once enough content is live</span>
+      </div>
+    </div>
+    <div class="panel paid">
+      <h3>Paid advertisements</h3>
+      <span class="when">From 20 September</span>
+      <ul>
+        <li>English centre-showcase advertisement</li>
+        <li>Gujarati centre-showcase advertisement</li>
+      </ul>
+      <div class="cta">CTA — Call or WhatsApp for appointment information. Paid content begins only after sufficient profile content is live.</div>
+    </div>
+  </div>
+
+  <footer>Prepared by <b>SAY IT SOCIAL</b> · sayitsocial.digital · Atharva Radiology, Gota — Ahmedabad</footer>
+</div>
+
+<script>
+const STATUSES = [
+  {key:'not-started', label:'NOT STARTED', bg:'var(--paper)', dot:'#93A9B2', txt:'#5E7480'},
+  {key:'in-progress', label:'IN PROGRESS', bg:'#FFF8EE',      dot:'#D97A2B', txt:'#8A4A00'},
+  {key:'ready',       label:'READY TO POST',bg:'#DEF0F1',     dot:'#0AA2B0', txt:'#067885'},
+  {key:'posted',      label:'POSTED',       bg:'#E7EAF3',     dot:'#4C5E86', txt:'#2A3A60'},
+];
+
+function cycleStatus(el) {
+  const cur  = el.dataset.status;
+  const idx  = STATUSES.findIndex(s => s.key === cur);
+  const next = STATUSES[(idx + 1) % STATUSES.length];
+  el.dataset.status     = next.key;
+  el.style.background   = next.bg;
+  el.querySelector('.s-dot').style.background = next.dot;
+  el.querySelector('.s-label').style.color    = next.txt;
+  el.querySelector('.s-label').textContent    = next.label;
+  const postId = el.dataset.id;
+  if(postId && window._fbSaveStatus) window._fbSaveStatus(postId, next.key);
+}
+
+const phases = [
+  { no:"01", week:"Week 1 · 1–5 Sep", name:"Curiosity & Pre-Launch Awareness" },
+  { no:"02", week:"Week 2 · 8–12 Sep", name:"Brand & Centre Reveal" },
+  { no:"03", week:"Week 3 · 15–19 Sep", name:"Doctor-Led Authority" },
+  { no:"04", week:"Week 4 · 22–26 Sep", name:"Patient Education & Reassurance" },
+  { no:"05", week:"Week 5 · 29 Sep", name:"Case-Based Authority" },
+];
+
+const posts = [
+  { id:'ar-sep-01', p:0, date:1,  dow:"Tue", fmt:"static",   topic:"Something Precise Is Taking Shape in Gota", pillar:"Launch teaser",
+    line:"Advanced diagnostic imaging. Clearer answers — coming closer to you.",
+    points:["Create curiosity about Atharva without revealing the full centre"] },
+  { id:'ar-sep-02', p:0, date:3,  dow:"Thu", fmt:"carousel", topic:"MRI, CT, X-Ray or Ultrasound — What's the Difference?", pillar:"Patient education",
+    points:["MRI","CT Scan","Digital X-Ray","Ultrasound","Why the right scan depends on the clinical need"] },
+  { id:'ar-sep-03', p:0, date:5,  dow:"Sat", fmt:"reel",     topic:"Machine Assembly — Built Piece by Piece", pillar:"Brand anticipation",
+    points:["Empty machine room","Components arriving","Engineers assembling","Technical close-ups","Completed machine silhouette","Atharva coming to Gota"] },
+  { id:'ar-sep-04', p:1, date:8,  dow:"Tue", fmt:"static",   topic:"Introducing Atharva Radiology", pillar:"Brand reveal",
+    line:"Advanced Imaging. Clearer Answers.",
+    points:["Reveal name, logo, location & positioning","Radiologist-led diagnostic imaging","Located in Gota, Ahmedabad"] },
+  { id:'ar-sep-05', p:1, date:10, dow:"Thu", fmt:"carousel", topic:"Advanced Imaging Is More Than Machine Specs", pillar:"Technology & expertise",
+    points:["The right clinical question","Appropriate imaging protocol","Patient preparation","Image acquisition","Radiologist interpretation",'Expertise gives images clinical meaning'] },
+  { id:'ar-sep-06', p:1, date:12, dow:"Sat", fmt:"reel",     topic:"Atharva Radiology Centre Showcase", pillar:"Centre introduction",
+    points:["Exterior · reception · waiting area","MRI · CT · Ultrasound & Colour Doppler","Digital X-Ray · Mammography","Interventional procedures","Reporting station","Gota, Ahmedabad + appointment CTA"] },
+  { id:'ar-sep-07', p:2, date:15, dow:"Tue", fmt:"static",   topic:"Meet the Minds Behind the Images", pillar:"Doctor teaser",
+    line:"Behind every image is a clinical question. Behind every report is a radiologist.",
+    points:["Build anticipation before the doctor reveal"] },
+  { id:'ar-sep-08', p:2, date:17, dow:"Thu", fmt:"carousel", topic:"What Does a Radiologist Actually Do?", pillar:"Education & authority",
+    points:["Reviews the clinical history","Understands the reason for the scan","Guides the imaging protocol","Examines the images & identifies findings","Prepares the report","Communicates to the referring doctor"] },
+  { id:'ar-sep-09', p:2, date:19, dow:"Sat", fmt:"reel",     topic:"Doctor Reveal — The Radiologists Behind Atharva", pillar:"Doctor-led authority",
+    points:["Dr Piyush A. Padhiyar","Dr Sachin A. Padhiyar","Verified qualifications","Doctors reviewing scan images","Responsible interpretation approach","Joint welcome to Atharva"] },
+  { id:'ar-sep-10', p:3, date:22, dow:"Tue", fmt:"carousel", topic:"Your First MRI — Five Things to Know", pillar:"Patient preparation",
+    points:["Share implant & surgery history","Bring the implant card if available","Remove metal & electronic items","Mention pregnancy, allergies, kidney concerns","Inform the centre about claustrophobia","Follow scan-specific prep instructions"] },
+  { id:'ar-sep-11', p:3, date:24, dow:"Thu", fmt:"static",   topic:"Your Scan Should Not Begin with Confusion", pillar:"Patient reassurance",
+    line:"Ask. Understand. Prepare. — Clear guidance at every step.",
+    points:["Position Atharva as informative, organised & patient-focused"] },
+  { id:'ar-sep-12', p:3, date:26, dow:"Sat", fmt:"reel",     topic:"Five Things to Know Before Your First MRI", pillar:"Educational reel",
+    points:["Inform the centre about medical implants","Remove jewellery & electronics","Mention pregnancy & health concerns","Inform the team about claustrophobia","Follow exam-specific prep","Save the reel before your appointment"] },
+  { id:'ar-sep-13', p:4, date:29, dow:"Tue", fmt:"carousel", topic:"Case File — Persistent Knee Pain & the Role of MRI", pillar:"Clinical education",
+    points:["Patient's presenting concern","Clinical question","Why MRI was advised","Doctor-approved imaging finding","How the scan supported the treating doctor","Combine imaging with symptoms & exam"],
+    note:'<b>Publishing rules:</b> doctor-approved case only · remove all patient identifiers · use scan image only with permission · avoid \'shocking / rare case\' & \'life saved\' language.' },
+];
+
+const fmtLabel = { reel:"Reel", carousel:"Carousel", static:"Static" };
+let activeFilter = "all";
+
+// BUILD TIMELINE
+const tl = document.getElementById("timelineView");
+phases.forEach((ph, i) => {
+  const wrap = document.createElement("div");
+  wrap.className = "phase";
+  wrap.innerHTML = `
+    <div class="phase-head">
+      <span class="phase-no">${ph.no}</span>
+      <div class="phase-meta"><div class="wk">${ph.week}</div><div class="ph">${ph.name}</div></div>
+    </div>
+    <div class="cards" data-cards="${i}"></div>`;
+  tl.appendChild(wrap);
+});
+
+posts.forEach(post => {
+  const holder = tl.querySelector(`[data-cards="${post.p}"]`);
+  const card = document.createElement("div");
+  card.className = `card ${post.fmt}`;
+  card.dataset.fmt = post.fmt;
+  card.innerHTML = `
+    <div class="card-top">
+      <div class="datechip"><span class="d">${post.date}</span><span class="dow">${post.dow} · Sep</span></div>
+      <span class="fmt ${post.fmt}">${fmtLabel[post.fmt]}</span>
+    </div>
+    <div class="topic">${post.topic}</div>
+    <div class="pillar">${post.pillar}</div>
+    ${post.line ? `<div class="line">${post.line}</div>` : ""}
+    <ul class="points">${post.points.map(pt=>`<li>${pt}</li>`).join("")}</ul>
+    ${post.note ? `<div class="note">${post.note}</div>` : ""}
+    <div class="card-status" onclick="cycleStatus(this)" data-id="${post.id}" data-status="not-started" style="background:var(--paper)">
+      <span class="s-dot" style="background:#93A9B2"></span>
+      <span class="s-label" style="color:#5E7480">NOT STARTED</span>
+    </div>`;
+  holder.appendChild(card);
+});
+
+// BUILD MONTH GRID
+const byDate = {}; posts.forEach(p => byDate[p.date] = p);
+const cal = document.getElementById("cal");
+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d => {
+  const h = document.createElement("div"); h.className = "head"; h.textContent = d; cal.appendChild(h);
+});
+const firstDow = 2; const daysInMonth = 30;
+for(let i = 0; i < firstDow; i++) { const e = document.createElement("div"); e.className = "cell empty"; cal.appendChild(e); }
+for(let d = 1; d <= daysInMonth; d++) {
+  const cell = document.createElement("div"); cell.className = "cell";
+  let inner = `<span class="num">${d}</span>`;
+  if(byDate[d]) {
+    const p = byDate[d];
+    inner += `<div class="pin ${p.fmt}" data-fmt="${p.fmt}"><span class="pf">${fmtLabel[p.fmt]}</span>${p.topic}</div>`;
+  }
+  cell.innerHTML = inner; cal.appendChild(cell);
+}
+
+// FILTERS
+document.querySelectorAll(".chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+    activeFilter = chip.dataset.f;
+    document.querySelectorAll(".card").forEach(c => {
+      c.classList.toggle("dim", activeFilter !== "all" && c.dataset.fmt !== activeFilter);
+    });
+    document.querySelectorAll(".pin").forEach(p => {
+      p.classList.toggle("dim", activeFilter !== "all" && p.dataset.fmt !== activeFilter);
+    });
+  });
+});
+
+// VIEW TOGGLE
+document.querySelectorAll(".vbtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".vbtn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const v = btn.dataset.v;
+    document.getElementById("timelineView").style.display = v === "timeline" ? "block" : "none";
+    document.getElementById("gridView").style.display     = v === "grid"     ? "block" : "none";
+  });
+});
+
+window.SIS_CLIENT_ID    = 'atharva-sep-2026';
+window.SIS_CLIENT_NAME  = 'Atharva Radiology';
+window.SIS_BASE_HASHTAGS = '#AtharvaRadiology #MRIAhmedabad #DiagnosticImaging #RadiologyGota #AhmedabadHealth #AdvancedImaging';
+</script>
+<script src="../brief-panel.js"></script>
+</body>
+</html>
