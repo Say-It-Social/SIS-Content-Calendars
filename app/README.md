@@ -11,8 +11,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173/app/. Sign-in uses the live Firebase project, so `localhost` must be
-in Firebase Authentication's authorised domains (it is by default).
+Then open http://localhost:5173/app/. It reads and writes the live Firebase project.
 
 ## How it is deployed
 
@@ -21,10 +20,15 @@ old pages alongside it into `site/`. Every branch gets a Vercel preview link.
 
 ## Sign-in and access
 
+Google sign-in is **switched off until the last phase**, as agreed on 13 Dec 2026. Until then the
+app opens for anyone with the address, like today's hub, and people pick their name under
+"Working as" so changes are recorded against it. The steps to switch it on are in `src/config.ts`.
+
+Once it is on:
 - Team members sign in with Google. Only people on the Team and access page get in.
 - Roles: Admin (everything, including people and client links), Team member (create and edit work
   for every client) and Viewer (read only). Leads are visible to admins and people given leads access.
-- The first person to sign in on a fresh project sees "Become the first admin". That works once.
+- On a fresh project with no setup record, the first person to sign in can become admin, once.
 
 ## Database rules
 

@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth, useMember } from '../auth';
 import { roleLabel } from '../data/members';
 import Icon from './Icon';
+import WorkingAs from './WorkingAs';
 import './layout.css';
 
 // Pages not rebuilt yet open the existing hub pages until their phase replaces them.
@@ -15,8 +16,8 @@ const oldPages = [
 
 export default function Layout() {
   const { member } = useMember();
-  const { signOutNow } = useAuth();
-  const initials = (member.name || member.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
+  const { signOutNow, signInRequired } = useAuth();
+  const initials = (member.name || member.email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
   return (
     <div className="shell">
       <nav className="side" aria-label="Main">
@@ -29,14 +30,18 @@ export default function Layout() {
             <a key={p.href} href={p.href} className="side-link side-old"><Icon name={p.icon} />{p.label}<span className="side-ext"><Icon name="external" size={14} /></span></a>
           ))}
         </div>
-        <div className="side-me">
-          <div className="avatar" aria-hidden="true">{initials}</div>
-          <div className="side-me-text">
-            <div className="side-me-name">{member.name || member.email}</div>
-            <div className="small muted">{roleLabel(member.role)}</div>
+        {signInRequired ? (
+          <div className="side-me">
+            <div className="avatar" aria-hidden="true">{initials}</div>
+            <div className="side-me-text">
+              <div className="side-me-name">{member.name || member.email}</div>
+              <div className="small muted">{roleLabel(member.role)}</div>
+            </div>
+            <button className="btn-link side-out" onClick={() => void signOutNow()} aria-label="Sign out"><Icon name="out" /></button>
           </div>
-          <button className="btn-link side-out" onClick={() => void signOutNow()} aria-label="Sign out"><Icon name="out" /></button>
-        </div>
+        ) : (
+          <div className="side-me" style={{ display: 'block' }}><WorkingAs /></div>
+        )}
       </nav>
       <main className="content">
         <Outlet />

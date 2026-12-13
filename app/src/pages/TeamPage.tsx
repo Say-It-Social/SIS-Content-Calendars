@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useMember } from '../auth';
+import { useAuth, useMember } from '../auth';
 import { addMember, removeMember, ROLES, roleLabel, updateMember, watchMembers, type Member, type Role } from '../data/members';
 
 export default function TeamPage() {
   const { member, me } = useMember();
+  const { signInRequired } = useAuth();
   const isAdmin = member.role === 'admin';
   const [members, setMembers] = useState<Member[] | null>(null);
   const [err, setErr] = useState('');
@@ -26,7 +27,7 @@ export default function TeamPage() {
     await run(async () => {
       await addMember(me, form);
       setForm({ name: '', email: '', role: 'member', leads: false });
-    }, `Added ${form.name || form.email}. They can sign in with that Google account now.`);
+    }, signInRequired ? `Added ${form.name || form.email}. They can sign in with that Google account now.` : `Added ${form.name || form.email}.`);
     setBusy(false);
   };
 
@@ -34,7 +35,11 @@ export default function TeamPage() {
     <>
       <div>
         <h1>Team and access</h1>
-        <p className="muted" style={{ margin: '4px 0 0' }}>Only people on this list can sign in. Everyone here sees every client.</p>
+        <p className="muted" style={{ margin: '4px 0 0' }}>
+          {signInRequired
+            ? 'Only people on this list can sign in. Everyone here sees every client.'
+            : 'Sign-in is not switched on yet, so the hub is open as it is today. This list is who will be able to sign in once it is, with these roles.'}
+        </p>
       </div>
 
       {err && <div className="error" role="alert">{err}</div>}
@@ -67,7 +72,7 @@ export default function TeamPage() {
             <tbody>
               {members === null && <tr><td colSpan={5} className="muted">Loading…</td></tr>}
               {members?.map((m) => {
-                const self = m.email === me;
+                const self = signInRequired && m.email === me;
                 return (
                   <tr key={m.email}>
                     <td style={{ fontWeight: 600 }}>{m.name || '—'}{self && <span className="muted small"> (you)</span>}</td>
