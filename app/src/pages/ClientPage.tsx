@@ -4,6 +4,8 @@ import { useMember } from '../auth';
 import { CAMPAIGN_TYPES, createCampaign, createClientLink, resetClientLink, watchCampaigns, type Campaign } from '../data/calendars';
 import { useClient } from '../data/useCalendar';
 import Icon from '../components/Icon';
+import { isOverdue, priorityRank, watchTasks, type Task } from '../data/tasks';
+import { fmtDay } from '../data/people';
 import './calendar.css';
 
 const monthName = (iso?: string | null) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'No dates');
@@ -21,6 +23,10 @@ export default function ClientPage() {
   const [copied, setCopied] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   useEffect(() => watchCampaigns(slug, setCals, (e) => setErr(e.message)), [slug]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  useEffect(() => watchTasks(setTasks, () => setTasks([])), []);
+  const openTasks = tasks.filter((t) => t.status !== 'done' && (t.client === slug || t.client === `prospect-${slug}`))
+    .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || (a.due || '9999').localeCompare(b.due || '9999'));
 
   const canEdit = member.role === 'admin' || member.role === 'member';
   const isAdmin = member.role === 'admin';
@@ -86,6 +92,14 @@ export default function ClientPage() {
             </a>
           ))}
         </div>
+      </section>
+
+      <section className="card stack">
+        <div className="row between"><h2 style={{ fontSize: 18 }}>Open tasks</h2><Link className="small" to={`/tasks?client=${slug}`}>All tasks for {client.name}</Link></div>
+        {openTasks.length ? openTasks.slice(0, 5).map((t) => (
+          <div key={t.id} className="row between" style={{ gap: 12 }}><span>{t.title}</span><span className={`small${isOverdue(t) ? ' due late' : ' muted'}`}>{t.due ? fmtDay(t.due) : ''}</span></div>
+        )) : <p className="small muted" style={{ margin: 0 }}>No open tasks for {client.name}.</p>}
+        {openTasks.length > 5 && <p className="small muted" style={{ margin: 0 }}>and {openTasks.length - 5} more</p>}
       </section>
 
       <section className="card stack">

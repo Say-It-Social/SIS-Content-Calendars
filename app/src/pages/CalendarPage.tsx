@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import {
@@ -10,6 +10,7 @@ import StatusPill from '../components/StatusPill';
 import { PostBody, whenLabel } from '../components/PostDetails';
 import PostEditor from '../components/PostEditor';
 import BulkAdd from '../components/BulkAdd';
+import { briefStatusLabel, formatFromPost, platformFromPost, watchBriefsForCalendar, type Brief } from '../data/briefs';
 import './calendar.css';
 
 type View = 'month' | 'list' | 'board';
@@ -36,6 +37,8 @@ export default function CalendarPage() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [briefs, setBriefs] = useState<Brief[]>([]);
+  useEffect(() => watchBriefsForCalendar(cid, setBriefs), [cid]);
 
   const filtered = useMemo(() => (items ?? []).filter((i) =>
     (!f.platform || i.platforms.includes(f.platform)) && (!f.format || i.format === f.format) &&
@@ -146,6 +149,19 @@ export default function CalendarPage() {
               <h2>{sel.title}</h2>
               {sel.assignee && <div className="small">Assigned to {members.find((m) => m.email === sel.assignee)?.name || sel.assignee}</div>}
               <PostBody it={sel} />
+              {(canEdit || briefs.some((b) => b.postId === sel.id)) && (
+                <div>
+                  <div className="sec-label">Briefs</div>
+                  {briefs.filter((b) => b.postId === sel.id).map((b) => <div key={b.id} className="small"><Link to="/briefs">{b.title}</Link> · {briefStatusLabel(b.status)}</div>)}
+                  {canEdit && client && (
+                    <button className="btn-link small" onClick={() => nav('/briefs', { state: { fields: {
+                      client: client.name, clientSlug: client.id, title: sel.title, deadline: sel.date ?? '', format: formatFromPost(sel.format),
+                      platforms: sel.platforms.map(platformFromPost).filter(Boolean), caption: sel.caption ?? '', hashtags: sel.hashtags.join(' '),
+                      postCid: cid, postId: sel.id, postTitle: sel.title,
+                    } } })}>Write a brief for this post</button>
+                  )}
+                </div>
+              )}
               {canEdit && (
                 <div className="row" style={{ position: 'sticky', bottom: 0, background: 'var(--white)', paddingTop: 8 }}>
                   <button className="btn" onClick={() => setEditing(true)}>Edit</button>

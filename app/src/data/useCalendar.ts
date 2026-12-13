@@ -27,3 +27,10 @@ export function useMembers() {
   useEffect(() => watchMembers(setMembers, () => setMembers([])), []);
   return members;
 }
+
+export function useClients() {
+  const [clients, setClients] = useState<Client[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => watchClients(setClients, (e) => setErr(e.message)), []);
+  return { clients, err };
+}

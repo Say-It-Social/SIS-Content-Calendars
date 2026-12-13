@@ -1,0 +1,183 @@
+import { addDoc, arrayUnion, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, type Timestamp } from 'firebase/firestore';
+import { db } from '../firebase';
+import type { Client } from './clients';
+import { slugify } from './calendars';
+
+// Tasks keep the fields and formats that tasks.html reads and writes, so both pages work on the same list until switch-over.
+
+export type TaskStatus = 'todo' | 'progress' | 'review' | 'done';
+export const TASK_STATUSES: { value: TaskStatus; label: string; color: string }[] = [
+  { value: 'todo', label: 'To do', color: '#E6E6E6' },
+  { value: 'progress', label: 'In progress', color: '#FFC107' },
+  { value: 'review', label: 'Review', color: '#00B8B5' },
+  { value: 'done', label: 'Done', color: '#0D1B3D' },
+];
+export const taskStatusLabel = (s: string) => TASK_STATUSES.find((x) => x.value === s)?.label ?? s;
+
+export type Priority = 'urgent' | 'high' | 'medium' | 'low';
+export const PRIORITIES: { value: Priority; label: string; color: string }[] = [
+  { value: 'urgent', label: 'Urgent', color: '#F15A40' },
+  { value: 'high', label: 'High', color: '#FFC107' },
+  { value: 'medium', label: 'Medium', color: '#00B8B5' },
+  { value: 'low', label: 'Low', color: '#8A93A6' },
+];
+export const priorityRank = (p: string) => { const i = PRIORITIES.findIndex((x) => x.value === p); return i < 0 ? 2 : i; };
+export const priorityLabel = (p: string) => PRIORITIES.find((x) => x.value === p)?.label ?? 'Medium';
+
+export interface Note { author: string; text: string; ts: string }
+
+export interface Task {
+  id: string;
+  title: string;
+  /** A client slug, '__general' for the agency itself, a prospect id like 'prospect-acme', or ''. */
+  client: string;
+  assignee?: string;
+  assignee2?: string;
+  /** Any number of people. assignee and assignee2 mirror the first two for the old page. */
+  assignees?: string[];
+  due: string;
+  priority: Priority;
+  status: TaskStatus;
+  desc: string;
+  recurring: boolean;
+  notes?: Note[];
+  createdBy?: string;
+  createdAt?: Timestamp | string | null;
+  completedAt?: string;
+  recurringParentId?: string;
+  _spawnedFor?: string;
+}
+
+export type TaskInput = Pick<Task, 'title' | 'client' | 'due' | 'priority' | 'status' | 'desc' | 'recurring'> & { assignees: string[] };
+
+export const GENERAL = '__general';
+
+/** Who a task is for. If the old page changed the first two people, its choice wins and any extra people stay. */
+export function assigneesOf(t: Pick<Task, 'assignee' | 'assignee2' | 'assignees'>): string[] {
+  const pair = [t.assignee, t.assignee2].filter((x): x is string => !!x);
+  const list = t.assignees ?? [];
+  const same = pair.length === Math.min(list.length, 2) && pair.every((p, i) => list[i] === p);
+  return [...new Set(same ? list : [...pair, ...list.slice(2)])];
+}
+
+const assigneeFields = (people: string[]) => {
+  const list = [...new Set(people.filter(Boolean))];
+  return { assignees: list, assignee: list[0] ?? '', assignee2: list[1] ?? '' };
+};
+
+const tasksCol = collection(db, 'tasks');
+const prospectsCol = collection(db, 'prospect_clients');
+
+export function watchTasks(onChange: (t: Task[]) => void, onError: (e: Error) => void) {
+  return onSnapshot(tasksCol, (snap) => onChange(snap.docs.map((d) => ({ ...(d.data() as Omit<Task, 'id'>), id: d.id }))), onError);
+}
+
+export interface Prospect { docId: string; id: string; name: string; emoji?: string }
+
+export function watchProspects(onChange: (p: Prospect[]) => void, onError: (e: Error) => void) {
+  return onSnapshot(prospectsCol, (snap) => onChange(snap.docs.map((d) => {
+    const data = d.data() as Partial<Prospect>;
+    return { docId: d.id, id: data.id || d.id, name: data.name || d.id, emoji: data.emoji };
+  })), onError);
+}
+
+/** Same format as the old page's "Add new client", so it shows there too. */
+export async function addProspect(by: string, name: string, taken: string[]) {
+  const clean = name.trim();
+  if (!clean) throw new Error('Enter a client name.');
+  const id = `prospect-${slugify(clean)}`;
+  if (taken.some((t) => t.toLowerCase() === id || t.toLowerCase() === clean.toLowerCase())) throw new Error('A client with this name already exists.');
+  await addDoc(prospectsCol, { id, name: clean, emoji: '🏢', addedBy: by });
+  return id;
+}
+
+export interface ClientOption { id: string; name: string; prospect: boolean; color?: string }
+
+/** Every place a task can be filed: real clients, prospects, and the agency itself. */
+export function clientOptions(clients: Client[], prospects: Prospect[]): ClientOption[] {
+  const real = clients.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, prospect: false, color: c.color }));
+  const slugs = new Set(clients.map((c) => c.id));
+  const pros = prospects.filter((p) => !slugs.has(p.id.replace(/^prospect-/, ''))).map((p) => ({ id: p.id, name: p.name, prospect: true }));
+  return [...real, ...pros.sort((a, b) => a.name.localeCompare(b.name))];
+}
+
+/** A prospect that later became a client is shown as that client, without changing the saved task. */
+export function clientOf(id: string, clients: Client[], prospects: Prospect[]): { key: string; name: string; color?: string } | null {
+  if (!id) return null;
+  if (id === GENERAL) return { key: GENERAL, name: 'Agency' };
+  const direct = clients.find((c) => c.id === id);
+  if (direct) return { key: direct.id, name: direct.name, color: direct.color };
+  if (id.startsWith('prospect-')) {
+    const became = clients.find((c) => c.id === id.slice(9));
+    if (became) return { key: became.id, name: became.name, color: became.color };
+    const p = prospects.find((x) => x.id === id);
+    if (p) return { key: p.id, name: p.name };
+  }
+  return { key: id, name: id };
+}
+
+/** The key used to filter by client, so a prospect that became a client groups with it. */
+export const clientKey = (id: string, clients: Client[], prospects: Prospect[]) => clientOf(id, clients, prospects)?.key ?? '';
+
+export const todayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function addDays(date: string, days: number) {
+  const base = new Date(`${date || todayStr()}T00:00:00`);
+  base.setDate(base.getDate() + days);
+  return todayStr(base);
+}
+export const isOverdue = (t: Task, today = todayStr()) => !!t.due && t.status !== 'done' && t.due < today;
+export const isDueToday = (t: Task, today = todayStr()) => t.status !== 'done' && t.due === today;
+export function isDueThisWeek(t: Task, today = todayStr()) {
+  if (!t.due || t.status === 'done') return false;
+  const diff = (new Date(`${t.due}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86400000;
+  return diff >= 0 && diff <= 7;
+}
+export const isDoneInMonth = (t: Task, ym: string) => t.status === 'done' && !!t.completedAt && String(t.completedAt).startsWith(ym);
+export function createdMonth(t: Task): string | null {
+  const c = t.createdAt as { seconds?: number } | string | null | undefined;
+  if (c && typeof c === 'object' && typeof c.seconds === 'number') return new Date(c.seconds * 1000).toISOString().slice(0, 7);
+  if (typeof c === 'string') return c.slice(0, 7);
+  return null;
+}
+
+/** When a recurring task is done, the next day's copy is made once, as the old page does. */
+async function spawnNext(by: string, t: Task) {
+  if (!t.recurring || t._spawnedFor) return null;
+  const next = addDays(t.due, 1);
+  await addDoc(tasksCol, {
+    title: t.title, client: t.client || '', ...assigneeFields(assigneesOf(t)), due: next, priority: t.priority || 'medium',
+    status: 'todo', desc: t.desc || '', recurring: true, notes: [], createdBy: by, createdAt: serverTimestamp(),
+    recurringParentId: t.recurringParentId || t.id,
+  });
+  await updateDoc(doc(tasksCol, t.id), { _spawnedFor: next });
+  return next;
+}
+
+export async function createTask(by: string, input: TaskInput) {
+  const { assignees, ...rest } = input;
+  const data: Record<string, unknown> = { ...rest, title: rest.title.trim(), desc: rest.desc.trim(), ...assigneeFields(assignees), notes: [], createdBy: by, createdAt: serverTimestamp() };
+  if (input.status === 'done') data.completedAt = new Date().toISOString();
+  const ref = await addDoc(tasksCol, data);
+  if (input.status === 'done') return spawnNext(by, { ...(data as unknown as Task), id: ref.id });
+  return null;
+}
+
+/** Saves changes. Returns the date of the next recurring copy if one was made. */
+export async function updateTask(by: string, before: Task, patch: Partial<TaskInput>) {
+  const { assignees, ...rest } = patch;
+  const data: Record<string, unknown> = { ...rest };
+  if (assignees) Object.assign(data, assigneeFields(assignees));
+  if (typeof data.title === 'string') data.title = data.title.trim();
+  if (typeof data.desc === 'string') data.desc = data.desc.trim();
+  const finishing = patch.status === 'done' && before.status !== 'done';
+  if (finishing) data.completedAt = new Date().toISOString();
+  await updateDoc(doc(tasksCol, before.id), data);
+  return finishing ? spawnNext(by, { ...before, ...(data as Partial<Task>) }) : null;
+}
+
+export const deleteTask = (id: string) => deleteDoc(doc(tasksCol, id));
+
+export async function addNote(by: string, id: string, text: string) {
+  const note: Note = { author: by, text: text.trim(), ts: new Date().toISOString() };
+  await updateDoc(doc(tasksCol, id), { notes: arrayUnion(note) });
+}

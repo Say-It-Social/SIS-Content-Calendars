@@ -8,6 +8,9 @@ import HubPage from './pages/HubPage';
 import TeamPage from './pages/TeamPage';
 import ClientPage from './pages/ClientPage';
 import CalendarPage from './pages/CalendarPage';
+import TasksPage from './pages/TasksPage';
+import LeadsPage from './pages/LeadsPage';
+import BriefsPage from './pages/BriefsPage';
 
 const ClientLinkPage = lazy(() => import('./pages/ClientLinkPage'));
 const loading = <div className="muted" style={{ padding: 40 }}>Loading…</div>;
@@ -28,6 +31,9 @@ export default function App() {
         <Route index element={<HubPage />} />
         <Route path="clients/:slug" element={<ClientPage />} />
         <Route path="clients/:slug/:cid" element={<CalendarPage />} />
+        <Route path="tasks" element={<TasksPage />} />
+        <Route path="leads" element={<LeadsPage />} />
+        <Route path="briefs" element={<BriefsPage />} />
         <Route path="settings/team" element={<TeamPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

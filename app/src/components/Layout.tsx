@@ -8,9 +8,6 @@ import './layout.css';
 
 // Pages not rebuilt yet open the existing hub pages until their phase replaces them.
 const oldPages = [
-  { href: '/tasks.html', label: 'Tasks', icon: 'tasks' },
-  { href: '/team.html', label: 'Leads', icon: 'leads' },
-  { href: '/briefs.html', label: 'Briefs', icon: 'briefs' },
   { href: '/reports.html', label: 'Reports', icon: 'reports' },
   { href: '/dashboard.html', label: 'Dashboard', icon: 'reports' },
 ];
@@ -34,6 +31,9 @@ export default function Layout() {
         <div className="side-body" id="side-body">
         <div className="side-links">
           <NavLink to="/" end className="side-link"><Icon name="home" />Clients</NavLink>
+          <NavLink to="/tasks" className="side-link"><Icon name="tasks" />Tasks</NavLink>
+          {(member.role === 'admin' || member.leads) && <NavLink to="/leads" className="side-link"><Icon name="leads" />Leads</NavLink>}
+          <NavLink to="/briefs" className="side-link"><Icon name="briefs" />Briefs</NavLink>
           <NavLink to="/settings/team" className="side-link"><Icon name="team" />Team and access</NavLink>
           <div className="side-heading">Not moved yet</div>
           {oldPages.map((p) => (
