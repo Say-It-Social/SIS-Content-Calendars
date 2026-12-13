@@ -390,6 +390,7 @@ footer{border-top:1px solid var(--border);padding:18px 0;text-align:center;posit
     messagingSenderId:"232081824561",
     appId:"1:232081824561:web:0131d5e91d96ce8ea9ae10"
   });
+  const db = getFirestore(app);
   const COLL = collection(db, "leads");
 
   // Expose to window so non-module script can use
