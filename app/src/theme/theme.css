@@ -1,0 +1,72 @@
+/* Say It Social 2.0 brand: colours and type from the brand book. */
+:root {
+  --navy: #0d1b3d;
+  --coral: #f15a40;
+  --teal: #00b8b5;
+  --sunshine: #ffc107;
+  --mint: #bfe9e7;
+  --peach: #ffd6cc;
+  --cloud: #e8f4f3;
+  --charcoal: #333333;
+  --stone: #777777;
+  --silver: #e6e6e6;
+  --white: #ffffff;
+
+  /* Darker shades that carry words: coral and teal text on white is too faint to read. */
+  --coral-text: #c23a22;
+  --teal-text: #00524f;
+  --muted: #555555;
+  --coral-tint: #ffe3dc;
+  --sun-tint: #fff0c2;
+
+  --font-head: 'Montserrat', system-ui, sans-serif;
+  --font-body: 'Open Sans', system-ui, sans-serif;
+  --radius: 16px;
+  --radius-sm: 12px;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; min-height: 100%; }
+body { font-family: var(--font-body); font-size: 14px; line-height: 22px; color: var(--navy); background: var(--cloud); }
+h1, h2, h3 { font-family: var(--font-head); color: var(--navy); margin: 0; }
+h1 { font-size: 32px; line-height: 40px; font-weight: 700; }
+h2 { font-size: 22px; line-height: 30px; font-weight: 600; }
+h3 { font-size: 18px; line-height: 26px; font-weight: 500; }
+a { color: inherit; }
+a:hover { color: var(--coral-text); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; line-height: 19px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-sm); border: 1px solid var(--navy); background: var(--white); color: var(--navy); font-family: var(--font-head); font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
+.btn:hover { background: var(--cloud); color: var(--navy); }
+.btn-primary { background: var(--navy); color: var(--white); }
+.btn-primary:hover { background: #1b2d5c; color: var(--white); }
+.btn-danger { border-color: var(--coral-text); color: var(--coral-text); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-link { background: none; border: 0; padding: 0; min-height: 0; color: var(--coral-text); font-family: var(--font-body); font-weight: 600; cursor: pointer; }
+
+.card { background: var(--white); border-radius: var(--radius); padding: 20px; }
+.pill { display: inline-block; font-size: 12px; line-height: 18px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--silver); color: var(--charcoal); }
+.pill-planning { background: var(--silver); color: var(--charcoal); }
+.pill-design { background: var(--sun-tint); color: #6b4a00; }
+.pill-waiting { background: var(--peach); color: #8f2a17; }
+.pill-approved { background: var(--mint); color: var(--teal-text); }
+.pill-posted { background: var(--navy); color: var(--white); }
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.input, select.input { height: 44px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid #c9d2d2; background: var(--white); font: inherit; font-weight: 400; font-size: 14px; color: var(--navy); }
+.input:focus, .btn:focus-visible, a:focus-visible { outline: 3px solid var(--sunshine); outline-offset: 1px; }
+
+.notice { padding: 14px 16px; border-radius: var(--radius-sm); background: #fff3d1; font-size: 14px; }
+.error { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--peach); color: #8f2a17; font-size: 14px; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.between { justify-content: space-between; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+
+table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.list th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--silver); }
+table.list td { padding: 12px; border-bottom: 1px solid var(--silver); vertical-align: middle; }
+.table-wrap { overflow-x: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

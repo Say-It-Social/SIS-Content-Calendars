@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd app && npm ci",
+  "buildCommand": "node app/scripts/assemble.mjs",
+  "outputDirectory": "site",
+  "rewrites": [{ "source": "/app/:path*", "destination": "/app/index.html" }],
+  "headers": [{ "source": "/app/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }]
+}

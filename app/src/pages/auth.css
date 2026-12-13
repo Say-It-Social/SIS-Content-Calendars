@@ -1,0 +1,6 @@
+.auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--cloud); }
+.auth-card { width: 100%; max-width: 460px; background: var(--white); border-radius: 24px; padding: 40px; display: flex; flex-direction: column; gap: 20px; text-align: center; align-items: center; }
+.auth-mark { width: 64px; height: auto; }
+.auth-tagline { font-family: var(--font-head); font-weight: 600; font-size: 12px; letter-spacing: 0.08em; }
+.auth-tagline .dot-y { color: var(--sunshine); }
+.auth-tagline .dot-c { color: var(--coral); }

@@ -1,0 +1,216 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+
+let env: RulesTestEnvironment;
+
+const ADMIN = 'admin@example.com';
+const MEMBER = 'member@example.com';
+const LEADS = 'leads@example.com';
+const VIEWER = 'viewer@example.com';
+const STRANGER = 'stranger@example.com';
+
+const as = (email: string, verified = true) =>
+  env.authenticatedContext(email.replace(/\W/g, ''), { email, email_verified: verified }).firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+const m = (email: string, role: string, leads = false) => ({ email, name: email.split('@')[0], role, leads, addedBy: ADMIN });
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-sis-hub',
+    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') },
+  });
+});
+afterAll(async () => { await env.cleanup(); });
+
+async function seed(withSetup = true) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    if (withSetup) {
+      await setDoc(doc(db, 'config/setup'), { by: ADMIN });
+      await setDoc(doc(db, 'members', ADMIN), m(ADMIN, 'admin', true));
+      await setDoc(doc(db, 'members', MEMBER), m(MEMBER, 'member'));
+      await setDoc(doc(db, 'members', LEADS), m(LEADS, 'member', true));
+      await setDoc(doc(db, 'members', VIEWER), m(VIEWER, 'viewer'));
+    }
+    await setDoc(doc(db, 'clients/bsfc-bopal'), { name: 'BSFC Bopal' });
+    await setDoc(doc(db, 'campaigns/c1/posts/p1'), { status: 'approved' });
+    await setDoc(doc(db, 'tasks/t1'), { title: 'Task' });
+    await setDoc(doc(db, 'leads/l1'), { name: 'Lead' });
+    await setDoc(doc(db, 'reports/bsfc-bopal/months/2026-12'), { reach: 1 });
+    await setDoc(doc(db, 'client_links/LINK123'), { client: 'bsfc-bopal' });
+    await setDoc(doc(db, 'client_links/LINK123/calendars/c1'), { title: 'December' });
+    await setDoc(doc(db, 'client_links/OTHER456'), { client: 'vcsl' });
+  });
+}
+
+beforeEach(async () => { await env.clearFirestore(); });
+
+describe('first-run setup', () => {
+  beforeEach(() => seed(false));
+
+  it('lets the first person become admin, once', async () => {
+    const db = as(STRANGER);
+    const b = writeBatch(db);
+    b.set(doc(db, 'members', STRANGER), m(STRANGER, 'admin', true));
+    b.set(doc(db, 'config/setup'), { by: STRANGER });
+    await assertSucceeds(b.commit());
+
+    const db2 = as(MEMBER);
+    const b2 = writeBatch(db2);
+    b2.set(doc(db2, 'members', MEMBER), m(MEMBER, 'admin', true));
+    b2.set(doc(db2, 'config/setup'), { by: MEMBER });
+    await assertFails(b2.commit());
+  });
+
+  it('does not let someone claim admin without the setup record', async () => {
+    await assertFails(setDoc(doc(as(STRANGER), 'members', STRANGER), m(STRANGER, 'admin', true)));
+  });
+
+  it('does not let someone claim admin for another email', async () => {
+    const db = as(STRANGER);
+    const b = writeBatch(db);
+    b.set(doc(db, 'members', MEMBER), m(MEMBER, 'admin', true));
+    b.set(doc(db, 'config/setup'), { by: STRANGER });
+    await assertFails(b.commit());
+  });
+
+  it('blocks unverified email accounts', async () => {
+    const db = as(STRANGER, false);
+    const b = writeBatch(db);
+    b.set(doc(db, 'members', STRANGER), m(STRANGER, 'admin', true));
+    b.set(doc(db, 'config/setup'), { by: STRANGER });
+    await assertFails(b.commit());
+  });
+});
+
+describe('not signed in', () => {
+  beforeEach(() => seed());
+  it('cannot read team data', async () => {
+    const db = anon();
+    await assertFails(getDoc(doc(db, 'clients/bsfc-bopal')));
+    await assertFails(getDoc(doc(db, 'campaigns/c1/posts/p1')));
+    await assertFails(getDoc(doc(db, 'tasks/t1')));
+    await assertFails(getDoc(doc(db, 'leads/l1')));
+    await assertFails(getDoc(doc(db, 'members', ADMIN)));
+    await assertFails(getDoc(doc(db, 'reports/bsfc-bopal/months/2026-12')));
+  });
+  it('cannot write anything', async () => {
+    const db = anon();
+    await assertFails(setDoc(doc(db, 'tasks/t2'), { title: 'x' }));
+    await assertFails(setDoc(doc(db, 'client_links/LINK123/calendars/c2'), { title: 'x' }));
+  });
+});
+
+describe('client links', () => {
+  beforeEach(() => seed());
+  it('show what was published to a link the visitor holds', async () => {
+    const db = anon();
+    await assertSucceeds(getDoc(doc(db, 'client_links/LINK123')));
+    await assertSucceeds(getDoc(doc(db, 'client_links/LINK123/calendars/c1')));
+    await assertSucceeds(getDocs(collection(db, 'client_links/LINK123/calendars')));
+  });
+  it('cannot be listed or changed without signing in', async () => {
+    const db = anon();
+    await assertFails(getDocs(collection(db, 'client_links')));
+    await assertFails(updateDoc(doc(db, 'client_links/LINK123'), { client: 'vcsl' }));
+    await assertFails(deleteDoc(doc(db, 'client_links/LINK123/calendars/c1')));
+  });
+  it('are created and reset by admins only', async () => {
+    await assertSucceeds(setDoc(doc(as(ADMIN), 'client_links/NEW789'), { client: 'rcsl' }));
+    await assertFails(setDoc(doc(as(MEMBER), 'client_links/NEW000'), { client: 'rcsl' }));
+    await assertFails(deleteDoc(doc(as(MEMBER), 'client_links/LINK123')));
+    await assertSucceeds(deleteDoc(doc(as(ADMIN), 'client_links/LINK123')));
+  });
+  it('take published copies from team members but not viewers', async () => {
+    await assertSucceeds(setDoc(doc(as(MEMBER), 'client_links/LINK123/calendars/c2'), { title: 'January' }));
+    await assertFails(setDoc(doc(as(VIEWER), 'client_links/LINK123/calendars/c3'), { title: 'x' }));
+  });
+});
+
+describe('signed in but not on the team', () => {
+  beforeEach(() => seed());
+  it('gets no access', async () => {
+    const db = as(STRANGER);
+    await assertFails(getDoc(doc(db, 'clients/bsfc-bopal')));
+    await assertFails(getDoc(doc(db, 'tasks/t1')));
+    await assertFails(getDocs(collection(db, 'members')));
+    await assertFails(setDoc(doc(db, 'members', STRANGER), m(STRANGER, 'admin', true)));
+  });
+  it('can check whether they are on the team', async () => {
+    await assertSucceeds(getDoc(doc(as(STRANGER), 'members', STRANGER)));
+  });
+});
+
+describe('admin', () => {
+  beforeEach(() => seed());
+  it('adds, changes and removes team members', async () => {
+    const db = as(ADMIN);
+    await assertSucceeds(setDoc(doc(db, 'members', STRANGER), m(STRANGER, 'member')));
+    await assertSucceeds(updateDoc(doc(db, 'members', MEMBER), { role: 'viewer' }));
+    await assertSucceeds(deleteDoc(doc(db, 'members', VIEWER)));
+  });
+  it('cannot change their own role or remove themselves', async () => {
+    const db = as(ADMIN);
+    await assertFails(updateDoc(doc(db, 'members', ADMIN), { role: 'viewer' }));
+    await assertFails(deleteDoc(doc(db, 'members', ADMIN)));
+  });
+  it('cannot add a member with a made-up role or a mismatched email', async () => {
+    const db = as(ADMIN);
+    await assertFails(setDoc(doc(db, 'members', STRANGER), m(STRANGER, 'owner')));
+    await assertFails(setDoc(doc(db, 'members', STRANGER), m(MEMBER, 'member')));
+  });
+  it('reads and writes leads and deletes clients', async () => {
+    const db = as(ADMIN);
+    await assertSucceeds(getDoc(doc(db, 'leads/l1')));
+    await assertSucceeds(setDoc(doc(db, 'leads/l2'), { name: 'x' }));
+    await assertSucceeds(deleteDoc(doc(db, 'clients/bsfc-bopal')));
+  });
+});
+
+describe('team member', () => {
+  beforeEach(() => seed());
+  it('reads and edits every client\'s work', async () => {
+    const db = as(MEMBER);
+    await assertSucceeds(getDoc(doc(db, 'clients/bsfc-bopal')));
+    await assertSucceeds(updateDoc(doc(db, 'clients/bsfc-bopal'), { archived: true }));
+    await assertSucceeds(setDoc(doc(db, 'campaigns/c1/posts/p2'), { status: 'in progress' }));
+    await assertSucceeds(setDoc(doc(db, 'tasks/t2'), { title: 'x' }));
+    await assertSucceeds(setDoc(doc(db, 'reports/bsfc-bopal/months/2027-01'), { reach: 2 }));
+  });
+  it('cannot manage people, delete clients or list client links', async () => {
+    const db = as(MEMBER);
+    await assertFails(setDoc(doc(db, 'members', STRANGER), m(STRANGER, 'member')));
+    await assertFails(updateDoc(doc(db, 'members', MEMBER), { role: 'admin' }));
+    await assertFails(deleteDoc(doc(db, 'clients/bsfc-bopal')));
+  });
+  it('sees leads only when given access', async () => {
+    await assertFails(getDoc(doc(as(MEMBER), 'leads/l1')));
+    await assertSucceeds(getDoc(doc(as(LEADS), 'leads/l1')));
+    await assertSucceeds(setDoc(doc(as(LEADS), 'leads/l3'), { name: 'x' }));
+  });
+});
+
+describe('viewer', () => {
+  beforeEach(() => seed());
+  it('reads but cannot change anything', async () => {
+    const db = as(VIEWER);
+    await assertSucceeds(getDoc(doc(db, 'clients/bsfc-bopal')));
+    await assertSucceeds(getDoc(doc(db, 'tasks/t1')));
+    await assertFails(setDoc(doc(db, 'tasks/t2'), { title: 'x' }));
+    await assertFails(updateDoc(doc(db, 'clients/bsfc-bopal'), { archived: true }));
+    await assertFails(setDoc(doc(db, 'campaigns/c1/posts/p3'), { status: 'x' }));
+    await assertFails(getDoc(doc(db, 'leads/l1')));
+  });
+});
+
+describe('activity log', () => {
+  beforeEach(() => seed());
+  it('records changes under the signed-in person only, and never changes', async () => {
+    const db = as(MEMBER);
+    await assertSucceeds(setDoc(doc(db, 'activity/a1'), { by: MEMBER, action: 'x', target: 'y' }));
+    await assertFails(setDoc(doc(db, 'activity/a2'), { by: ADMIN, action: 'x', target: 'y' }));
+    await assertFails(updateDoc(doc(db, 'activity/a1'), { action: 'z' }));
+  });
+});

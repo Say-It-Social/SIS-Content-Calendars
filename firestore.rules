@@ -1,0 +1,96 @@
+rules_version = '2';
+
+// Target rules for the new hub. NOT deployed yet: the old pages save without signing in,
+// so these go live only at switch-over (Phase 4). Tests: rules-tests/.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+    function me() { return request.auth.token.email.lower(); }
+    function memberPath() { return /databases/$(database)/documents/members/$(me()); }
+    function isMember() { return signedIn() && exists(memberPath()); }
+    function role() { return get(memberPath()).data.role; }
+    function isAdmin() { return isMember() && role() == 'admin'; }
+    function canWrite() { return isMember() && role() in ['admin', 'member']; }
+    function canSeeLeads() { return isMember() && (role() == 'admin' || get(memberPath()).data.leads == true); }
+    function setupPath() { return /databases/$(database)/documents/config/setup; }
+
+    function validMember(id) {
+      let d = request.resource.data;
+      return d.email == id && d.role in ['admin', 'member', 'viewer']
+        && d.name is string && d.leads is bool;
+    }
+
+    // First-run setup: the first person to sign in becomes admin, once.
+    match /config/setup {
+      allow read: if signedIn();
+      allow create: if signedIn() && !exists(setupPath())
+        && request.resource.data.by == me()
+        && getAfter(memberPath()).data.role == 'admin';
+      allow update, delete: if false;
+    }
+
+    match /members/{id} {
+      allow read: if isMember() || (signedIn() && id == me());
+      allow create: if (isAdmin() && validMember(id))
+        || (signedIn() && id == me() && !exists(setupPath()) && existsAfter(setupPath())
+            && validMember(id) && request.resource.data.role == 'admin');
+      // Admins change others; nobody changes their own role or removes themselves.
+      allow update: if isAdmin() && validMember(id)
+        && (id != me() || request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin() && id != me();
+    }
+
+    match /clients/{id} {
+      allow read: if isMember();
+      allow create, update: if canWrite();
+      allow delete: if isAdmin();
+    }
+
+    match /campaigns/{cid}/{rest=**} {
+      allow read: if isMember();
+      allow write: if canWrite();
+    }
+    match /campaigns/{cid} {
+      allow read: if isMember();
+      allow write: if canWrite();
+    }
+
+    match /tasks/{id} { allow read: if isMember(); allow write: if canWrite(); }
+    match /briefs/{id} { allow read: if isMember(); allow write: if canWrite(); }
+    match /prospect_clients/{id} { allow read: if isMember(); allow write: if canWrite(); }
+
+    // Leads hold contact details: admins and people given leads access only.
+    match /leads/{id} {
+      allow read: if canSeeLeads();
+      allow write: if canSeeLeads() && canWrite();
+    }
+
+    match /reports/{cid}/{rest=**} {
+      allow read: if isMember();
+      allow write: if canWrite();
+    }
+
+    // Client links: anyone holding the unguessable link id can read what was published to it,
+    // and nothing else. Nobody can list links without signing in.
+    match /client_links/{linkId} {
+      allow get: if true;
+      allow list: if isMember();
+      allow create, update, delete: if isAdmin();
+      // Published read-only copies live in subcollections under the link.
+      match /{sub}/{rest=**} {
+        allow read: if true;
+        allow write: if canWrite();
+      }
+    }
+
+    match /activity/{id} {
+      allow read: if isMember();
+      allow create: if canWrite() && request.resource.data.by == me();
+      allow update, delete: if false;
+    }
+  }
+}
