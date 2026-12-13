@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth, useMember } from '../auth';
 import { roleLabel } from '../data/members';
 import Icon from './Icon';
@@ -17,11 +18,20 @@ const oldPages = [
 export default function Layout() {
   const { member } = useMember();
   const { signOutNow, signInRequired } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setMenuOpen(false), [pathname]);
   const initials = (member.name || member.email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
   return (
     <div className="shell">
-      <nav className="side" aria-label="Main">
-        <img src="/app/wordmark.png" alt="Say It Social" className="side-logo" />
+      <nav className={`side${menuOpen ? ' open' : ''}`} aria-label="Main">
+        <div className="side-top">
+          <img src="/app/wordmark.png" alt="Say It Social" className="side-logo" />
+          <button className="side-menu" aria-expanded={menuOpen} aria-controls="side-body" onClick={() => setMenuOpen(!menuOpen)}>
+            <Icon name={menuOpen ? 'close' : 'menu'} size={22} /><span>{menuOpen ? 'Close' : 'Menu'}</span>
+          </button>
+        </div>
+        <div className="side-body" id="side-body">
         <div className="side-links">
           <NavLink to="/" end className="side-link"><Icon name="home" />Clients</NavLink>
           <NavLink to="/settings/team" className="side-link"><Icon name="team" />Team and access</NavLink>
@@ -42,6 +52,7 @@ export default function Layout() {
         ) : (
           <div className="side-me" style={{ display: 'block' }}><WorkingAs /></div>
         )}
+        </div>
       </nav>
       <main className="content">
         <Outlet />

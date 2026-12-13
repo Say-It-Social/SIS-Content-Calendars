@@ -99,8 +99,8 @@ export default function PostEditor({ it, members, onSave, onCancel, onDelete }: 
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
         <legend style={{ marginBottom: 6 }}>Creative links (Drive, Canva, OneDrive)</legend>
         {d.links.map((l, i) => (
-          <div key={i} className="row" style={{ flexWrap: 'nowrap' }}>
-            <input className="input" style={{ width: 120 }} aria-label="Link name" placeholder="Name" value={l.label} onChange={(e) => set('links', d.links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+          <div key={i} className="row" style={{ gap: 8 }}>
+            <input className="input" style={{ flex: '1 1 110px', minWidth: 0 }} aria-label="Link name" placeholder="Name" value={l.label} onChange={(e) => set('links', d.links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
             <input className="input" style={{ flex: 1, minWidth: 0 }} aria-label="Link address" placeholder="https://" value={l.url} onChange={(e) => set('links', d.links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
             <button type="button" className="btn-link small" onClick={() => set('links', d.links.filter((_, j) => j !== i))}>Remove</button>
           </div>

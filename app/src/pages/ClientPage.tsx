@@ -51,7 +51,7 @@ export default function ClientPage() {
           <div className="cal-badge" style={{ background: `${client.color}33`, border: `2px solid ${client.color}` }} aria-hidden="true">{client.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</div>
           <div><h1 style={{ fontSize: 28, lineHeight: '34px' }}>{client.name}</h1><div className="muted">{[client.location, client.platforms].filter(Boolean).join(' · ')}</div></div>
         </div>
-        {canEdit && !form && <button className="btn btn-primary" onClick={() => setForm({ title: '', type: CAMPAIGN_TYPES[0]!.value, month: nextMonth(), copyFrom: '' })}>New calendar</button>}
+        {canEdit && !form && <button className="btn btn-primary mobile-full" onClick={() => setForm({ title: '', type: CAMPAIGN_TYPES[0]!.value, month: nextMonth(), copyFrom: '' })}>New calendar</button>}
       </div>
       {err && <div className="error" role="alert">{err}</div>}
 
@@ -92,8 +92,8 @@ export default function ClientPage() {
         <div className="row between"><h2 style={{ fontSize: 18 }}>Client link</h2><span className="small muted">View only. No sign-in needed.</span></div>
         {client.linkId ? (
           <>
-            <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <input className="input" readOnly value={linkUrl} aria-label="Client link" style={{ flex: 1 }} onFocus={(e) => e.target.select()} />
+            <div className="row link-row">
+              <input className="input" readOnly value={linkUrl} aria-label="Client link" style={{ flex: '1 1 240px', minWidth: 0 }} onFocus={(e) => e.target.select()} />
               <button className="btn" onClick={() => { void navigator.clipboard.writeText(linkUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}>{copied ? 'Copied' : 'Copy'}</button>
               <a className="btn" href={linkUrl} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Open</a>
             </div>

@@ -67,7 +67,7 @@ export default function TeamPage() {
 
       <section className="card">
         <div className="table-wrap">
-          <table className="list">
+          <table className="list stack-on-phone">
             <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Leads</th>{isAdmin && <th><span className="sr-only">Actions</span></th>}</tr></thead>
             <tbody>
               {members === null && <tr><td colSpan={5} className="muted">Loading…</td></tr>}
@@ -76,15 +76,15 @@ export default function TeamPage() {
                 return (
                   <tr key={m.email}>
                     <td style={{ fontWeight: 600 }}>{m.name || '—'}{self && <span className="muted small"> (you)</span>}</td>
-                    <td>{m.email}</td>
-                    <td>
+                    <td data-label="Email">{m.email}</td>
+                    <td data-label="Role">
                       {isAdmin && !self ? (
                         <select className="input" aria-label={`Role for ${m.name || m.email}`} value={m.role} onChange={(e) => void run(() => updateMember(me, m.email, { role: e.target.value as Role, ...(e.target.value === 'admin' ? { leads: true } : {}) }), 'Role changed.')}>
                           {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                         </select>
                       ) : roleLabel(m.role)}
                     </td>
-                    <td>
+                    <td data-label="Leads">
                       {isAdmin && !self && m.role !== 'admin' ? (
                         <input type="checkbox" aria-label={`Leads access for ${m.name || m.email}`} checked={m.leads} onChange={(e) => void run(() => updateMember(me, m.email, { leads: e.target.checked }), 'Leads access changed.')} />
                       ) : (m.leads || m.role === 'admin' ? 'Yes' : 'No')}

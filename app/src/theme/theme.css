@@ -60,7 +60,7 @@ a:hover { color: var(--coral-text); }
 .notice { padding: 14px 16px; border-radius: var(--radius-sm); background: #fff3d1; font-size: 14px; }
 .error { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--peach); color: #8f2a17; font-size: 14px; }
 
-.grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .between { justify-content: space-between; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
@@ -70,3 +70,21 @@ table.list th { text-align: left; font-size: 12px; text-transform: uppercase; le
 table.list td { padding: 12px; border-bottom: 1px solid var(--silver); vertical-align: middle; }
 .table-wrap { overflow-x: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 820px) {
+  .card { padding: 16px; }
+  .mobile-full { width: 100% !important; }
+}
+.mobile-only { display: none; }
+@media (max-width: 820px) { .mobile-only { display: revert; } .desktop-only { display: none !important; } }
+
+/* On phones a table becomes one card per row, each value with its column name. */
+@media (max-width: 820px) {
+  table.stack-on-phone thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.stack-on-phone, table.stack-on-phone tbody, table.stack-on-phone tr, table.stack-on-phone td { display: block; width: 100%; }
+  table.stack-on-phone tr { padding: 12px 0; border-bottom: 1px solid var(--silver); }
+  table.stack-on-phone td { border: 0; padding: 4px 0; text-align: left !important; overflow-wrap: anywhere; }
+  table.stack-on-phone td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  table.stack-on-phone td[data-label]::before { content: attr(data-label); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  table.stack-on-phone td .row { justify-content: flex-start !important; }
+}

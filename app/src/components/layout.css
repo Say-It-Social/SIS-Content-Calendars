@@ -1,6 +1,9 @@
 .shell { min-height: 100vh; display: flex; flex-wrap: wrap; }
 .side { flex: 1 1 240px; max-width: 260px; background: var(--white); border-right: 1px solid var(--silver); padding: 28px 20px; display: flex; flex-direction: column; gap: 28px; }
 .side-logo { width: 180px; height: auto; }
+.side-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.side-menu { display: none; }
+.side-body { display: flex; flex-direction: column; gap: 28px; flex: 1; }
 .side-links { display: flex; flex-direction: column; gap: 4px; font-size: 15px; font-weight: 600; }
 .side-link { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: var(--radius-sm); text-decoration: none; color: var(--navy); }
 .side-link:hover { background: var(--cloud); color: var(--navy); }
@@ -16,8 +19,15 @@
 .avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--sunshine); display: flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 700; font-size: 14px; }
 .content { flex: 999 1 560px; min-width: 0; padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 28px; }
 @media (max-width: 820px) {
-  .side { max-width: none; flex-basis: 100%; border-right: 0; border-bottom: 1px solid var(--silver); padding: 16px; gap: 16px; }
-  .side-links { flex-direction: row; flex-wrap: wrap; }
-  .side-heading { flex-basis: 100%; margin: 8px 0 0; }
-  .content { padding: 20px 16px 40px; }
+  .shell { flex-direction: column; flex-wrap: nowrap; }
+  .side { position: sticky; top: 0; z-index: 20; max-width: none; flex: none; border-right: 0; border-bottom: 1px solid var(--silver); padding: 10px 16px; gap: 0; }
+  .side-logo { width: 140px; }
+  .side-menu { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--silver); border-radius: var(--radius-sm); background: var(--white); color: var(--navy); font: 600 14px var(--font-head); cursor: pointer; }
+  .side-body { display: none; gap: 16px; padding: 12px 0 8px; max-height: calc(100vh - 66px); overflow-y: auto; }
+  .side.open .side-body { display: flex; }
+  .side-heading { margin: 12px 14px 4px; }
+  .side-me { margin-top: 0; }
+  .content { padding: 20px 16px 40px; gap: 20px; }
+  h1 { font-size: 24px; line-height: 32px; }
+  h2 { font-size: 19px; line-height: 26px; }
 }

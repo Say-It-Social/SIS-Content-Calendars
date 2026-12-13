@@ -61,6 +61,42 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; line-height
 .check-row { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; font-weight: 400; }
 .check-row label { display: flex; gap: 6px; align-items: center; }
 
+/* Phones: buttons fill the row, the selected post opens as a sheet from the bottom, and the month grid fits the screen. */
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(13, 27, 61, .35); z-index: 30; }
+@media (max-width: 820px) {
+  .cal-head { gap: 12px; }
+  .cal-badge { width: 44px; height: 44px; border-radius: 12px; }
+  .cal-head h1 { font-size: 22px !important; line-height: 28px !important; }
+  .cal-actions { width: 100%; gap: 8px; }
+  .cal-actions .btn { flex: 1 1 calc(50% - 8px); padding: 0 10px; }
+  .tabs { width: 100%; }
+  .tabs button { flex: 1; padding: 10px 8px; }
+  .filters { display: none; width: 100%; }
+  .filters.open { display: grid; grid-template-columns: 1fr 1fr; }
+  .filters .input, .filters .btn { width: 100%; min-width: 0; }
+  .legend { gap: 8px 12px; font-size: 12px; }
+  .cal-body { display: block; }
+  .cal-side { display: none; }
+  .cal-side.has-post { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 31; max-height: 82vh; overflow-y: auto; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(13, 27, 61, .2); }
+  .cal-side.has-post .panel { border-radius: 18px 18px 0 0; padding-bottom: 28px; }
+  .month { padding: 10px; overflow-x: visible; }
+  .month-grid { min-width: 0; gap: 3px; }
+  .dow { font-size: 10px; padding: 2px; text-align: center; letter-spacing: 0; }
+  .cell { min-height: 58px; padding: 4px; gap: 3px; border-radius: 8px; }
+  .cell-num { font-size: 11px; }
+  .month-grid .chip-post { padding: 3px 2px; min-height: 22px; border-radius: 5px; font-size: 10px; line-height: 14px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .month-grid .chip-post .chip-title { display: none; }
+  .month-grid .chip-post strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .post-row { padding: 12px; gap: 10px; }
+  .post-when { flex-basis: 58px; font-size: 12px; }
+  .board { grid-template-columns: repeat(5, 78vw); scroll-snap-type: x mandatory; }
+  .board-col { scroll-snap-align: start; }
+  .link-row .btn { flex: 1; }
+  .cl-head { padding: 12px 16px; }
+  .cl-inner.stack { padding: 20px 14px 48px !important; }
+  .cl-post { padding: 14px; }
+}
+
 /* Print and PDF: the list view, every detail open, no app chrome. */
 @media print {
   @page { margin: 14mm; }

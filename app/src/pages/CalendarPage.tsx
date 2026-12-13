@@ -27,13 +27,15 @@ export default function CalendarPage() {
 
   const dated = (items ?? []).filter((i) => i.date);
   const [view, setView] = useState<View | null>(null);
-  const shownView: View = view ?? (dated.length > (items?.length ?? 0) / 2 ? 'month' : 'list');
+  const narrow = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 820px)').matches;
+  const shownView: View = view ?? (!narrow && dated.length > (items?.length ?? 0) / 2 ? 'month' : 'list');
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [f, setF] = useState({ platform: '', format: '', status: '', assignee: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
 
   const filtered = useMemo(() => (items ?? []).filter((i) =>
     (!f.platform || i.platforms.includes(f.platform)) && (!f.format || i.format === f.format) &&
@@ -79,7 +81,7 @@ export default function CalendarPage() {
             <div className="muted">{campaign.title}{campaign.person ? ` · ${campaign.person}` : ''} · {posts} posts{stories ? `, ${stories} stories` : ''}</div>
           </div>
         </div>
-        <div className="row no-print">
+        <div className="row no-print cal-actions">
           {campaign.legacyUrl && <a className="btn" href={campaign.legacyUrl}>Old page</a>}
           <button className="btn" onClick={print}>Download PDF</button>
           {canEdit && (campaign.publishedTo ? (
@@ -101,10 +103,11 @@ export default function CalendarPage() {
       </div>
 
       <div className="row between no-print">
-        <div className="tabs" role="tablist" aria-label="View">
+        <div className="tabs" role="tablist" aria-label="View" style={{ flex: '0 1 auto' }}>
           {(['month', 'list', 'board'] as View[]).map((v) => <button key={v} role="tab" aria-selected={shownView === v} onClick={() => setView(v)}>{v === 'month' ? 'Month' : v === 'list' ? 'List' : 'Board'}</button>)}
         </div>
-        <div className="filters">
+        <button className="btn mobile-only" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>{showFilters ? 'Hide filters' : 'Filter and add'}</button>
+        <div className={`filters${showFilters ? ' open' : ''}`}>
           <select className="input" aria-label="Platform" value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })}><option value="">All platforms</option>{PLATFORMS.map((p) => <option key={p} value={p}>{platformLabel(p)}</option>)}</select>
           <select className="input" aria-label="Format" value={f.format} onChange={(e) => setF({ ...f, format: e.target.value })}><option value="">All formats</option>{FORMATS.map((x) => <option key={x} value={x}>{formatLabel(x)}</option>)}</select>
           <select className="input" aria-label="Status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
@@ -124,12 +127,13 @@ export default function CalendarPage() {
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>
-        <aside className="cal-side" aria-label="Selected post">
+        {sel && <div className="sheet-backdrop mobile-only" onClick={() => { setSelected(null); setEditing(false); }} aria-hidden="true" />}
+        <aside className={`cal-side${sel ? ' has-post' : ''}`} aria-label="Selected post">
           {!sel ? (
-            <div className="panel muted">Pick a post to see its caption, brief and status here.</div>
+            <div className="panel muted desktop-only">Pick a post to see its caption, brief and status here.</div>
           ) : editing && canEdit ? (
             <div className="panel">
-              <h2>Edit post</h2>
+              <div className="row between"><h2>Edit post</h2><button className="btn-link mobile-only" onClick={() => setEditing(false)}>Close</button></div>
               <PostEditor key={sel.id} it={sel} members={members}
                 onCancel={() => setEditing(false)}
                 onSave={async (patch: Partial<Item>) => { await saveItem(me, cid, sel.id, patch); setEditing(false); }}
@@ -137,6 +141,7 @@ export default function CalendarPage() {
             </div>
           ) : (
             <div className="panel">
+              <div className="row between mobile-only"><span /><button className="btn-link" onClick={() => setSelected(null)}>Close</button></div>
               <div className="row between"><span className="small muted">{whenLabel(sel, true)}{sel.group ? ` · ${sel.group}` : ''}</span><StatusPill status={sel.effStatus} /></div>
               <h2>{sel.title}</h2>
               {sel.assignee && <div className="small">Assigned to {members.find((m) => m.email === sel.assignee)?.name || sel.assignee}</div>}
@@ -153,7 +158,7 @@ export default function CalendarPage() {
               )}
             </div>
           )}
-          <button className="btn-link small no-print" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${slug}`)}>Back to {client?.name ?? 'the client'}</button>
+          <button className="btn-link small no-print desktop-only" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${slug}`)}>Back to {client?.name ?? 'the client'}</button>
         </aside>
       </div>
     </>
@@ -210,7 +215,7 @@ function MonthGrid({ month, items, selected, onPick }: { month: string; items: V
         return (
           <div key={k} className={`cell${date === today ? ' today' : ''}`}>
             <span className="cell-num">{n}</span>
-            {here.map((i) => <button key={i.id} className={`chip-post st-${i.effStatus}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)} title={statusInfo(i.effStatus).label}><strong>{chipLabel(i)}</strong>{i.title}</button>)}
+            {here.map((i) => <button key={i.id} className={`chip-post st-${i.effStatus}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)} title={statusInfo(i.effStatus).label} aria-label={`${chipLabel(i)}: ${i.title}, ${statusInfo(i.effStatus).label}`}><strong>{chipLabel(i)}</strong><span className="chip-title">{i.title}</span></button>)}
           </div>
         );
       })}

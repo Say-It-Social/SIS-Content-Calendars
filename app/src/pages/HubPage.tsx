@@ -57,7 +57,7 @@ export default function HubPage() {
             {clients === null ? 'Loading clients…' : `${activeCount} active clients · ${calendarCount} calendars`}
           </p>
         </div>
-        <label className="row" style={{ gap: 8, background: 'var(--white)', border: '1px solid #c9d2d2', borderRadius: 12, padding: '0 14px', height: 44, width: 280 }}>
+        <label className="row mobile-full" style={{ gap: 8, flexWrap: 'nowrap', background: 'var(--white)', border: '1px solid #c9d2d2', borderRadius: 12, padding: '0 14px', height: 44, width: 280 }}>
           <Icon name="search" size={18} />
           <input aria-label="Search clients" placeholder="Search clients" value={q} onChange={(e) => setQ(e.target.value)} style={{ border: 0, outline: 0, font: 'inherit', width: '100%', background: 'transparent' }} />
         </label>
@@ -98,7 +98,7 @@ export default function HubPage() {
           <div className="grid-2">
             {shown.map((c) => (
               <article key={c.id} className="card stack" style={{ gap: 14, opacity: c.archived ? 0.7 : 1 }}>
-                <div className="row" style={{ gap: 12, flexWrap: 'nowrap' }}>
+                <div className="row" style={{ gap: 12, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
                   <div aria-hidden="true" style={{ width: 44, height: 44, flex: 'none', borderRadius: 12, background: `${c.color}33`, border: `2px solid ${c.color}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-head)', fontWeight: 700 }}>{initials(c.name)}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h3 style={{ fontWeight: 600, fontSize: 16, lineHeight: '22px' }}>{c.name}</h3>
@@ -109,15 +109,15 @@ export default function HubPage() {
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {cals.filter((x) => x.client === c.id).slice(0, 4).map((x) => (
                     <li key={x.id} className="row" style={{ gap: 8, flexWrap: 'nowrap', justifyContent: 'space-between' }}>
-                      <Link to={`/clients/${c.id}/${x.id}`} style={{ fontWeight: 600, textDecoration: 'none' }}>{x.title}{x.person ? ` · ${x.person}` : ''}</Link>
-                      {x.publishedTo && <span className="pill pill-approved">On client link</span>}
+                      <Link to={`/clients/${c.id}/${x.id}`} style={{ fontWeight: 600, textDecoration: 'none', minWidth: 0 }}>{x.title}{x.person ? ` · ${x.person}` : ''}</Link>
+                      {x.publishedTo && <span className="pill pill-approved" style={{ flex: 'none' }}>On client link</span>}
                     </li>
                   ))}
                   {cals.filter((x) => x.client === c.id).length > 4 && <li className="small"><Link to={`/clients/${c.id}`}>{cals.filter((x) => x.client === c.id).length - 4} more</Link></li>}
                   {c.legacyCalendars.filter((l) => !movedUrls.has(l.url)).map((cal) => (
                     <li key={cal.url} className="row" style={{ gap: 8, flexWrap: 'nowrap', justifyContent: 'space-between' }}>
-                      <a href={cal.url} style={{ fontWeight: 600, textDecoration: 'none' }}>{cal.name}</a>
-                      <span className="pill">Old page</span>
+                      <a href={cal.url} style={{ fontWeight: 600, textDecoration: 'none', minWidth: 0 }}>{cal.name}</a>
+                      <span className="pill" style={{ flex: 'none' }}>Old page</span>
                     </li>
                   ))}
                   {cals.filter((x) => x.client === c.id).length === 0 && c.legacyCalendars.length === 0 && <li className="small muted">No calendars yet</li>}
