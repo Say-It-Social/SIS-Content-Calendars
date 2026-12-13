@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMember } from '../auth';
+import { watchCampaigns, type Campaign } from '../data/calendars';
+import MoveCalendars from '../components/MoveCalendars';
 import { loadClientList, setArchived, watchClients, type Client } from '../data/clients';
 import { seedClients } from '../data/seedClients';
 import Icon from '../components/Icon';
@@ -22,7 +25,10 @@ export default function HubPage() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [cals, setCals] = useState<Campaign[]>([]);
   useEffect(() => watchClients(setClients, (e) => setErr(e.message)), []);
+  useEffect(() => watchCampaigns(null, setCals, () => setCals([])), []);
+  const movedUrls = useMemo(() => new Set(cals.map((c) => c.legacyUrl).filter(Boolean)), [cals]);
 
   const canEdit = member.role === 'admin' || member.role === 'member';
   const shown = useMemo(() => {
@@ -32,7 +38,8 @@ export default function HubPage() {
       .filter((c) => !needle || `${c.name} ${c.brand} ${c.location}`.toLowerCase().includes(needle));
   }, [clients, q, showArchived]);
   const activeCount = (clients ?? []).filter((c) => !c.archived).length;
-  const calendarCount = (clients ?? []).filter((c) => !c.archived).reduce((n, c) => n + c.legacyCalendars.length, 0);
+  const calendarCount = (clients ?? []).filter((c) => !c.archived)
+    .reduce((n, c) => n + cals.filter((x) => x.client === c.id).length + c.legacyCalendars.filter((l) => !movedUrls.has(l.url)).length, 0);
 
   const load = async () => {
     setBusy(true); setErr('');
@@ -57,6 +64,8 @@ export default function HubPage() {
       </div>
 
       {err && <div className="error" role="alert">{err}</div>}
+
+      {member.role === 'admin' && clients !== null && clients.length > 0 && <MoveCalendars me={me} />}
 
       {clients !== null && clients.length === 0 && (
         <div className="card stack">
@@ -98,17 +107,25 @@ export default function HubPage() {
                   {c.archived && <span className="pill">Archived</span>}
                 </div>
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {c.legacyCalendars.map((cal) => (
-                    <li key={cal.url} className="row" style={{ gap: 8, flexWrap: 'nowrap', justifyContent: 'space-between' }}>
-                      <a href={cal.url} style={{ fontWeight: 600, textDecoration: 'none' }}>{cal.name}</a>
-                      <span className={`pill ${cal.status === 'planning' ? 'pill-planning' : 'pill-approved'}`}>{cal.status === 'planning' ? 'Planning' : 'Active'}</span>
+                  {cals.filter((x) => x.client === c.id).slice(0, 4).map((x) => (
+                    <li key={x.id} className="row" style={{ gap: 8, flexWrap: 'nowrap', justifyContent: 'space-between' }}>
+                      <Link to={`/clients/${c.id}/${x.id}`} style={{ fontWeight: 600, textDecoration: 'none' }}>{x.title}{x.person ? ` · ${x.person}` : ''}</Link>
+                      {x.publishedTo && <span className="pill pill-approved">On client link</span>}
                     </li>
                   ))}
-                  {c.legacyCalendars.length === 0 && <li className="small muted">No calendars yet</li>}
+                  {cals.filter((x) => x.client === c.id).length > 4 && <li className="small"><Link to={`/clients/${c.id}`}>{cals.filter((x) => x.client === c.id).length - 4} more</Link></li>}
+                  {c.legacyCalendars.filter((l) => !movedUrls.has(l.url)).map((cal) => (
+                    <li key={cal.url} className="row" style={{ gap: 8, flexWrap: 'nowrap', justifyContent: 'space-between' }}>
+                      <a href={cal.url} style={{ fontWeight: 600, textDecoration: 'none' }}>{cal.name}</a>
+                      <span className="pill">Old page</span>
+                    </li>
+                  ))}
+                  {cals.filter((x) => x.client === c.id).length === 0 && c.legacyCalendars.length === 0 && <li className="small muted">No calendars yet</li>}
                 </ul>
-                {canEdit && (
-                  <div><button className="btn-link small" onClick={() => void setArchived(me, c.id, !c.archived).catch((e: Error) => setErr(e.message))}>{c.archived ? 'Restore' : 'Archive'}</button></div>
-                )}
+                <div className="row between">
+                  <Link className="btn" to={`/clients/${c.id}`}>Open client</Link>
+                  {canEdit && <button className="btn-link small" onClick={() => void setArchived(me, c.id, !c.archived).catch((e: Error) => setErr(e.message))}>{c.archived ? 'Restore' : 'Archive'}</button>}
+                </div>
               </article>
             ))}
           </div>
@@ -116,8 +133,6 @@ export default function HubPage() {
       )}
 
       {clients !== null && clients.length > 0 && shown.length === 0 && <p className="muted">No clients match “{q}”.</p>}
-
-      <p className="small muted" style={{ margin: 0 }}>Calendars still open the existing pages. They move into the new app in Phase 2.</p>
     </>
   );
 }

@@ -1,0 +1,111 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMember } from '../auth';
+import { CAMPAIGN_TYPES, createCampaign, createClientLink, resetClientLink, watchCampaigns, type Campaign } from '../data/calendars';
+import { useClient } from '../data/useCalendar';
+import Icon from '../components/Icon';
+import './calendar.css';
+
+const monthName = (iso?: string | null) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'No dates');
+const nextMonth = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 7); };
+
+export default function ClientPage() {
+  const { slug = '' } = useParams();
+  const nav = useNavigate();
+  const { member, me } = useMember();
+  const { client, err: clientErr } = useClient(slug);
+  const [cals, setCals] = useState<Campaign[] | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  const [form, setForm] = useState<{ title: string; type: string; month: string; copyFrom: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  useEffect(() => watchCampaigns(slug, setCals, (e) => setErr(e.message)), [slug]);
+
+  const canEdit = member.role === 'admin' || member.role === 'member';
+  const isAdmin = member.role === 'admin';
+  if (clientErr) return <div className="error" role="alert">{clientErr}</div>;
+  if (client === undefined || cals === null) return <p className="muted">Loading…</p>;
+  if (client === null) return <div className="card stack"><h2>This client isn't here</h2><p style={{ margin: 0 }}><Link to="/">Back to clients</Link></p></div>;
+
+  const moved = new Set(cals.map((c) => c.legacyUrl).filter(Boolean));
+  const oldOnly = client.legacyCalendars.filter((l) => !moved.has(l.url));
+  const linkUrl = client.linkId ? `${location.origin}/app/c/${client.linkId}` : '';
+  const published = cals.filter((c) => c.publishedTo && c.publishedTo === client.linkId);
+
+  const run = async (label: string, fn: () => Promise<unknown>) => {
+    setBusy(label); setErr('');
+    try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(''); }
+  };
+  const create = () => run('create', async () => {
+    if (!form || !form.title.trim()) throw new Error('Give the calendar a name.');
+    const id = await createCampaign(me, { client: slug, title: form.title, type: form.type, month: form.month, copyFrom: form.copyFrom || null });
+    nav(`/clients/${slug}/${id}`);
+  });
+
+  return (
+    <>
+      <div className="crumbs"><Link to="/">Clients</Link> / {client.name}</div>
+      <div className="cal-head">
+        <div className="cal-id">
+          <div className="cal-badge" style={{ background: `${client.color}33`, border: `2px solid ${client.color}` }} aria-hidden="true">{client.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</div>
+          <div><h1 style={{ fontSize: 28, lineHeight: '34px' }}>{client.name}</h1><div className="muted">{[client.location, client.platforms].filter(Boolean).join(' · ')}</div></div>
+        </div>
+        {canEdit && !form && <button className="btn btn-primary" onClick={() => setForm({ title: '', type: CAMPAIGN_TYPES[0]!.value, month: nextMonth(), copyFrom: '' })}>New calendar</button>}
+      </div>
+      {err && <div className="error" role="alert">{err}</div>}
+
+      {form && (
+        <div className="card stack">
+          <h2 style={{ fontSize: 18 }}>New calendar</h2>
+          <div className="grid-2">
+            <label className="field"><span>Name</span><input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="January 2027" /></label>
+            <label className="field"><span>Month</span><input className="input" type="month" value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })} /></label>
+            <label className="field"><span>Type</span><select className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{CAMPAIGN_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
+            <label className="field"><span>Start from</span><select className="input" value={form.copyFrom} onChange={(e) => setForm({ ...form, copyFrom: e.target.value })}><option value="">A blank calendar</option>{cals.map((c) => <option key={c.id} value={c.id}>The slots of {c.title}</option>)}</select></label>
+          </div>
+          {form.copyFrom && <p className="small muted" style={{ margin: 0 }}>Copies each post's day, format and platforms into the new month. Titles, captions and briefs start empty.</p>}
+          <div className="row"><button className="btn btn-primary" disabled={!!busy} onClick={() => void create()}>{busy === 'create' ? 'Creating…' : 'Create calendar'}</button><button className="btn" onClick={() => setForm(null)}>Cancel</button></div>
+        </div>
+      )}
+
+      <section className="stack">
+        <h2>Calendars</h2>
+        {cals.length === 0 && oldOnly.length === 0 && <p className="muted">No calendars yet.</p>}
+        <div className="grid-2">
+          {cals.map((c) => (
+            <Link key={c.id} to={`/clients/${slug}/${c.id}`} className="card stack" style={{ gap: 6, textDecoration: 'none', color: 'inherit' }}>
+              <div className="row between"><h3 style={{ fontWeight: 600, fontSize: 16 }}>{c.title}{c.person ? ` · ${c.person}` : ''}</h3>{c.publishedTo && <span className="pill pill-approved">On client link</span>}</div>
+              <div className="small muted">{monthName(c.start)}</div>
+            </Link>
+          ))}
+          {oldOnly.map((l) => (
+            <a key={l.url} href={l.url} className="card stack" style={{ gap: 6, textDecoration: 'none', color: 'inherit' }}>
+              <div className="row between"><h3 style={{ fontWeight: 600, fontSize: 16 }}>{l.name}</h3><span className="pill">Old page</span></div>
+              <div className="small muted">Not moved into the new app yet</div>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section className="card stack">
+        <div className="row between"><h2 style={{ fontSize: 18 }}>Client link</h2><span className="small muted">View only. No sign-in needed.</span></div>
+        {client.linkId ? (
+          <>
+            <div className="row" style={{ flexWrap: 'nowrap' }}>
+              <input className="input" readOnly value={linkUrl} aria-label="Client link" style={{ flex: 1 }} onFocus={(e) => e.target.select()} />
+              <button className="btn" onClick={() => { void navigator.clipboard.writeText(linkUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}>{copied ? 'Copied' : 'Copy'}</button>
+              <a className="btn" href={linkUrl} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Open</a>
+            </div>
+            <p className="small" style={{ margin: 0 }}>{published.length ? `Shows ${published.map((c) => c.title).join(', ')}.` : 'Nothing is published to it yet. Open a calendar and press Publish to client.'}</p>
+            {isAdmin && (confirmReset ? (
+              <div className="row"><span className="small">The current link will stop working for anyone who has it.</span><button className="btn" disabled={!!busy} onClick={() => void run('reset', async () => { await resetClientLink(me, client, client.linkId!); setConfirmReset(false); })}>Make a new link</button><button className="btn-link small" onClick={() => setConfirmReset(false)}>Cancel</button></div>
+            ) : <div><button className="btn-link small" onClick={() => setConfirmReset(true)}>Make a new link</button></div>)}
+          </>
+        ) : isAdmin ? (
+          <><p className="small" style={{ margin: 0 }}>Make a private link for {client.name}. It shows only the calendars you publish to it.</p><div><button className="btn" disabled={!!busy} onClick={() => void run('link', () => createClientLink(me, client))}>Create client link</button></div></>
+        ) : <p className="small muted" style={{ margin: 0 }}>An admin can create a client link.</p>}
+      </section>
+    </>
+  );
+}

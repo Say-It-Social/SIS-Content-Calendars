@@ -15,7 +15,7 @@ export interface ClientInput {
   legacyCalendars: LegacyCalendar[];
 }
 
-export type Client = ClientInput;
+export type Client = ClientInput & { linkId?: string | null };
 
 const clientsCol = collection(db, 'clients');
 
