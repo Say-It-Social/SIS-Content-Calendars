@@ -15,6 +15,8 @@ import Modal from '../components/Modal';
 import ClientMark from '../components/ClientMark';
 import PlanOverview from '../components/PlanOverview';
 import MonthCalendar from '../components/MonthCalendar';
+import ShootDays, { ShootPopup } from '../components/ShootDays';
+import type { Shoot } from '../data/calendars';
 import { approvals, feedbackTime, watchFeedback, type Feedback } from '../data/feedback';
 import './calendar.css';
 import './work.css';
@@ -36,6 +38,7 @@ export default function CalendarPage() {
   const narrow = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 820px)').matches;
   const shownView: View = view ?? (!narrow && dated.length > (items?.length ?? 0) / 2 ? 'month' : 'list');
   const [selected, setSelected] = useState<string | null>(null);
+  const [shoot, setShoot] = useState<Shoot | null>(null);
   const [editing, setEditing] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [f, setF] = useState({ platform: '', format: '', status: '', assignee: '' });
@@ -146,6 +149,8 @@ export default function CalendarPage() {
       {err && <div className="error" role="alert">{err}</div>}
       {feedback.length > 0 && <ClientFeedbackBar feedback={feedback} items={items} approvedIds={approved} onPick={(id) => { setSelected(id); setEditing(false); }} />}
       <div className="no-print"><PlanOverview blocks={campaign.overview} /></div>
+      <ShootDays shoots={campaign.shoots} onPick={setShoot} title={`Shoot days: when the team has to be there${campaign.shoots?.length ? (campaign.shootsOnClientLink ? ' (the client sees these too)' : ' (team only)') : ''}`} />
+      {shoot && <ShootPopup shoot={shoot} onClose={() => setShoot(null)} />}
 
       <div className="stack" style={{ gap: 10 }}>
         <div className="progress" role="img" aria-label={counts.map((c) => `${c.n} ${c.label}`).join(', ')}>
@@ -175,7 +180,7 @@ export default function CalendarPage() {
         <div className="cal-main" style={{ flexBasis: '100%' }}>
           <div className="print-only"><h2>{campaign.title}</h2></div>
           {filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
-          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id) }))} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
+          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id) }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>

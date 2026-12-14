@@ -41,6 +41,9 @@ export function mapLegacyStatus(raw: unknown, codes?: Record<string, Status> | n
 export interface Block { heading?: string; label?: string; text?: string; items?: string[] }
 export interface Link { label: string; url: string }
 
+/** A day the agency team has to be at the client's place to shoot, with what to capture. */
+export interface Shoot { date: string; title: string; what: string; priority: 'essential' | 'optional' }
+
 export interface Campaign {
   id: string;
   client: string;
@@ -60,6 +63,10 @@ export interface Campaign {
   archived?: boolean;
   /** The plan's overview: goals, deliverables, key dates and guidelines. Shown above the calendar and to the client. */
   overview?: Block[];
+  /** Days the team has to be there in person to shoot. Shown on the calendar. */
+  shoots?: Shoot[];
+  /** Whether the client link shows the shoot days too. */
+  shootsOnClientLink?: boolean;
 }
 
 export interface Item {
@@ -269,7 +276,7 @@ export interface ClientPost {
   /** The post's plan for the client to review, like the execution, on-screen text or slides. Leaves out team-only notes. */
   details?: Block[];
 }
-export interface PublishedCalendar { title: string; start: string | null; end: string | null; groupNotes: Record<string, string>; posts: ClientPost[]; overview?: Block[]; publishedAt?: Timestamp | null }
+export interface PublishedCalendar { title: string; start: string | null; end: string | null; groupNotes: Record<string, string>; posts: ClientPost[]; overview?: Block[]; shoots?: Shoot[]; publishedAt?: Timestamp | null }
 export interface ClientLinkDoc { client: string; clientName: string; color: string; logo?: string | null; createdAt?: Timestamp | null }
 
 const linksCol = collection(db, 'client_links');
@@ -325,7 +332,9 @@ export function toClientPost(it: ViewItem): ClientPost {
 export async function publishCalendar(by: string, linkId: string, campaign: Campaign, items: ViewItem[]) {
   const copy: PublishedCalendar = {
     title: campaign.title, start: campaign.start ?? null, end: campaign.end ?? null, groupNotes: campaign.groupNotes ?? {},
-    overview: campaign.overview ?? [],
+    // Shoot days, and the overview's notes about them, reach the client only when the team chooses.
+    overview: (campaign.overview ?? []).filter((b) => campaign.shootsOnClientLink || !/shoot/i.test(b.label ?? '')),
+    shoots: campaign.shootsOnClientLink ? campaign.shoots ?? [] : [],
     posts: items.map(toClientPost),
   };
   await setDoc(doc(linksCol, linkId, 'calendars', campaign.id), { ...copy, publishedBy: by, publishedAt: serverTimestamp() });

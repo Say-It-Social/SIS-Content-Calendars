@@ -153,3 +153,26 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; line-height
 .cl-review { background: #f7fbfb; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .cl-review textarea { min-height: 90px; resize: vertical; }
 .cl-thanks { color: var(--teal-text); font-weight: 600; }
+
+/* Shoot days: when the team has to be there in person. Essential is navy, optional is a dashed outline. */
+.shoot-days { padding: 16px 18px; }
+.shoot-rows { display: grid; gap: 8px; margin-top: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.shoot-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; border-radius: 10px; padding: 10px 12px; cursor: pointer; font: 13px/18px var(--font-body); background: #eef4fb; border: 1px solid #c9d7ea; color: var(--navy); }
+.shoot-row.pr-optional { background: var(--white); border: 1px dashed #8aa0bf; }
+.shoot-row:hover { border-color: var(--navy); }
+.shoot-when { font-weight: 600; }
+.shoot-title { grid-column: 1 / -1; }
+.shoot-tag { grid-row: 1; grid-column: 2; font-size: 11px; line-height: 16px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--navy); color: #fff; align-self: start; }
+.shoot-tag.pr-optional { background: var(--white); color: var(--navy); border: 1px dashed var(--navy); }
+.modal-body .shoot-tag { display: inline-block; }
+.cell.shoot-day.pr-essential { box-shadow: inset 0 0 0 2px var(--navy); }
+.cell.shoot-day.pr-optional { box-shadow: inset 0 0 0 2px #8aa0bf; }
+.chip-shoot { text-align: left; border: 0; border-radius: 8px; padding: 6px 8px; font: 12px/15px var(--font-body); cursor: pointer; width: 100%; background: var(--navy); color: #fff; }
+.chip-shoot strong { display: block; font-weight: 600; }
+.chip-shoot.pr-optional { background: var(--white); color: var(--navy); border: 1px dashed var(--navy); }
+@media (max-width: 820px) {
+  .month-grid .chip-shoot { padding: 3px 2px; min-height: 22px; border-radius: 5px; font-size: 10px; line-height: 14px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .month-grid .chip-shoot .chip-title { display: none; }
+  .month-grid .chip-shoot strong { font-size: 0; }
+  .month-grid .chip-shoot strong::before { content: 'Shoot'; font-size: 10px; }
+}

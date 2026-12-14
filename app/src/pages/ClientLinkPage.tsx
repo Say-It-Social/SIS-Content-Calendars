@@ -3,6 +3,8 @@ import { useLocation, useParams } from 'react-router-dom';
 import { formatLabel, platformLabel, readClientLink, statusInfo, type ClientLinkDoc, type ClientPost, type PublishedCalendar, type Status } from '../data/calendars';
 import { approvals, feedbackTime, NAME_MAX, REMARK_MAX, sendFeedback, watchFeedback, type Feedback, type FeedbackKind } from '../data/feedback';
 import MonthCalendar from '../components/MonthCalendar';
+import ShootDays, { ShootPopup } from '../components/ShootDays';
+import type { Shoot } from '../data/calendars';
 import Modal from '../components/Modal';
 import { whenLabel } from '../components/PostDetails';
 import ReportView from '../components/ReportView';
@@ -86,6 +88,7 @@ const NAME_KEY = 'sis-client-name';
 function Calendar({ cal, linkId }: { cal: PublishedCalendar & { id: string }; linkId: string }) {
   const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [shoot, setShoot] = useState<Shoot | null>(null);
   useEffect(() => watchFeedback(linkId, cal.id, setFeedback), [linkId, cal.id]);
   const approved = useMemo(() => approvals(feedback), [feedback]);
   const statusOf = (p: ClientPost): Status => (approved.has(p.id) && p.status !== 'posted' ? 'approved' : p.status);
@@ -112,8 +115,10 @@ function Calendar({ cal, linkId }: { cal: PublishedCalendar & { id: string }; li
         {toReview.length > 0 && <strong>You've approved {done} of {toReview.length}{toReview.some((p) => p.kind === 'story') ? ' posts and stories' : toReview.length === 1 ? ' post' : ' posts'}.</strong>}
       </div>
       <PlanOverview blocks={cal.overview} />
+      <ShootDays shoots={cal.shoots} onPick={setShoot} title="Shoot days: when our team will visit" />
+      {shoot && <ShootPopup shoot={shoot} onClose={() => setShoot(null)} />}
       <div className="legend">{[...counts].map(([s, n]) => <span key={s}><i style={{ background: statusInfo(s).color }} />{clientLabel(s)} {n}</span>)}</div>
-      <MonthCalendar items={items} selected={selected} onPick={setSelected} label={clientLabel} />
+      <MonthCalendar items={items} shoots={cal.shoots} selected={selected} onPick={setSelected} label={clientLabel} />
       {sel && <PostPopup post={sel} cid={cal.id} linkId={linkId} status={statusOf(sel)} list={feedback.filter((f) => f.postId === sel.id)} approval={approved.get(sel.id) ?? null} onClose={() => setSelected(null)} />}
     </>
   );
