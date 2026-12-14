@@ -79,8 +79,7 @@ export default function HubPage() {
       </div>
 
       {adding && (
-        <Modal label="Add a client" onClose={() => setAdding(false)}>
-          <h2 style={{ fontSize: 20 }}>Add a client</h2>
+        <Modal title="Add a client" onClose={() => setAdding(false)}>
           {addErr && <div className="error" role="alert">{addErr}</div>}
           <ClientForm busy={busy} submitLabel="Add client" onSubmit={(d) => void add(d)} onCancel={() => setAdding(false)} />
         </Modal>

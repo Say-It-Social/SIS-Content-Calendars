@@ -202,21 +202,21 @@ export default function TasksPage() {
         </div>
 
         {(sel || mode === 'new') && (
-          <Modal label={mode === 'new' ? 'New task' : sel?.title || 'Task'} onClose={close}>
+          <Modal title={mode === 'new' ? 'New task' : mode === 'edit' ? 'Edit task' : sel?.title || 'Untitled task'} onClose={close}>
           {err && <div className="error" role="alert" style={{ marginBottom: 8 }}>{err}</div>}
           {mode === 'new' ? (
-            <TaskForm title="New task" initial={blank(myEmail)} opts={opts} people={people} onCancel={close}
+            <TaskForm initial={blank(myEmail)} opts={opts} people={people} onCancel={close}
               onAddClient={(name) => addProspect(myEmail, name, opts.flatMap((o) => [o.id, o.name]))}
               onSave={async (input) => { const ok = await run(() => createTask(myEmail, input), (d) => `Task added.${nextNote(d)}`); if (ok) close(); }} />
           ) : sel ? (
             mode === 'edit' ? (
-              <TaskForm title="Edit task" initial={{ title: sel.title, client: sel.client, assignees: assigneesOf(sel), due: sel.due, priority: sel.priority, status: sel.status, desc: sel.desc ?? '', recurring: !!sel.recurring }}
+              <TaskForm initial={{ title: sel.title, client: sel.client, assignees: assigneesOf(sel), due: sel.due, priority: sel.priority, status: sel.status, desc: sel.desc ?? '', recurring: !!sel.recurring }}
                 opts={opts} people={people} onCancel={() => setMode('view')}
                 onAddClient={(name) => addProspect(myEmail, name, opts.flatMap((o) => [o.id, o.name]))}
                 onSave={async (input) => { const ok = await run(() => updateTask(myEmail, sel, input), (d) => `Saved.${nextNote(d)}`); if (ok) setMode('view'); }} />
             ) : (
               <TaskView task={sel} canEdit={canEdit} members={members} clientName={clientOf(sel.client, cl, prospects)?.name}
-                onClose={close} onEdit={() => setMode('edit')} onMove={(s) => move(sel, s)}
+                onEdit={() => setMode('edit')} onMove={(s) => move(sel, s)}
                 onNote={(text) => run(() => addNote(myEmail, sel.id, text))}
                 onDelete={async () => { const ok = await run(() => deleteTask(sel.id), () => 'Task deleted.'); if (ok) close(); }} />
             )
@@ -234,8 +234,8 @@ function Who({ emails, members }: { emails: string[]; members: Member[] }) {
   return <span className="who" title={names.join(', ')} aria-label={names.join(', ')}>{names.slice(0, 3).map((n, i) => <span key={i} className="av">{initials(n)}</span>)}{names.length > 3 && <span className="av">+{names.length - 3}</span>}</span>;
 }
 
-function TaskView({ task, canEdit, members, clientName, onClose, onEdit, onMove, onNote, onDelete }: {
-  task: Task; canEdit: boolean; members: Member[]; clientName?: string; onClose: () => void; onEdit: () => void;
+function TaskView({ task, canEdit, members, clientName, onEdit, onMove, onNote, onDelete }: {
+  task: Task; canEdit: boolean; members: Member[]; clientName?: string; onEdit: () => void;
   onMove: (s: TaskStatus) => void; onNote: (text: string) => Promise<boolean>; onDelete: () => void;
 }) {
   const [note, setNote] = useState('');
@@ -253,10 +253,6 @@ function TaskView({ task, canEdit, members, clientName, onClose, onEdit, onMove,
   };
   return (
     <div className="panel">
-      <div className="row between" style={{ alignItems: 'flex-start' }}>
-        <h2 style={{ overflowWrap: 'anywhere' }}>{task.title || 'Untitled task'}</h2>
-        <button className="btn-link small" onClick={onClose}>Close</button>
-      </div>
       <dl className="form-grid" style={{ margin: 0 }}>
         <div><dt className="sec-label">Client</dt><dd style={{ margin: 0 }}>{clientName ?? 'None'}</dd></div>
         <div><dt className="sec-label">Due</dt><dd style={{ margin: 0 }} className={late ? 'due late' : ''}>{task.due ? fmtDay(task.due) : 'No date'}{late ? ', overdue' : ''}</dd></div>
@@ -295,8 +291,8 @@ function TaskView({ task, canEdit, members, clientName, onClose, onEdit, onMove,
   );
 }
 
-function TaskForm({ title, initial, opts, people, onSave, onCancel, onAddClient }: {
-  title: string; initial: TaskInput; opts: ReturnType<typeof clientOptions>; people: { email: string; name: string }[];
+function TaskForm({ initial, opts, people, onSave, onCancel, onAddClient }: {
+  initial: TaskInput; opts: ReturnType<typeof clientOptions>; people: { email: string; name: string }[];
   onSave: (t: TaskInput) => Promise<void>; onCancel: () => void; onAddClient: (name: string) => Promise<string>;
 }) {
   const [t, setT] = useState(initial);
@@ -318,7 +314,6 @@ function TaskForm({ title, initial, opts, people, onSave, onCancel, onAddClient 
   };
   return (
     <form className="panel" onSubmit={(e) => void submit(e)}>
-      <div className="row between"><h2>{title}</h2><button type="button" className="btn-link small" onClick={onCancel}>Cancel</button></div>
       <label className="field"><span>What needs doing</span><input className="input" value={t.title} onChange={(e) => { setT({ ...t, title: e.target.value }); setTitleErr(false); }} aria-invalid={titleErr} autoFocus={!isNarrow()} />{titleErr && <span className="small" style={{ color: '#c2391f' }}>Add a title first.</span>}</label>
       <label className="field"><span>Client</span>
         <select className="input" value={t.client} onChange={(e) => { if (e.target.value === '__new') setNewClient(''); else setT({ ...t, client: e.target.value }); }}>

@@ -129,8 +129,7 @@ export default function ReportsPage() {
       ))}
 
       {edit && client && (
-        <Modal label="Report numbers" wide onClose={() => setEdit(null)}>
-          <h2 style={{ fontSize: 20 }}>{client.name} numbers</h2>
+        <Modal title={`${client.name} numbers`} wide onClose={() => setEdit(null)}>
           {err && <div className="error" role="alert">{err}</div>}
           <form className="stack" onSubmit={(e) => { e.preventDefault(); void run('save', async () => { await saveMonth(me, slug, edit.month!, edit); setEdit(null); setTick((t) => t + 1); }); }}>
             <label className="field" style={{ maxWidth: 220 }}><span>Month</span><input className="input" type="month" required value={edit.month} onChange={(e) => openEdit(e.target.value)} /></label>

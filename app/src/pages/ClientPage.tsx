@@ -73,8 +73,7 @@ export default function ClientPage() {
       {client.archived && <div className="card small" style={{ background: 'var(--sun-tint)' }}>{client.name} is archived, so it's hidden from the client list. Use Edit client to restore it.</div>}
 
       {editing && (
-        <Modal label={`Edit ${client.name}`} onClose={closeEdit}>
-          <h2 style={{ fontSize: 20 }}>Edit {client.name}</h2>
+        <Modal title={`Edit ${client.name}`} onClose={closeEdit}>
           {err && <div className="error" role="alert">{err}</div>}
           <ClientForm initial={client} busy={busy === 'client'} submitLabel="Save changes" onCancel={closeEdit}
             onSubmit={(d) => void run('client', async () => { await updateClient(me, slug, d); setEditing(false); })} />
@@ -97,8 +96,7 @@ export default function ClientPage() {
       )}
 
       {calEdit && (
-        <Modal label={`Edit ${calEdit.c.title}`} onClose={closeCal}>
-          <h2 style={{ fontSize: 20 }}>Edit calendar</h2>
+        <Modal title="Edit calendar" label={`Edit ${calEdit.c.title}`} onClose={closeCal}>
           {err && <div className="error" role="alert">{err}</div>}
           <form className="stack" onSubmit={(e) => { e.preventDefault(); void run('cal', async () => { await editCampaign(me, calEdit.c, calEdit); setCalEdit(null); }); }}>
             <div className="grid-2">

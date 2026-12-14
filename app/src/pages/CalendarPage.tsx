@@ -132,10 +132,20 @@ export default function CalendarPage() {
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>
         {sel && (
-        <Modal label={editing ? 'Edit post' : sel.title} wide onClose={() => { setSelected(null); setEditing(false); }}>
+        <Modal title={editing && canEdit ? 'Edit post' : sel.title} wide onClose={() => { setSelected(null); setEditing(false); }}
+          footer={!editing && canEdit ? (
+            <>
+              <button className="btn" onClick={() => setEditing(true)}>Edit post</button>
+              <label className="sr-only" htmlFor="quick-status">Status</label>
+              <select id="quick-status" className="input" style={{ flex: '1 1 180px' }} value={sel.effStatus} disabled={busy === 'status'}
+                onChange={(e) => void run('status', () => saveItem(me, cid, sel.id, { status: e.target.value as Status }))}>
+                {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </>
+          ) : undefined}>
           {editing && canEdit ? (
             <div className="stack post-pop">
-              <div className="row between"><h2>Edit post</h2><button className="btn-link" onClick={() => setEditing(false)}>Back to the post</button></div>
+              <div><button className="btn-link small" onClick={() => setEditing(false)}>Back to the post</button></div>
               <PostEditor key={sel.id} it={sel} members={members}
                 onCancel={() => setEditing(false)}
                 onSave={async (patch: Partial<Item>) => { await saveItem(me, cid, sel.id, patch); setEditing(false); }}
@@ -143,9 +153,7 @@ export default function CalendarPage() {
             </div>
           ) : (
             <div className="stack post-pop">
-              <div className="row between"><span /><button className="btn-link" onClick={() => setSelected(null)}>Close</button></div>
               <div className="row between"><span className="small muted">{whenLabel(sel, true)}{sel.group ? ` · ${sel.group}` : ''}</span><StatusPill status={sel.effStatus} /></div>
-              <h2>{sel.title}</h2>
               {sel.assignee && <div className="small">Assigned to {members.find((m) => m.email === sel.assignee)?.name || sel.assignee}</div>}
               <PostBody it={sel} />
               {(canEdit || briefs.some((b) => b.postId === sel.id)) && (
@@ -159,16 +167,6 @@ export default function CalendarPage() {
                       postCid: cid, postId: sel.id, postTitle: sel.title,
                     } } })}>Write a brief for this post</button>
                   )}
-                </div>
-              )}
-              {canEdit && (
-                <div className="row" style={{ position: 'sticky', bottom: 0, background: 'var(--white)', paddingTop: 8 }}>
-                  <button className="btn" onClick={() => setEditing(true)}>Edit</button>
-                  <label className="sr-only" htmlFor="quick-status">Status</label>
-                  <select id="quick-status" className="input" style={{ flex: 1 }} value={sel.effStatus} disabled={busy === 'status'}
-                    onChange={(e) => void run('status', () => saveItem(me, cid, sel.id, { status: e.target.value as Status }))}>
-                    {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                  </select>
                 </div>
               )}
             </div>
