@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
-import { formatLabel, platformLabel, readClientLink, statusInfo, type ClientLinkDoc, type ClientPost, type PublishedCalendar } from '../data/calendars';
+import { formatLabel, platformLabel, readClientLink, statusInfo, type ClientLinkDoc, type ClientPost, type PublishedCalendar, type Status } from '../data/calendars';
+import { approvals, feedbackTime, NAME_MAX, REMARK_MAX, sendFeedback, watchFeedback, type Feedback, type FeedbackKind } from '../data/feedback';
+import MonthCalendar from '../components/MonthCalendar';
+import Modal from '../components/Modal';
 import { whenLabel } from '../components/PostDetails';
 import ReportView from '../components/ReportView';
 import PlanOverview from '../components/PlanOverview';
@@ -52,7 +55,7 @@ export default function ClientLinkPage() {
               {cals.map((c) => <button key={c.id} role="tab" aria-selected={c.id === cal!.id} onClick={() => setOpen(c.id)}>{c.title}</button>)}
             </div>
           )}
-          <Calendar cal={cal!} />
+          <Calendar key={cal!.id} cal={cal!} linkId={linkId} />
         </>
       )}
     </Shell>
@@ -69,7 +72,7 @@ function Shell({ name, color, logo, children }: { name?: string; color?: string;
             {logo && <img className="cl-logo" src={logo} alt={name ? `${name} logo` : ''} />}
             {name && <div><div className="cl-for">Prepared for</div><div className="cl-name">{name}</div></div>}
           </div>
-          <span className="cl-tag" style={color ? { borderColor: color } : undefined}>Private link · view only</span>
+          <span className="cl-tag" style={color ? { borderColor: color } : undefined}>Private link for your review</span>
         </div>
       </header>
       <main className="cl-inner stack" style={{ padding: '28px 20px 60px' }}>{children}</main>
@@ -77,21 +80,24 @@ function Shell({ name, color, logo, children }: { name?: string; color?: string;
   );
 }
 
-function groups(posts: ClientPost[]) {
-  const out: { name: string; posts: ClientPost[] }[] = [];
-  const sorted = [...posts].sort((a, b) => (a.date && b.date ? a.date.localeCompare(b.date) : 0));
-  for (const p of sorted) {
-    const name = p.group || (p.date ? new Date(p.date + 'T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'Posts');
-    let g = out.find((x) => x.name === name);
-    if (!g) { g = { name, posts: [] }; out.push(g); }
-    g.posts.push(p);
-  }
-  return out;
-}
+const clientLabel = (s: Status) => s === 'waiting' ? 'Waiting for your review' : s === 'approved' ? 'Approved' : statusInfo(s).label;
+const NAME_KEY = 'sis-client-name';
 
-function Calendar({ cal }: { cal: PublishedCalendar & { id: string } }) {
-  const counts = new Map<string, number>();
-  cal.posts.forEach((p) => counts.set(p.status, (counts.get(p.status) ?? 0) + 1));
+function Calendar({ cal, linkId }: { cal: PublishedCalendar & { id: string }; linkId: string }) {
+  const [feedback, setFeedback] = useState<Feedback[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  useEffect(() => watchFeedback(linkId, cal.id, setFeedback), [linkId, cal.id]);
+  const approved = useMemo(() => approvals(feedback), [feedback]);
+  const statusOf = (p: ClientPost): Status => (approved.has(p.id) && p.status !== 'posted' ? 'approved' : p.status);
+  const items = cal.posts.map((p) => {
+    const remarks = feedback.filter((f) => f.postId === p.id && f.kind === 'comment').length;
+    return { ...p, status: statusOf(p), flag: remarks ? `${remarks} remark${remarks === 1 ? '' : 's'} from you` : undefined };
+  });
+  const counts = new Map<Status, number>();
+  items.forEach((p) => counts.set(p.status, (counts.get(p.status) ?? 0) + 1));
+  const toReview = cal.posts.filter((p) => p.status !== 'posted');
+  const done = toReview.filter((p) => approved.has(p.id)).length;
+  const sel = cal.posts.find((p) => p.id === selected) ?? null;
   return (
     <>
       <div className="row between">
@@ -101,37 +107,87 @@ function Calendar({ cal }: { cal: PublishedCalendar & { id: string } }) {
         </div>
         <button className="btn no-print" onClick={() => window.print()}>Download PDF</button>
       </div>
+      <div className="card cl-summary no-print">
+        <span>Tap a post to see it in full. You can approve it, or leave a remark for the team.</span>
+        {toReview.length > 0 && <strong>You've approved {done} of {toReview.length}{toReview.some((p) => p.kind === 'story') ? ' posts and stories' : toReview.length === 1 ? ' post' : ' posts'}.</strong>}
+      </div>
       <PlanOverview blocks={cal.overview} />
-      <div className="legend">{[...counts].map(([s, n]) => <span key={s}><i style={{ background: statusInfo(s as never).color }} />{statusInfo(s as never).label} {n}</span>)}</div>
-      {groups(cal.posts).map((g) => (
-        <section key={g.name} className="week">
-          <h2>{g.name}</h2>
-          {cal.groupNotes?.[g.name] && <p className="small muted" style={{ margin: 0 }}>{cal.groupNotes[g.name]}</p>}
-          {g.posts.map((p) => (
-            <article key={p.id} className="cl-post">
-              <div className="row between" style={{ gap: 8 }}>
-                <span className="small muted">{whenLabel(p, true)} · {formatLabel(p.format)}{p.platforms.length ? ` · ${p.platforms.map(platformLabel).join(', ')}` : ''}</span>
-                <span className={`pill ${statusInfo(p.status).pill}`}>{statusInfo(p.status).label}</span>
-              </div>
-              <h3>{p.title}</h3>
-              {p.details?.length ? (
-                <div className="post-details">
-                  {p.details.map((b, i) => (
-                    <div key={i}>
-                      {b.label && <div className="sec-label">{b.label}</div>}
-                      {b.text && <div className="prose">{b.text}</div>}
-                      {b.items && <ol>{b.items.map((x, j) => <li key={j} className="prose">{x}</li>)}</ol>}
-                    </div>
-                  ))}
-                  {p.caption && <div><div className="sec-label">Caption</div><div className="prose">{p.caption}</div></div>}
-                </div>
-              ) : p.caption ? <div className="prose">{p.caption}</div> : p.idea && <div>{p.idea.label && <div className="sec-label">{p.idea.label}</div>}<div className="prose">{p.idea.text}</div></div>}
-              {p.hashtags.length > 0 && <div className="small muted">{p.hashtags.join(' ')}</div>}
-            </article>
-          ))}
-        </section>
-      ))}
+      <div className="legend">{[...counts].map(([s, n]) => <span key={s}><i style={{ background: statusInfo(s).color }} />{clientLabel(s)} {n}</span>)}</div>
+      <MonthCalendar items={items} selected={selected} onPick={setSelected} label={clientLabel} />
+      {sel && <PostPopup post={sel} cid={cal.id} linkId={linkId} status={statusOf(sel)} list={feedback.filter((f) => f.postId === sel.id)} approval={approved.get(sel.id) ?? null} onClose={() => setSelected(null)} />}
     </>
+  );
+}
+
+function PostPopup({ post: p, cid, linkId, status, list, approval, onClose }: {
+  post: ClientPost; cid: string; linkId: string; status: Status; list: Feedback[]; approval: Feedback | null; onClose: () => void;
+}) {
+  const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; } });
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const [sent, setSent] = useState('');
+  const send = async (kind: FeedbackKind) => {
+    setBusy(kind); setErr(''); setSent('');
+    try {
+      try { localStorage.setItem(NAME_KEY, name.trim()); } catch { /* private browsing */ }
+      await sendFeedback(linkId, { cid, postId: p.id, kind, text: kind === 'comment' ? text : '', name });
+      if (kind === 'comment') { setText(''); setSent('Thanks, your remark has reached the team.'); }
+      else setSent(kind === 'approve' ? 'Thanks, the team can see that you approved this post.' : 'Your approval is taken back.');
+    } catch (e) {
+      setErr(e instanceof Error && e.message === 'Write a remark first.' ? e.message : "That didn't send. Please check your connection and try again.");
+    } finally { setBusy(''); }
+  };
+  const canApprove = p.status !== 'posted';
+  return (
+    <Modal title={p.title} wide onClose={onClose}
+      footer={canApprove ? (approval ? (
+        <>
+          <span className="cl-thanks" style={{ flex: '1 1 auto' }}>You approved this post on {feedbackTime(approval)}</span>
+          <button className="btn" disabled={!!busy} onClick={() => void send('withdraw')}>{busy === 'withdraw' ? 'Sending…' : 'Take back approval'}</button>
+        </>
+      ) : <button className="btn btn-primary" style={{ flex: '1 1 auto' }} disabled={!!busy} onClick={() => void send('approve')}>{busy === 'approve' ? 'Sending…' : 'Approve this post'}</button>) : undefined}>
+      <div className="stack post-pop">
+        <div className="row between" style={{ gap: 8 }}>
+          <span className="small muted">{whenLabel(p, true)} · {formatLabel(p.format)}{p.platforms.length ? ` · ${p.platforms.map(platformLabel).join(', ')}` : ''}</span>
+          <span className={`pill ${statusInfo(status).pill}`}>{clientLabel(status)}</span>
+        </div>
+        {p.details?.length ? (
+          <div className="post-details">
+            {p.details.map((b, i) => (
+              <div key={i}>
+                {b.label && <div className="sec-label">{b.label}</div>}
+                {b.text && <div className="prose">{b.text}</div>}
+                {b.items && <ol>{b.items.map((x, j) => <li key={j} className="prose">{x}</li>)}</ol>}
+              </div>
+            ))}
+            {p.caption && <div><div className="sec-label">Caption</div><div className="prose">{p.caption}</div></div>}
+          </div>
+        ) : p.caption ? <div className="prose">{p.caption}</div> : p.idea && <div>{p.idea.label && <div className="sec-label">{p.idea.label}</div>}<div className="prose">{p.idea.text}</div></div>}
+        {p.hashtags.length > 0 && <div className="small muted">{p.hashtags.join(' ')}</div>}
+        {list.length > 0 && (
+          <div className="client-replies">
+            <div className="sec-label">What you've sent</div>
+            {list.map((f) => (
+              <div key={f.id} className={`client-reply k-${f.kind}`}>
+                <div className="small muted">{feedbackTime(f)}{f.name ? ` · ${f.name}` : ''}</div>
+                <div className="prose">{f.kind === 'approve' ? 'Approved the post' : f.kind === 'withdraw' ? 'Took back the approval' : f.text}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="cl-review no-print">
+          <label className="sec-label" htmlFor="cl-remark">Add a remark</label>
+          <textarea id="cl-remark" className="input" maxLength={REMARK_MAX} placeholder="Changes or questions for the team" value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <input className="input" style={{ flex: '1 1 200px' }} aria-label="Your name (optional)" placeholder="Your name (optional)" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
+            <button className="btn" disabled={!!busy || !text.trim()} onClick={() => void send('comment')}>{busy === 'comment' ? 'Sending…' : 'Send remark'}</button>
+          </div>
+          {sent && <div className="cl-thanks small" role="status">{sent}</div>}
+          {err && <div className="error" role="alert">{err}</div>}
+        </div>
+      </div>
+    </Modal>
   );
 }
 

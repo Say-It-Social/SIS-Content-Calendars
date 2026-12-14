@@ -134,3 +134,22 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; line-height
 .plan-overview ul { margin: 4px 0 0; padding-left: 18px; }
 .post-details { display: flex; flex-direction: column; gap: 10px; }
 .post-details ul, .post-details ol { margin: 4px 0 0; padding-left: 18px; }
+
+/* Client link note, client feedback and the flag on a post chip */
+.notice { background: var(--mint); color: var(--teal-text); border-radius: 12px; padding: 10px 14px; gap: 10px; flex-wrap: wrap; }
+.notice a { word-break: break-all; color: inherit; font-weight: 600; }
+.chip-post { position: relative; }
+.chip-flag { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--navy); box-shadow: 0 0 0 2px #fff; }
+.client-fb { background: #fff; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--navy); }
+.client-fb-row { text-align: left; border: 0; background: #f7fbfb; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; font: inherit; color: inherit; }
+.client-fb-row:hover { background: var(--cloud, #E8F4F3); }
+.client-replies { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.client-reply { background: #f7fbfb; border-radius: 10px; padding: 8px 12px; align-self: stretch; }
+.client-reply.k-approve { background: var(--mint); }
+
+/* Client link: calendar and review */
+.cl-inner { max-width: 1120px; }
+.cl-summary { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.cl-review { background: #f7fbfb; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.cl-review textarea { min-height: 90px; resize: vertical; }
+.cl-thanks { color: var(--teal-text); font-weight: 600; }

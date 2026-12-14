@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import {
   addItems, blankItem, createClientLink, deleteItem, FORMATS, formatLabel, platformLabel, PLATFORMS, publishCalendar,
-  saveItem, STATUSES, statusInfo, unpublishCalendar, type Item, type Status, type ViewItem,
+  saveItem, STATUSES, unpublishCalendar, type Item, type Status, type ViewItem,
 } from '../data/calendars';
 import { useCalendar, useClient, useMembers } from '../data/useCalendar';
 import StatusPill from '../components/StatusPill';
@@ -14,6 +14,8 @@ import { briefStatusLabel, formatFromPost, platformFromPost, watchBriefsForCalen
 import Modal from '../components/Modal';
 import ClientMark from '../components/ClientMark';
 import PlanOverview from '../components/PlanOverview';
+import MonthCalendar from '../components/MonthCalendar';
+import { approvals, feedbackTime, watchFeedback, type Feedback } from '../data/feedback';
 import './calendar.css';
 import './work.css';
 
@@ -42,6 +44,11 @@ export default function CalendarPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [briefs, setBriefs] = useState<Brief[]>([]);
   useEffect(() => watchBriefsForCalendar(cid, setBriefs), [cid]);
+  const [feedback, setFeedback] = useState<Feedback[]>([]);
+  const [linkNote, setLinkNote] = useState<{ url: string; copied: boolean } | null>(null);
+  const linkId = campaign?.publishedTo ?? null;
+  useEffect(() => (linkId ? watchFeedback(linkId, cid, setFeedback) : (setFeedback([]), undefined)), [linkId, cid]);
+  const approved = useMemo(() => approvals(feedback), [feedback]);
 
   const filtered = useMemo(() => (items ?? []).filter((i) =>
     (!f.platform || i.platforms.includes(f.platform)) && (!f.format || i.format === f.format) &&
@@ -69,7 +76,20 @@ export default function CalendarPage() {
       linkId = await createClientLink(me, client);
     }
     await publishCalendar(me, linkId, campaign, items);
+    await copyLink(linkId);
   });
+  const copyLink = async (id: string) => {
+    const url = `${location.origin}${import.meta.env.BASE_URL}c/${id}`;
+    let copied = false;
+    try { await navigator.clipboard.writeText(url); copied = true; } catch { /* the browser said no; the link shows to copy by hand */ }
+    setLinkNote({ url, copied });
+  };
+  const flagOf = (id: string) => {
+    const remarks = feedback.filter((x) => x.postId === id && x.kind === 'comment').length;
+    const ok = approved.has(id);
+    if (!ok && !remarks) return undefined;
+    return [ok ? 'Approved by the client' : '', remarks ? `${remarks} client remark${remarks === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+  };
   const addOne = () => run('add', async () => {
     const [id] = await addItems(me, cid, [blankItem(items.length + 1, { date: campaign.start ?? null })]);
     setSelected(id!); setEditing(true);
@@ -92,13 +112,24 @@ export default function CalendarPage() {
           {canEdit && (campaign.publishedTo ? (
             <>
               <button className="btn" disabled={!!busy} onClick={() => void run('unpublish', () => unpublishCalendar(me, campaign.publishedTo!, cid))}>Take off client link</button>
+              <button className="btn" onClick={() => void copyLink(campaign.publishedTo!)}>Copy client link</button>
               <button className="btn btn-primary" disabled={!!busy} onClick={() => void publish()}>{busy === 'publish' ? 'Updating…' : 'Update client link'}</button>
             </>
           ) : <button className="btn btn-primary" disabled={!!busy} onClick={() => void publish()}>{busy === 'publish' ? 'Publishing…' : 'Publish to client'}</button>)}
         </div>
       </div>
       {campaign.publishedTo && <p className="small muted no-print" style={{ margin: 0 }}>On the client link. Changes reach the client when you press Update client link.</p>}
+      {linkNote && (
+        <div className="notice no-print row between" role="status">
+          <span className="small">{linkNote.copied ? 'Client link copied. Paste it to the client: ' : 'Published. Copy this link for the client: '}<a href={linkNote.url} target="_blank" rel="noreferrer">{linkNote.url}</a></span>
+          <span className="row" style={{ gap: 6 }}>
+            {!linkNote.copied && <button className="btn" onClick={() => void navigator.clipboard.writeText(linkNote.url).then(() => setLinkNote({ ...linkNote, copied: true }), () => undefined)}>Copy</button>}
+            <button className="btn-link small" onClick={() => setLinkNote(null)}>Hide</button>
+          </span>
+        </div>
+      )}
       {err && <div className="error" role="alert">{err}</div>}
+      {feedback.length > 0 && <ClientFeedbackBar feedback={feedback} items={items} approvedIds={approved} onPick={(id) => { setSelected(id); setEditing(false); }} />}
       <div className="no-print"><PlanOverview blocks={campaign.overview} /></div>
 
       <div className="stack" style={{ gap: 10 }}>
@@ -129,7 +160,7 @@ export default function CalendarPage() {
         <div className="cal-main" style={{ flexBasis: '100%' }}>
           <div className="print-only"><h2>{campaign.title}</h2></div>
           {filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
-          {shownView === 'month' && filtered.length > 0 && <MonthView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
+          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id) }))} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>
@@ -158,6 +189,9 @@ export default function CalendarPage() {
               <div className="row between"><span className="small muted">{whenLabel(sel, true)}{sel.group ? ` · ${sel.group}` : ''}</span><StatusPill status={sel.effStatus} /></div>
               {sel.assignee && <div className="small">Assigned to {members.find((m) => m.email === sel.assignee)?.name || sel.assignee}</div>}
               <PostBody it={sel} />
+              <ClientReplies list={feedback.filter((x) => x.postId === sel.id)} approvedNow={approved.has(sel.id)}
+                canMark={canEdit && approved.has(sel.id) && sel.effStatus !== 'approved' && sel.effStatus !== 'posted'} busy={busy === 'status'}
+                onMark={() => void run('status', () => saveItem(me, cid, sel.id, { status: 'approved' }))} />
               {(canEdit || briefs.some((b) => b.postId === sel.id)) && (
                 <div>
                   <div className="sec-label">Briefs</div>
@@ -180,63 +214,7 @@ export default function CalendarPage() {
   );
 }
 
-const chipLabel = (i: ViewItem) => formatLabel(i.format);
 
-function MonthView({ items, selected, onPick }: { items: ViewItem[]; selected: string | null; onPick: (id: string) => void }) {
-  const months = [...new Set(items.filter((i) => i.date).map((i) => i.date!.slice(0, 7)))].sort();
-  const [idx, setIdx] = useState(0);
-  const month = months[Math.min(idx, months.length - 1)];
-  const undated = items.filter((i) => !i.date);
-  return (
-    <>
-      {month && (
-        <div className="month">
-          <div className="row between" style={{ marginBottom: 10 }}>
-            <h2 style={{ fontSize: 18 }}>{new Date(month + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h2>
-            {months.length > 1 && <div className="row" style={{ gap: 6 }}>
-              <button className="btn" disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label="Previous month">‹</button>
-              <button className="btn" disabled={idx >= months.length - 1} onClick={() => setIdx(idx + 1)} aria-label="Next month">›</button>
-            </div>}
-          </div>
-          <MonthGrid month={month} items={items.filter((i) => i.date?.startsWith(month))} selected={selected} onPick={onPick} />
-        </div>
-      )}
-      {undated.length > 0 && (
-        <div className="unscheduled">
-          <h2 style={{ fontSize: 16 }}>No date yet ({undated.length})</h2>
-          <div className="grid-2" style={{ gap: 8 }}>
-            {undated.map((i) => <button key={i.id} className={`chip-post st-${i.effStatus}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)}><strong>{chipLabel(i)} · {i.when || i.group || 'Not scheduled'}</strong>{i.title}</button>)}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-function MonthGrid({ month, items, selected, onPick }: { month: string; items: ViewItem[]; selected: string | null; onPick: (id: string) => void }) {
-  const first = new Date(month + '-01T00:00:00');
-  const lead = (first.getDay() + 6) % 7; // Monday first
-  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const total = Math.ceil((lead + days) / 7) * 7;
-  const today = new Date().toISOString().slice(0, 10);
-  return (
-    <div className="month-grid">
-      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="dow">{d}</div>)}
-      {Array.from({ length: total }, (_, k) => {
-        const n = k - lead + 1;
-        if (n < 1 || n > days) return <div key={k} className="cell out" />;
-        const date = `${month}-${String(n).padStart(2, '0')}`;
-        const here = items.filter((i) => i.date === date);
-        return (
-          <div key={k} className={`cell${date === today ? ' today' : ''}`}>
-            <span className="cell-num">{n}</span>
-            {here.map((i) => <button key={i.id} className={`chip-post st-${i.effStatus}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)} title={statusInfo(i.effStatus).label} aria-label={`${chipLabel(i)}: ${i.title}, ${statusInfo(i.effStatus).label}`}><strong>{chipLabel(i)}</strong><span className="chip-title">{i.title}</span></button>)}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 function groupsOf(items: ViewItem[]) {
   const sorted = [...items].sort((a, b) => (a.date && b.date ? a.date.localeCompare(b.date) : 0) || a.order - b.order);
@@ -290,6 +268,48 @@ function BoardView({ items, selected, onPick }: { items: ViewItem[]; selected: s
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** What the client sent from their link, across this calendar: approvals and the newest remarks. */
+function ClientFeedbackBar({ feedback, items, approvedIds, onPick }: { feedback: Feedback[]; items: ViewItem[]; approvedIds: Map<string, Feedback>; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const remarks = feedback.filter((f) => f.kind === 'comment');
+  const toMark = [...approvedIds.keys()].filter((id) => { const it = items.find((i) => i.id === id); return it && it.effStatus !== 'approved' && it.effStatus !== 'posted'; });
+  const recent = [...remarks].reverse().slice(0, open ? 50 : 3);
+  const title = (id: string) => items.find((i) => i.id === id)?.title ?? 'A post no longer in this calendar';
+  return (
+    <div className="client-fb no-print">
+      <div className="row between">
+        <strong>From the client</strong>
+        <span className="small muted">{approvedIds.size} approved · {remarks.length} remark{remarks.length === 1 ? '' : 's'}{toMark.length ? ` · ${toMark.length} still to mark approved` : ''}</span>
+      </div>
+      {recent.map((f) => (
+        <button key={f.id} className="client-fb-row" onClick={() => onPick(f.postId)}>
+          <span className="small muted">{feedbackTime(f)}{f.name ? ` · ${f.name}` : ''} · {title(f.postId)}</span>
+          <span>{f.text}</span>
+        </button>
+      ))}
+      {remarks.length > 3 && <button className="btn-link small" onClick={() => setOpen(!open)}>{open ? 'Show fewer' : `Show all ${remarks.length} remarks`}</button>}
+    </div>
+  );
+}
+
+function ClientReplies({ list, approvedNow, canMark, busy, onMark }: { list: Feedback[]; approvedNow: boolean; canMark: boolean; busy: boolean; onMark: () => void }) {
+  if (!list.length) return null;
+  const said = (f: Feedback) => f.kind === 'approve' ? 'Approved the post' : f.kind === 'withdraw' ? 'Took back the approval' : f.text;
+  return (
+    <div className="client-replies">
+      <div className="sec-label">From the client</div>
+      {list.map((f) => (
+        <div key={f.id} className={`client-reply k-${f.kind}`}>
+          <div className="small muted">{feedbackTime(f)}{f.name ? ` · ${f.name}` : ''}</div>
+          <div className="prose">{said(f)}</div>
+        </div>
+      ))}
+      {canMark && <button className="btn btn-primary" disabled={busy} onClick={onMark}>Mark approved</button>}
+      {!approvedNow && list.some((f) => f.kind === 'withdraw') && <div className="small muted">The client took their approval back.</div>}
     </div>
   );
 }

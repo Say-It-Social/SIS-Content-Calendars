@@ -297,6 +297,8 @@ export async function resetClientLink(by: string, client: { id: string; name: st
   old.docs.forEach((d) => { batch.set(doc(linksCol, id, 'calendars', d.id), d.data()); batch.delete(d.ref); });
   const oldReports = await getDocs(collection(linksCol, oldId, 'reports'));
   oldReports.docs.forEach((d) => { batch.set(doc(linksCol, id, 'reports', d.id), d.data()); batch.delete(d.ref); });
+  const oldFeedback = await getDocs(collection(linksCol, oldId, 'feedback'));
+  oldFeedback.docs.forEach((d) => { batch.set(doc(linksCol, id, 'feedback', d.id), d.data()); batch.delete(d.ref); });
   batch.delete(doc(linksCol, oldId));
   batch.update(doc(db, 'clients', client.id), { linkId: id, updatedBy: by, updatedAt: serverTimestamp() });
   old.docs.forEach((d) => batch.update(doc(campaignsCol, d.id), { publishedTo: id }));

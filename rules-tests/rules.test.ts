@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -122,6 +122,36 @@ describe('client links', () => {
     await assertFails(setDoc(doc(as(MEMBER), 'client_links/NEW000'), { client: 'rcsl' }));
     await assertFails(deleteDoc(doc(as(MEMBER), 'client_links/LINK123')));
     await assertSucceeds(deleteDoc(doc(as(ADMIN), 'client_links/LINK123')));
+  });
+  it('take an approval or a remark from anyone holding the link', async () => {
+    const db = anon();
+    const note = (extra: Record<string, unknown> = {}) => ({ cid: 'c1', postId: 'p1', kind: 'comment', text: 'Please change the date', name: 'Asha', at: serverTimestamp(), ...extra });
+    await assertSucceeds(addDoc(collection(db, 'client_links/LINK123/feedback'), note()));
+    await assertSucceeds(addDoc(collection(db, 'client_links/LINK123/feedback'), note({ kind: 'approve', text: '' })));
+    await assertSucceeds(addDoc(collection(db, 'client_links/LINK123/feedback'), note({ kind: 'withdraw', text: '', name: '' })));
+    await assertSucceeds(getDocs(collection(db, 'client_links/LINK123/feedback')));
+  });
+  it('refuse feedback that is malformed or aimed elsewhere', async () => {
+    const db = anon();
+    const col = collection(db, 'client_links/LINK123/feedback');
+    const note = (extra: Record<string, unknown> = {}) => ({ cid: 'c1', postId: 'p1', kind: 'comment', text: 'ok', name: '', at: serverTimestamp(), ...extra });
+    await assertFails(addDoc(col, note({ kind: 'delete' })));
+    await assertFails(addDoc(col, note({ text: '' })));
+    await assertFails(addDoc(col, note({ text: 'x'.repeat(2001) })));
+    await assertFails(addDoc(col, note({ status: 'approved' })));
+    await assertFails(addDoc(col, note({ at: new Date(2020, 0, 1) })));
+    await assertFails(addDoc(col, note({ cid: 'not-published' })));
+    await assertFails(addDoc(collection(db, 'client_links/NOLINK/feedback'), note()));
+    await assertFails(addDoc(collection(db, 'client_links/LINK123/calendars'), note()));
+  });
+  it('do not let anyone holding the link change or delete feedback', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'client_links/LINK123/feedback/f1'), { cid: 'c1', postId: 'p1', kind: 'approve', text: '', name: '', at: new Date() }); });
+    const db = anon();
+    await assertFails(updateDoc(doc(db, 'client_links/LINK123/feedback/f1'), { kind: 'comment' }));
+    await assertFails(deleteDoc(doc(db, 'client_links/LINK123/feedback/f1')));
+    await assertFails(setDoc(doc(db, 'client_links/LINK123/feedback/f1'), { cid: 'c1', postId: 'p1', kind: 'comment', text: 'x', name: '', at: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db, 'campaigns/c1/items/p1'), { status: 'approved' }));
+    await assertSucceeds(deleteDoc(doc(as(MEMBER), 'client_links/LINK123/feedback/f1')));
   });
   it('take published copies from team members but not viewers', async () => {
     await assertSucceeds(setDoc(doc(as(MEMBER), 'client_links/LINK123/calendars/c2'), { title: 'January' }));
