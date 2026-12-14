@@ -4,6 +4,7 @@ import { useMember } from '../auth';
 import { CAMPAIGN_TYPES, createCampaign, createClientLink, deleteCampaign, editCampaign, resetClientLink, watchCampaigns, type Campaign } from '../data/calendars';
 import { deleteClient, setArchived, updateClient } from '../data/clients';
 import Modal from '../components/Modal';
+import ClientMark from '../components/ClientMark';
 import ClientForm from '../components/ClientForm';
 import { useClient } from '../data/useCalendar';
 import Icon from '../components/Icon';
@@ -62,7 +63,7 @@ export default function ClientPage() {
       <div className="crumbs"><Link to="/">Clients</Link> / {client.name}</div>
       <div className="cal-head">
         <div className="cal-id">
-          <div className="cal-badge" style={{ background: `${client.color}33`, border: `2px solid ${client.color}` }} aria-hidden="true">{client.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</div>
+          <ClientMark name={client.name} color={client.color} logo={client.logo} />
           <div><h1 style={{ fontSize: 28, lineHeight: '34px' }}>{client.name}</h1><div className="muted">{[client.location, client.platforms].filter(Boolean).join(' · ')}</div></div>
         </div>
         {canEdit && <div className="row mobile-full" style={{ gap: 10 }}>

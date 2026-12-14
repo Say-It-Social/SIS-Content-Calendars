@@ -3,6 +3,7 @@ import { useLocation, useParams } from 'react-router-dom';
 import { formatLabel, platformLabel, readClientLink, statusInfo, type ClientLinkDoc, type ClientPost, type PublishedCalendar } from '../data/calendars';
 import { whenLabel } from '../components/PostDetails';
 import ReportView from '../components/ReportView';
+import PlanOverview from '../components/PlanOverview';
 import type { SharedReport } from '../data/reports';
 import './calendar.css';
 
@@ -30,7 +31,7 @@ export default function ClientLinkPage() {
   const cals = data.calendars;
   const cal = cals.find((c) => c.id === open) ?? cals[0];
   return (
-    <Shell name={data.link.clientName} color={data.link.color}>
+    <Shell name={data.link.clientName} color={data.link.color} logo={data.link.logo}>
       {data.report && cals.length > 0 && (
         <div className="seg no-print" role="group" aria-label="What to show">
           <button aria-pressed={!showReport} onClick={() => setView('calendars')}>Content calendar</button>
@@ -58,13 +59,14 @@ export default function ClientLinkPage() {
   );
 }
 
-function Shell({ name, color, children }: { name?: string; color?: string; children: React.ReactNode }) {
+function Shell({ name, color, logo, children }: { name?: string; color?: string; logo?: string | null; children: React.ReactNode }) {
   return (
     <div className="cl">
       <header className="cl-head">
         <div className="cl-inner row between">
           <div className="row" style={{ gap: 12 }}>
             <img src={`${import.meta.env.BASE_URL}mark.png`} alt="Say It Social" height={36} style={{ borderRadius: 8 }} />
+            {logo && <img className="cl-logo" src={logo} alt={name ? `${name} logo` : ''} />}
             {name && <div><div className="cl-for">Prepared for</div><div className="cl-name">{name}</div></div>}
           </div>
           <span className="cl-tag" style={color ? { borderColor: color } : undefined}>Private link · view only</span>
@@ -95,10 +97,11 @@ function Calendar({ cal }: { cal: PublishedCalendar & { id: string } }) {
       <div className="row between">
         <div>
           <h1 style={{ fontSize: 28, lineHeight: '34px' }}>{cal.title}</h1>
-          <div className="muted">{cal.posts.length} posts{cal.publishedAt ? ` · updated ${cal.publishedAt.toDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</div>
+          <div className="muted">{countLabel(cal.posts)}{cal.publishedAt ? ` · updated ${cal.publishedAt.toDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</div>
         </div>
         <button className="btn no-print" onClick={() => window.print()}>Download PDF</button>
       </div>
+      <PlanOverview blocks={cal.overview} />
       <div className="legend">{[...counts].map(([s, n]) => <span key={s}><i style={{ background: statusInfo(s as never).color }} />{statusInfo(s as never).label} {n}</span>)}</div>
       {groups(cal.posts).map((g) => (
         <section key={g.name} className="week">
@@ -111,7 +114,18 @@ function Calendar({ cal }: { cal: PublishedCalendar & { id: string } }) {
                 <span className={`pill ${statusInfo(p.status).pill}`}>{statusInfo(p.status).label}</span>
               </div>
               <h3>{p.title}</h3>
-              {p.caption ? <div className="prose">{p.caption}</div> : p.idea && <div>{p.idea.label && <div className="sec-label">{p.idea.label}</div>}<div className="prose">{p.idea.text}</div></div>}
+              {p.details?.length ? (
+                <div className="post-details">
+                  {p.details.map((b, i) => (
+                    <div key={i}>
+                      {b.label && <div className="sec-label">{b.label}</div>}
+                      {b.text && <div className="prose">{b.text}</div>}
+                      {b.items && <ol>{b.items.map((x, j) => <li key={j} className="prose">{x}</li>)}</ol>}
+                    </div>
+                  ))}
+                  {p.caption && <div><div className="sec-label">Caption</div><div className="prose">{p.caption}</div></div>}
+                </div>
+              ) : p.caption ? <div className="prose">{p.caption}</div> : p.idea && <div>{p.idea.label && <div className="sec-label">{p.idea.label}</div>}<div className="prose">{p.idea.text}</div></div>}
               {p.hashtags.length > 0 && <div className="small muted">{p.hashtags.join(' ')}</div>}
             </article>
           ))}
@@ -119,4 +133,9 @@ function Calendar({ cal }: { cal: PublishedCalendar & { id: string } }) {
       ))}
     </>
   );
+}
+
+function countLabel(posts: ClientPost[]) {
+  const stories = posts.filter((p) => p.kind === 'story').length, feed = posts.length - stories;
+  return `${feed} post${feed === 1 ? '' : 's'}${stories ? `, ${stories} ${stories === 1 ? 'story' : 'stories'}` : ''}`;
 }

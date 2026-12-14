@@ -11,6 +11,8 @@ export interface ClientInput {
   location: string;
   platforms: string;
   color: string;
+  /** A small picture of the client's logo, kept as a data address. */
+  logo?: string | null;
   archived: boolean;
   legacyCalendars: LegacyCalendar[];
 }
@@ -42,7 +44,7 @@ export async function setArchived(by: string, id: string, archived: boolean) {
   await logActivity(by, archived ? 'archived a client' : 'restored a client', id);
 }
 
-export type ClientDetails = Pick<ClientInput, 'name' | 'brand' | 'location' | 'platforms' | 'color'>;
+export type ClientDetails = Pick<ClientInput, 'name' | 'brand' | 'location' | 'platforms' | 'color' | 'logo'>;
 export const CLIENT_COLORS = ['#F15A40', '#00B8B5', '#FFC107', '#0D1B3D', '#2EC4A9', '#7B61FF', '#E84393', '#3A86FF', '#8D6E63', '#6B7A99'];
 const clientSlug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
@@ -54,7 +56,7 @@ export async function createClient(by: string, d: ClientDetails) {
   let id = base;
   for (let n = 2; (await getDoc(doc(clientsCol, id))).exists(); n++) id = `${base}-${n}`;
   await setDoc(doc(clientsCol, id), {
-    id, name, brand: d.brand.trim(), location: d.location.trim(), platforms: d.platforms.trim(), color: d.color || CLIENT_COLORS[0],
+    id, name, brand: d.brand.trim(), location: d.location.trim(), platforms: d.platforms.trim(), color: d.color || CLIENT_COLORS[0], logo: d.logo ?? null,
     archived: false, legacyCalendars: [], createdBy: by, createdAt: serverTimestamp(),
   });
   await logActivity(by, 'added a client', id);
@@ -63,7 +65,10 @@ export async function createClient(by: string, d: ClientDetails) {
 
 export async function updateClient(by: string, id: string, d: ClientDetails) {
   if (!d.name.trim()) throw new Error('Enter the client\'s name.');
-  await updateDoc(doc(clientsCol, id), { name: d.name.trim(), brand: d.brand.trim(), location: d.location.trim(), platforms: d.platforms.trim(), color: d.color, updatedBy: by, updatedAt: serverTimestamp() });
+  await updateDoc(doc(clientsCol, id), { name: d.name.trim(), brand: d.brand.trim(), location: d.location.trim(), platforms: d.platforms.trim(), color: d.color, logo: d.logo ?? null, updatedBy: by, updatedAt: serverTimestamp() });
+  // The client link shows the name, colour and logo too, so keep it in step.
+  const linkId = (await getDoc(doc(clientsCol, id))).data()?.linkId as string | undefined;
+  if (linkId) await updateDoc(doc(db, 'client_links', linkId), { clientName: d.name.trim(), color: d.color, logo: d.logo ?? null });
   await logActivity(by, 'changed a client', id);
 }
 

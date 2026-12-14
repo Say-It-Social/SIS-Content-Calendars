@@ -58,6 +58,8 @@ export interface Campaign {
   publishedTo?: string | null;
   publishedAt?: Timestamp | null;
   archived?: boolean;
+  /** The plan's overview: goals, deliverables, key dates and guidelines. Shown above the calendar and to the client. */
+  overview?: Block[];
 }
 
 export interface Item {
@@ -264,9 +266,11 @@ export interface ClientPost {
   format: string; platforms: string[]; caption: string | null; hashtags: string[]; status: Status;
   /** Shown when a post has no caption yet, so the client sees the idea. */
   idea: { label: string | null; text: string } | null;
+  /** The post's plan for the client to review, like the execution, on-screen text or slides. Leaves out team-only notes. */
+  details?: Block[];
 }
-export interface PublishedCalendar { title: string; start: string | null; end: string | null; groupNotes: Record<string, string>; posts: ClientPost[]; publishedAt?: Timestamp | null }
-export interface ClientLinkDoc { client: string; clientName: string; color: string; createdAt?: Timestamp | null }
+export interface PublishedCalendar { title: string; start: string | null; end: string | null; groupNotes: Record<string, string>; posts: ClientPost[]; overview?: Block[]; publishedAt?: Timestamp | null }
+export interface ClientLinkDoc { client: string; clientName: string; color: string; logo?: string | null; createdAt?: Timestamp | null }
 
 const linksCol = collection(db, 'client_links');
 
@@ -276,20 +280,20 @@ export function newLinkId() {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-export async function createClientLink(by: string, client: { id: string; name: string; color: string }) {
+export async function createClientLink(by: string, client: { id: string; name: string; color: string; logo?: string | null }) {
   const id = newLinkId();
-  await setDoc(doc(linksCol, id), { client: client.id, clientName: client.name, color: client.color, createdBy: by, createdAt: serverTimestamp() });
+  await setDoc(doc(linksCol, id), { client: client.id, clientName: client.name, color: client.color, logo: client.logo ?? null, createdBy: by, createdAt: serverTimestamp() });
   await updateDoc(doc(db, 'clients', client.id), { linkId: id, updatedBy: by, updatedAt: serverTimestamp() });
   await logActivity(by, 'created a client link', client.id);
   return id;
 }
 
 /** Makes a new link, moves what was published onto it, and deletes the old one, which then stops working. */
-export async function resetClientLink(by: string, client: { id: string; name: string; color: string }, oldId: string) {
+export async function resetClientLink(by: string, client: { id: string; name: string; color: string; logo?: string | null }, oldId: string) {
   const id = newLinkId();
   const old = await getDocs(collection(linksCol, oldId, 'calendars'));
   const batch = writeBatch(db);
-  batch.set(doc(linksCol, id), { client: client.id, clientName: client.name, color: client.color, createdBy: by, createdAt: serverTimestamp() });
+  batch.set(doc(linksCol, id), { client: client.id, clientName: client.name, color: client.color, logo: client.logo ?? null, createdBy: by, createdAt: serverTimestamp() });
   old.docs.forEach((d) => { batch.set(doc(linksCol, id, 'calendars', d.id), d.data()); batch.delete(d.ref); });
   const oldReports = await getDocs(collection(linksCol, oldId, 'reports'));
   oldReports.docs.forEach((d) => { batch.set(doc(linksCol, id, 'reports', d.id), d.data()); batch.delete(d.ref); });
@@ -301,12 +305,17 @@ export async function resetClientLink(by: string, client: { id: string; name: st
   return id;
 }
 
+/** Labels of post notes that stay with the team: design and production details. */
+const INTERNAL_LABEL = /brief|design|visual|size|dimension|palette|font|audio|asset|needs|spoc/i;
+
 export function toClientPost(it: ViewItem): ClientPost {
-  const first = it.caption ? null : it.blocks.find((b) => b.text && !/brief|design|visual|size|dimension|palette|font|audio|asset|needs|spoc/i.test(b.label ?? ''));
+  const first = it.caption ? null : it.blocks.find((b) => b.text && !INTERNAL_LABEL.test(b.label ?? ''));
+  const details = it.blocks.filter((b) => !b.heading && (b.text || b.items?.length) && !INTERNAL_LABEL.test(b.label ?? ''));
   return {
     id: it.id, date: it.date, when: it.when, group: it.group, title: it.title, kind: it.kind, format: it.format,
     platforms: it.platforms, caption: it.caption, hashtags: it.hashtags, status: it.effStatus,
     idea: first && first.text ? { label: first.label ?? null, text: first.text } : null,
+    details: details.map((b) => ({ ...(b.label ? { label: b.label } : {}), ...(b.text ? { text: b.text } : {}), ...(b.items ? { items: b.items } : {}) })),
   };
 }
 
@@ -314,6 +323,7 @@ export function toClientPost(it: ViewItem): ClientPost {
 export async function publishCalendar(by: string, linkId: string, campaign: Campaign, items: ViewItem[]) {
   const copy: PublishedCalendar = {
     title: campaign.title, start: campaign.start ?? null, end: campaign.end ?? null, groupNotes: campaign.groupNotes ?? {},
+    overview: campaign.overview ?? [],
     posts: items.map(toClientPost),
   };
   await setDoc(doc(linksCol, linkId, 'calendars', campaign.id), { ...copy, publishedBy: by, publishedAt: serverTimestamp() });

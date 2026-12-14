@@ -17,8 +17,8 @@
 .rp .tabs { overflow-x: auto; flex-wrap: nowrap; }
 .rp .tabs button { flex: none; white-space: nowrap; }
 .rp .seg { flex-wrap: wrap; }
-.month-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.month-grid .input { width: 100%; }
+.num-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.num-grid .input { width: 100%; }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .dash-card { text-decoration: none; color: inherit; gap: 10px; }
 .dash-card:hover { box-shadow: 0 2px 10px rgba(13, 27, 61, .1); }

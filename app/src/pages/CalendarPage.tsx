@@ -12,12 +12,13 @@ import PostEditor from '../components/PostEditor';
 import BulkAdd from '../components/BulkAdd';
 import { briefStatusLabel, formatFromPost, platformFromPost, watchBriefsForCalendar, type Brief } from '../data/briefs';
 import Modal from '../components/Modal';
+import ClientMark from '../components/ClientMark';
+import PlanOverview from '../components/PlanOverview';
 import './calendar.css';
 import './work.css';
 
 type View = 'month' | 'list' | 'board';
 
-const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 export default function CalendarPage() {
   const { slug = '', cid = '' } = useParams();
@@ -80,7 +81,7 @@ export default function CalendarPage() {
       <div className="crumbs no-print"><Link to="/">Clients</Link> / <Link to={`/clients/${slug}`}>{client?.name ?? slug}</Link></div>
       <div className="cal-head">
         <div className="cal-id">
-          <div className="cal-badge" style={{ background: `${color}33`, border: `2px solid ${color}` }} aria-hidden="true">{initials(client?.name ?? slug)}</div>
+          <ClientMark name={client?.name ?? slug} color={color} logo={client?.logo} />
           <div style={{ minWidth: 0 }}>
             <h1 style={{ fontSize: 28, lineHeight: '34px' }}>{client?.name ?? slug}</h1>
             <div className="muted">{campaign.title}{campaign.person ? ` · ${campaign.person}` : ''} · {posts} posts{stories ? `, ${stories} stories` : ''}</div>
@@ -98,6 +99,7 @@ export default function CalendarPage() {
       </div>
       {campaign.publishedTo && <p className="small muted no-print" style={{ margin: 0 }}>On the client link. Changes reach the client when you press Update client link.</p>}
       {err && <div className="error" role="alert">{err}</div>}
+      <div className="no-print"><PlanOverview blocks={campaign.overview} /></div>
 
       <div className="stack" style={{ gap: 10 }}>
         <div className="progress" role="img" aria-label={counts.map((c) => `${c.n} ${c.label}`).join(', ')}>

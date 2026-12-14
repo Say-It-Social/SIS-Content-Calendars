@@ -5,6 +5,7 @@ import { watchCampaigns, type Campaign } from '../data/calendars';
 import MoveCalendars from '../components/MoveCalendars';
 import { createClient, loadClientList, setArchived, watchClients, type Client, type ClientDetails } from '../data/clients';
 import Modal from '../components/Modal';
+import ClientMark from '../components/ClientMark';
 import ClientForm from '../components/ClientForm';
 import { seedClients } from '../data/seedClients';
 import Icon from '../components/Icon';
@@ -14,9 +15,6 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
-}
 
 export default function HubPage() {
   const { member, me } = useMember();
@@ -121,7 +119,7 @@ export default function HubPage() {
             {shown.map((c) => (
               <article key={c.id} className="card stack" style={{ gap: 14, opacity: c.archived ? 0.7 : 1 }}>
                 <div className="row" style={{ gap: 12, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-                  <div aria-hidden="true" style={{ width: 44, height: 44, flex: 'none', borderRadius: 12, background: `${c.color}33`, border: `2px solid ${c.color}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-head)', fontWeight: 700 }}>{initials(c.name)}</div>
+                  <ClientMark name={c.name} color={c.color} logo={c.logo} size={44} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h3 style={{ fontWeight: 600, fontSize: 16, lineHeight: '22px' }}>{c.name}</h3>
                     <div className="small muted">{[c.location, c.platforms].filter(Boolean).join(' · ')}</div>

@@ -137,7 +137,7 @@ export default function ReportsPage() {
             {FIELD_GROUPS.map((g) => (
               <fieldset key={g.title} style={{ border: 0, padding: 0, margin: 0 }} className="stack">
                 <legend style={{ fontWeight: 700, fontFamily: 'var(--font-head)', marginBottom: 6 }}>{g.title}</legend>
-                <div className="month-grid">
+                <div className="num-grid">
                   {g.fields.map(([k, label]) => <label key={k} className="field"><span>{label}</span><input className="input" inputMode="decimal" value={edit[k] ?? ''} onChange={(e) => setEdit({ ...edit, [k]: e.target.value.replace(/[^0-9.]/g, '') })} /></label>)}
                 </div>
               </fieldset>

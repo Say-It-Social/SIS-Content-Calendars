@@ -119,3 +119,18 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; line-height
 .cl-post { background: #fff; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; break-inside: avoid; }
 .cl-post h3 { font-size: 16px; font-weight: 600; margin: 0; }
 @media print { .cl { background: #fff; } .cl-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* Client logo or initials */
+.client-mark { flex: none; display: flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 700; }
+.client-mark.logo { background: #fff; border: 2px solid; border-radius: 12px; padding: 3px 8px; max-width: 160px; }
+.client-mark.logo img { display: block; width: auto; max-width: 140px; object-fit: contain; }
+.cl-logo { height: 40px; width: auto; max-width: 140px; object-fit: contain; background: #fff; border-radius: 8px; padding: 2px 6px; }
+/* The plan's overview, above the calendar */
+.plan-overview { background: var(--white); border-radius: 16px; padding: 4px 20px; }
+.plan-overview > summary { cursor: pointer; padding: 14px 0; font-family: var(--font-head); font-weight: 600; font-size: 16px; }
+.plan-overview[open] > summary { border-bottom: 1px solid #e3e8e8; margin-bottom: 14px; }
+.plan-overview .plan-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 28px; padding-bottom: 18px; }
+.plan-overview .plan-blocks > div { min-width: 0; }
+.plan-overview ul { margin: 4px 0 0; padding-left: 18px; }
+.post-details { display: flex; flex-direction: column; gap: 10px; }
+.post-details ul, .post-details ol { margin: 4px 0 0; padding-left: 18px; }
