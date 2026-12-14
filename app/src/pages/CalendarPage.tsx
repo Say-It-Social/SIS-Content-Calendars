@@ -11,7 +11,9 @@ import { PostBody, whenLabel } from '../components/PostDetails';
 import PostEditor from '../components/PostEditor';
 import BulkAdd from '../components/BulkAdd';
 import { briefStatusLabel, formatFromPost, platformFromPost, watchBriefsForCalendar, type Brief } from '../data/briefs';
+import Modal from '../components/Modal';
 import './calendar.css';
+import './work.css';
 
 type View = 'month' | 'list' | 'board';
 
@@ -121,29 +123,27 @@ export default function CalendarPage() {
 
       {bulk && <BulkAdd start={items.length + 1} defaultMonth={campaign.start?.slice(0, 7) ?? null} onCancel={() => setBulk(false)} onAdd={async (rows) => { await addItems(me, cid, rows); setBulk(false); }} />}
 
-      <div className="cal-body">
-        <div className="cal-main">
+      <div className="work-body">
+        <div className="cal-main" style={{ flexBasis: '100%' }}>
           <div className="print-only"><h2>{campaign.title}</h2></div>
           {filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
           {shownView === 'month' && filtered.length > 0 && <MonthView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>
-        {sel && <div className="sheet-backdrop mobile-only" onClick={() => { setSelected(null); setEditing(false); }} aria-hidden="true" />}
-        <aside className={`cal-side${sel ? ' has-post' : ''}`} aria-label="Selected post">
-          {!sel ? (
-            <div className="panel muted desktop-only">Pick a post to see its caption, brief and status here.</div>
-          ) : editing && canEdit ? (
-            <div className="panel">
-              <div className="row between"><h2>Edit post</h2><button className="btn-link mobile-only" onClick={() => setEditing(false)}>Close</button></div>
+        {sel && (
+        <Modal label={editing ? 'Edit post' : sel.title} wide onClose={() => { setSelected(null); setEditing(false); }}>
+          {editing && canEdit ? (
+            <div className="stack post-pop">
+              <div className="row between"><h2>Edit post</h2><button className="btn-link" onClick={() => setEditing(false)}>Back to the post</button></div>
               <PostEditor key={sel.id} it={sel} members={members}
                 onCancel={() => setEditing(false)}
                 onSave={async (patch: Partial<Item>) => { await saveItem(me, cid, sel.id, patch); setEditing(false); }}
                 onDelete={async () => { await deleteItem(me, cid, sel.id); setSelected(null); setEditing(false); }} />
             </div>
           ) : (
-            <div className="panel">
-              <div className="row between mobile-only"><span /><button className="btn-link" onClick={() => setSelected(null)}>Close</button></div>
+            <div className="stack post-pop">
+              <div className="row between"><span /><button className="btn-link" onClick={() => setSelected(null)}>Close</button></div>
               <div className="row between"><span className="small muted">{whenLabel(sel, true)}{sel.group ? ` · ${sel.group}` : ''}</span><StatusPill status={sel.effStatus} /></div>
               <h2>{sel.title}</h2>
               {sel.assignee && <div className="small">Assigned to {members.find((m) => m.email === sel.assignee)?.name || sel.assignee}</div>}
@@ -173,8 +173,8 @@ export default function CalendarPage() {
               )}
             </div>
           )}
-          <button className="btn-link small no-print desktop-only" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${slug}`)}>Back to {client?.name ?? 'the client'}</button>
-        </aside>
+        </Modal>
+        )}
       </div>
     </>
   );

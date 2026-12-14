@@ -13,3 +13,4 @@
 .danger-zone { border-top: 1px solid #e3e8e8; padding-top: 14px; margin-top: 4px; }
 .btn-danger { background: #B3261E; color: #fff; border-color: #B3261E; }
 .btn-danger:hover { background: #8f1e18; color: #fff; }
+.post-pop { gap: 14px; } .post-pop h2 { font-size: 22px; line-height: 28px; }
