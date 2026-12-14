@@ -7,38 +7,40 @@ import WorkingAs from './WorkingAs';
 import './layout.css';
 
 // Pages not rebuilt yet open the existing hub pages until their phase replaces them.
-const oldPages = [
-  { href: '/reports.html', label: 'Reports', icon: 'reports' },
-  { href: '/dashboard.html', label: 'Dashboard', icon: 'reports' },
-];
 
 export default function Layout() {
   const { member } = useMember();
   const { signOutNow, signInRequired } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Desktop: the menu folds to a narrow strip of icons, and stays that way on this browser.
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem('sis-hub-menu') === 'mini'; } catch { return false; } });
+  const toggleMini = () => { const next = !mini; setMini(next); try { localStorage.setItem('sis-hub-menu', next ? 'mini' : 'full'); } catch { /* private mode */ } };
   const { pathname } = useLocation();
   useEffect(() => setMenuOpen(false), [pathname]);
   const initials = (member.name || member.email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
   return (
     <div className="shell">
-      <nav className={`side${menuOpen ? ' open' : ''}`} aria-label="Main">
+      <nav className={`side${menuOpen ? ' open' : ''}${mini ? ' mini' : ''}`} aria-label="Main">
         <div className="side-top">
-          <img src="/app/wordmark.png" alt="Say It Social" className="side-logo" />
+          <img src="/app/wordmark.png" alt="Say It Social" className="side-logo side-logo-full" />
+          <img src="/app/mark.png" alt="Say It Social" className="side-logo side-logo-mini" />
+          <button className="side-fold" onClick={toggleMini} aria-expanded={!mini} aria-label={mini ? 'Show the menu' : 'Fold the menu away'} title={mini ? 'Show the menu' : 'Fold the menu away'}>
+            <Icon name="menu" size={22} />
+          </button>
           <button className="side-menu" aria-expanded={menuOpen} aria-controls="side-body" onClick={() => setMenuOpen(!menuOpen)}>
             <Icon name={menuOpen ? 'close' : 'menu'} size={22} /><span>{menuOpen ? 'Close' : 'Menu'}</span>
           </button>
         </div>
         <div className="side-body" id="side-body">
         <div className="side-links">
-          <NavLink to="/" end className="side-link"><Icon name="home" />Clients</NavLink>
-          <NavLink to="/tasks" className="side-link"><Icon name="tasks" />Tasks</NavLink>
-          {(member.role === 'admin' || member.leads) && <NavLink to="/leads" className="side-link"><Icon name="leads" />Leads</NavLink>}
-          <NavLink to="/briefs" className="side-link"><Icon name="briefs" />Briefs</NavLink>
-          <NavLink to="/settings/team" className="side-link"><Icon name="team" />Team and access</NavLink>
-          <div className="side-heading">Not moved yet</div>
-          {oldPages.map((p) => (
-            <a key={p.href} href={p.href} className="side-link side-old"><Icon name={p.icon} />{p.label}<span className="side-ext"><Icon name="external" size={14} /></span></a>
-          ))}
+          <NavLink to="/" end className="side-link" title="Clients"><Icon name="home" /><span className="side-label">Clients</span></NavLink>
+          <NavLink to="/tasks" className="side-link" title="Tasks"><Icon name="tasks" /><span className="side-label">Tasks</span></NavLink>
+          {(member.role === 'admin' || member.leads) && <NavLink to="/leads" className="side-link" title="Leads"><Icon name="leads" /><span className="side-label">Leads</span></NavLink>}
+          <NavLink to="/briefs" className="side-link" title="Briefs"><Icon name="briefs" /><span className="side-label">Briefs</span></NavLink>
+          <NavLink to="/reports" className="side-link" title="Reports"><Icon name="reports" /><span className="side-label">Reports</span></NavLink>
+          <NavLink to="/dashboard" className="side-link" title="Dashboard"><Icon name="dashboard" /><span className="side-label">Dashboard</span></NavLink>
+          <NavLink to="/settings/team" className="side-link" title="Team and access"><Icon name="team" /><span className="side-label">Team and access</span></NavLink>
+          
         </div>
         {signInRequired ? (
           <div className="side-me">

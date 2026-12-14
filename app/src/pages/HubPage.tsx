@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMember } from '../auth';
 import { watchCampaigns, type Campaign } from '../data/calendars';
 import MoveCalendars from '../components/MoveCalendars';
-import { loadClientList, setArchived, watchClients, type Client } from '../data/clients';
+import { createClient, loadClientList, setArchived, watchClients, type Client, type ClientDetails } from '../data/clients';
+import Modal from '../components/Modal';
+import ClientForm from '../components/ClientForm';
 import { seedClients } from '../data/seedClients';
 import Icon from '../components/Icon';
 
@@ -24,6 +26,9 @@ export default function HubPage() {
   const [showArchived, setShowArchived] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addErr, setAddErr] = useState('');
+  const nav = useNavigate();
 
   const [cals, setCals] = useState<Campaign[]>([]);
   useEffect(() => watchClients(setClients, (e) => setErr(e.message)), []);
@@ -48,6 +53,13 @@ export default function HubPage() {
     finally { setBusy(false); }
   };
 
+  const add = async (d: ClientDetails) => {
+    setBusy(true); setAddErr('');
+    try { const id = await createClient(me, d); setAdding(false); nav(`/clients/${id}`); }
+    catch (e) { setAddErr(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+
   return (
     <>
       <div className="row between">
@@ -57,11 +69,22 @@ export default function HubPage() {
             {clients === null ? 'Loading clients…' : `${activeCount} active clients · ${calendarCount} calendars`}
           </p>
         </div>
+        <div className="row mobile-full" style={{ gap: 10 }}>
+        {canEdit && clients !== null && clients.length > 0 && <button className="btn btn-primary mobile-full" onClick={() => { setAddErr(''); setAdding(true); }}>Add client</button>}
         <label className="row mobile-full" style={{ gap: 8, flexWrap: 'nowrap', background: 'var(--white)', border: '1px solid #c9d2d2', borderRadius: 12, padding: '0 14px', height: 44, width: 280 }}>
           <Icon name="search" size={18} />
           <input aria-label="Search clients" placeholder="Search clients" value={q} onChange={(e) => setQ(e.target.value)} style={{ border: 0, outline: 0, font: 'inherit', width: '100%', background: 'transparent' }} />
         </label>
+        </div>
       </div>
+
+      {adding && (
+        <Modal label="Add a client" onClose={() => setAdding(false)}>
+          <h2 style={{ fontSize: 20 }}>Add a client</h2>
+          {addErr && <div className="error" role="alert">{addErr}</div>}
+          <ClientForm busy={busy} submitLabel="Add client" onSubmit={(d) => void add(d)} onCancel={() => setAdding(false)} />
+        </Modal>
+      )}
 
       {err && <div className="error" role="alert">{err}</div>}
 

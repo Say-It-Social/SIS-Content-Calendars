@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import { useClients, useMembers } from '../data/useCalendar';
@@ -9,6 +9,7 @@ import {
 } from '../data/tasks';
 import { fmtDay, fmtWhen, initials, isNarrow, personName, sameEmail, textOn } from '../data/people';
 import type { Member } from '../data/members';
+import Modal from '../components/Modal';
 import './calendar.css';
 import './work.css';
 
@@ -67,7 +68,7 @@ export default function TasksPage() {
   const sel = (tasks ?? []).find((t) => t.id === selected) ?? null;
 
   const open = (id: string) => { setSelected(id); setMode('view'); };
-  const close = () => { setSelected(null); setMode('view'); };
+  const close = useCallback(() => { setSelected(null); setMode('view'); }, []);
   const run = async (fn: () => Promise<string | null | void>, done?: (r: string | null | void) => string) => {
     setErr('');
     try { const r = await fn(); if (done) setToast(done(r)); return true; } catch (e) { setErr(e instanceof Error ? e.message : String(e)); return false; }
@@ -148,8 +149,8 @@ export default function TasksPage() {
         </>
       )}
 
-      <div className="cal-body">
-        <div className="cal-main">
+      <div className="work-body">
+        <div className="cal-main" style={{ flexBasis: '100%' }}>
           {view === 'board' && (
             <div className="board four">
               {TASK_STATUSES.map((s) => {
@@ -200,8 +201,9 @@ export default function TasksPage() {
           {view === 'month' && <MonthView tasks={pool} members={members} />}
         </div>
 
-        {(sel || mode === 'new') && <div className="sheet-backdrop mobile-only" onClick={close} aria-hidden="true" />}
-        <aside className={`cal-side${sel || mode === 'new' ? ' has-post' : ''}`} aria-label="Selected task">
+        {(sel || mode === 'new') && (
+          <Modal label={mode === 'new' ? 'New task' : sel?.title || 'Task'} onClose={close}>
+          {err && <div className="error" role="alert" style={{ marginBottom: 8 }}>{err}</div>}
           {mode === 'new' ? (
             <TaskForm title="New task" initial={blank(myEmail)} opts={opts} people={people} onCancel={close}
               onAddClient={(name) => addProspect(myEmail, name, opts.flatMap((o) => [o.id, o.name]))}
@@ -218,10 +220,9 @@ export default function TasksPage() {
                 onNote={(text) => run(() => addNote(myEmail, sel.id, text))}
                 onDelete={async () => { const ok = await run(() => deleteTask(sel.id), () => 'Task deleted.'); if (ok) close(); }} />
             )
-          ) : (
-            <div className="panel muted desktop-only">Pick a task to see its details and notes.{scope === 'mine' && !pool.length && ' Nothing is assigned to you yet.'}</div>
-          )}
-        </aside>
+          ) : null}
+          </Modal>
+        )}
       </div>
     </>
   );

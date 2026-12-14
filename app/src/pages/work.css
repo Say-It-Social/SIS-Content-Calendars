@@ -1,4 +1,5 @@
 /* Shared by Tasks, Leads and Briefs. */
+.work-body { display: flex; flex-direction: column; gap: 16px; }
 .work-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 .stats { display: flex; flex-wrap: wrap; gap: 10px; }
 .stat { background: var(--white); border: 2px solid transparent; border-radius: 14px; padding: 10px 16px; min-width: 112px; text-align: left; font: inherit; color: inherit; display: flex; flex-direction: column; gap: 2px; }

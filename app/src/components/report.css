@@ -1,0 +1,31 @@
+.rp-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.rp-kpi { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.rp-val { font-family: var(--font-head); font-size: 26px; line-height: 32px; font-weight: 700; color: var(--navy); }
+.rp-up { color: #1c7c4a; font-weight: 600; }
+.rp-down { color: #B3261E; font-weight: 600; }
+.rp-key { display: inline-flex; align-items: center; gap: 6px; }
+.rp-key i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.rp-bar { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; gap: 10px; }
+.rp-track { height: 10px; background: var(--cloud); border-radius: 6px; overflow: hidden; }
+.rp-track > div { height: 100%; border-radius: 6px; min-width: 2px; }
+.table-wrap { overflow-x: auto; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rp-table th, .rp-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e3e8e8; white-space: nowrap; }
+.rp-table th { font-weight: 600; color: var(--muted); font-size: 12px; }
+.rp-table tr.on td { background: var(--cloud); }
+@media print { .no-print { display: none !important; } .rp .card { break-inside: avoid; } }
+.rp .tabs { overflow-x: auto; flex-wrap: nowrap; }
+.rp .tabs button { flex: none; white-space: nowrap; }
+.rp .seg { flex-wrap: wrap; }
+.month-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.month-grid .input { width: 100%; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.dash-card { text-decoration: none; color: inherit; gap: 10px; }
+.dash-card:hover { box-shadow: 0 2px 10px rgba(13, 27, 61, .1); }
+.dash-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dash-mini > div { display: flex; flex-direction: column; gap: 2px; }
+.dash-mini b { font-family: var(--font-head); font-size: 18px; }
+.dash-trend { display: flex; align-items: flex-end; gap: 12px; min-height: 200px; overflow-x: auto; padding-top: 8px; }
+.dash-col { flex: 1 0 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.dash-colbar { width: 100%; max-width: 56px; border-radius: 8px 8px 2px 2px; }
+@media (max-width: 820px) { .dash-mini b { font-size: 16px; } }

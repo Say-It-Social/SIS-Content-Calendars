@@ -11,6 +11,8 @@ import CalendarPage from './pages/CalendarPage';
 import TasksPage from './pages/TasksPage';
 import LeadsPage from './pages/LeadsPage';
 import BriefsPage from './pages/BriefsPage';
+import ReportsPage from './pages/ReportsPage';
+import DashboardPage from './pages/DashboardPage';
 
 const ClientLinkPage = lazy(() => import('./pages/ClientLinkPage'));
 const loading = <div className="muted" style={{ padding: 40 }}>Loading…</div>;
@@ -20,7 +22,7 @@ export default function App() {
   const { pathname } = useLocation();
   // A client's link is public and view only, so it opens before any sign-in check.
   if (pathname.startsWith('/c/')) {
-    return <Suspense fallback={loading}><Routes><Route path="c/:linkId" element={<ClientLinkPage />} /></Routes></Suspense>;
+    return <Suspense fallback={loading}><Routes><Route path="c/:linkId" element={<ClientLinkPage />} /><Route path="c/:linkId/report" element={<ClientLinkPage />} /></Routes></Suspense>;
   }
   if (state.kind === 'loading') return loading;
   if (state.kind === 'signedOut' || state.kind === 'error') return <LoginPage />;
@@ -34,6 +36,9 @@ export default function App() {
         <Route path="tasks" element={<TasksPage />} />
         <Route path="leads" element={<LeadsPage />} />
         <Route path="briefs" element={<BriefsPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="reports/:slug" element={<ReportsPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="settings/team" element={<TeamPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

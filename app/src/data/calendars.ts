@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logActivity } from './activity';
+import type { SharedReport } from './reports';
 
 /** The five post statuses from the design brief, in order. */
 export type Status = 'planning' | 'in-design' | 'waiting' | 'approved' | 'posted';
@@ -192,6 +193,43 @@ export async function updateCampaign(by: string, cid: string, patch: Partial<Cam
   await updateDoc(doc(campaignsCol, cid), { ...patch, updatedBy: by, updatedAt: serverTimestamp() });
 }
 
+/** Changes a calendar's name, type or month, and keeps the client-link copy in step. Post dates don't move. */
+export async function editCampaign(by: string, c: Campaign, d: { title: string; type: string; month: string }) {
+  const title = d.title.trim();
+  if (!title) throw new Error('Give the calendar a name.');
+  const patch: Partial<Campaign> = { title, type: d.type };
+  if (d.month && d.month !== (c.start ?? '').slice(0, 7)) Object.assign(patch, monthRange(d.month));
+  await updateCampaign(by, c.id, patch);
+  if (c.publishedTo) {
+    await updateDoc(doc(collection(db, 'client_links'), c.publishedTo, 'calendars', c.id), {
+      title, ...(patch.start ? { start: patch.start, end: patch.end } : {}),
+    }).catch(() => undefined);
+  }
+  await logActivity(by, 'changed a calendar', c.id);
+}
+
+/** Removes a calendar and all its posts, and takes it off the client link. Can't be undone. */
+export async function deleteCampaign(by: string, cid: string) {
+  const c = await getDoc(doc(campaignsCol, cid));
+  const published = c.data()?.publishedTo as string | null | undefined;
+  if (published) await deleteDoc(doc(collection(db, 'client_links'), published, 'calendars', cid));
+  const items = await getDocs(itemsCol(cid));
+  for (let i = 0; i < items.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    items.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+  await deleteDoc(doc(campaignsCol, cid));
+  await logActivity(by, 'deleted a calendar', cid);
+}
+
+/** Month range for a calendar, from YYYY-MM. */
+export function monthRange(month: string) {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { start: `${month}-01`, end: `${month}-${String(last).padStart(2, '0')}` };
+}
+
 // ---------- Moving the old calendars in ----------
 
 export interface MigratedCalendar extends Omit<Campaign, 'publishedTo' | 'publishedAt'> { posts: Item[] }
@@ -253,6 +291,8 @@ export async function resetClientLink(by: string, client: { id: string; name: st
   const batch = writeBatch(db);
   batch.set(doc(linksCol, id), { client: client.id, clientName: client.name, color: client.color, createdBy: by, createdAt: serverTimestamp() });
   old.docs.forEach((d) => { batch.set(doc(linksCol, id, 'calendars', d.id), d.data()); batch.delete(d.ref); });
+  const oldReports = await getDocs(collection(linksCol, oldId, 'reports'));
+  oldReports.docs.forEach((d) => { batch.set(doc(linksCol, id, 'reports', d.id), d.data()); batch.delete(d.ref); });
   batch.delete(doc(linksCol, oldId));
   batch.update(doc(db, 'clients', client.id), { linkId: id, updatedBy: by, updatedAt: serverTimestamp() });
   old.docs.forEach((d) => batch.update(doc(campaignsCol, d.id), { publishedTo: id }));
@@ -291,8 +331,10 @@ export async function readClientLink(linkId: string) {
   const link = await getDoc(doc(linksCol, linkId));
   if (!link.exists()) return null;
   const cals = await getDocs(collection(linksCol, linkId, 'calendars'));
+  const rep = await getDoc(doc(linksCol, linkId, 'reports', 'main'));
   return {
     link: link.data() as ClientLinkDoc,
+    report: rep.exists() ? (rep.data() as SharedReport) : null,
     calendars: cals.docs.map((d) => ({ id: d.id, ...(d.data() as PublishedCalendar) })).sort((a, b) => (b.start ?? '').localeCompare(a.start ?? '')),
   };
 }

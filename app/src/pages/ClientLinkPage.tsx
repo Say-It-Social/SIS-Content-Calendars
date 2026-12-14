@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { formatLabel, platformLabel, readClientLink, statusInfo, type ClientLinkDoc, type ClientPost, type PublishedCalendar } from '../data/calendars';
 import { whenLabel } from '../components/PostDetails';
+import ReportView from '../components/ReportView';
+import type { SharedReport } from '../data/reports';
 import './calendar.css';
 
-type Data = { link: ClientLinkDoc; calendars: (PublishedCalendar & { id: string })[] };
+type Data = { link: ClientLinkDoc; report: SharedReport | null; calendars: (PublishedCalendar & { id: string })[] };
 
 /** What the client sees: only the calendars published to their link, with no team notes, briefs or links. */
 export default function ClientLinkPage() {
@@ -12,11 +14,14 @@ export default function ClientLinkPage() {
   const [data, setData] = useState<Data | null | undefined>(undefined);
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const wantsReport = useLocation().pathname.endsWith('/report');
+  const [view, setView] = useState<'calendars' | 'report'>(wantsReport ? 'report' : 'calendars');
   useEffect(() => {
     if (!/^[0-9a-f]{32}$/.test(linkId)) { setData(null); return; }
     readClientLink(linkId).then(setData, (e: Error) => setErr(e.message));
   }, [linkId]);
-  useEffect(() => { if (data) document.title = `${data.link.clientName} · Content calendar`; }, [data]);
+  const showReport = !!data?.report && (view === 'report' || !data.calendars.length);
+  useEffect(() => { if (data) document.title = `${data.link.clientName} · ${showReport ? 'Report' : 'Content calendar'}`; }, [data, showReport]);
 
   if (err) return <Shell><div className="error" role="alert">This link couldn't be opened just now. Please try again in a minute.</div></Shell>;
   if (data === undefined) return <Shell><p className="muted">Loading…</p></Shell>;
@@ -26,7 +31,18 @@ export default function ClientLinkPage() {
   const cal = cals.find((c) => c.id === open) ?? cals[0];
   return (
     <Shell name={data.link.clientName} color={data.link.color}>
-      {cals.length === 0 ? (
+      {data.report && cals.length > 0 && (
+        <div className="seg no-print" role="group" aria-label="What to show">
+          <button aria-pressed={!showReport} onClick={() => setView('calendars')}>Content calendar</button>
+          <button aria-pressed={showReport} onClick={() => setView('report')}>Report</button>
+        </div>
+      )}
+      {showReport ? (
+        <>
+          <div><h1 style={{ fontSize: 28, lineHeight: '34px' }}>Performance report</h1></div>
+          <ReportView data={data.report!} />
+        </>
+      ) : cals.length === 0 ? (
         <div className="card"><p style={{ margin: 0 }}>Nothing has been shared here yet.</p></div>
       ) : (
         <>

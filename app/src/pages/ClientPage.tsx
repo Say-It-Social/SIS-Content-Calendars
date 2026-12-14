@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMember } from '../auth';
-import { CAMPAIGN_TYPES, createCampaign, createClientLink, resetClientLink, watchCampaigns, type Campaign } from '../data/calendars';
+import { CAMPAIGN_TYPES, createCampaign, createClientLink, deleteCampaign, editCampaign, resetClientLink, watchCampaigns, type Campaign } from '../data/calendars';
+import { deleteClient, setArchived, updateClient } from '../data/clients';
+import Modal from '../components/Modal';
+import ClientForm from '../components/ClientForm';
 import { useClient } from '../data/useCalendar';
 import Icon from '../components/Icon';
 import { isOverdue, priorityRank, watchTasks, type Task } from '../data/tasks';
@@ -22,6 +25,9 @@ export default function ClientPage() {
   const [form, setForm] = useState<{ title: string; type: string; month: string; copyFrom: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [calEdit, setCalEdit] = useState<{ c: Campaign; title: string; type: string; month: string; confirm: string } | null>(null);
   useEffect(() => watchCampaigns(slug, setCals, (e) => setErr(e.message)), [slug]);
   const [tasks, setTasks] = useState<Task[]>([]);
   useEffect(() => watchTasks(setTasks, () => setTasks([])), []);
@@ -43,6 +49,8 @@ export default function ClientPage() {
     setBusy(label); setErr('');
     try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(''); }
   };
+  const closeEdit = () => { setEditing(false); setConfirmDel(false); setErr(''); };
+  const closeCal = () => { setCalEdit(null); setErr(''); };
   const create = () => run('create', async () => {
     if (!form || !form.title.trim()) throw new Error('Give the calendar a name.');
     const id = await createCampaign(me, { client: slug, title: form.title, type: form.type, month: form.month, copyFrom: form.copyFrom || null });
@@ -57,9 +65,64 @@ export default function ClientPage() {
           <div className="cal-badge" style={{ background: `${client.color}33`, border: `2px solid ${client.color}` }} aria-hidden="true">{client.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</div>
           <div><h1 style={{ fontSize: 28, lineHeight: '34px' }}>{client.name}</h1><div className="muted">{[client.location, client.platforms].filter(Boolean).join(' · ')}</div></div>
         </div>
-        {canEdit && !form && <button className="btn btn-primary mobile-full" onClick={() => setForm({ title: '', type: CAMPAIGN_TYPES[0]!.value, month: nextMonth(), copyFrom: '' })}>New calendar</button>}
+        {canEdit && <div className="row mobile-full" style={{ gap: 10 }}>
+          <button className="btn mobile-full" onClick={() => { setErr(''); setEditing(true); }}>Edit client</button>
+          {!form && <button className="btn btn-primary mobile-full" onClick={() => setForm({ title: '', type: CAMPAIGN_TYPES[0]!.value, month: nextMonth(), copyFrom: '' })}>New calendar</button>}
+        </div>}
       </div>
-      {err && <div className="error" role="alert">{err}</div>}
+      {client.archived && <div className="card small" style={{ background: 'var(--sun-tint)' }}>{client.name} is archived, so it's hidden from the client list. Use Edit client to restore it.</div>}
+
+      {editing && (
+        <Modal label={`Edit ${client.name}`} onClose={closeEdit}>
+          <h2 style={{ fontSize: 20 }}>Edit {client.name}</h2>
+          {err && <div className="error" role="alert">{err}</div>}
+          <ClientForm initial={client} busy={busy === 'client'} submitLabel="Save changes" onCancel={closeEdit}
+            onSubmit={(d) => void run('client', async () => { await updateClient(me, slug, d); setEditing(false); })} />
+          <div className="danger-zone stack" style={{ gap: 10 }}>
+            <div className="row between">
+              <span className="small">{client.archived ? 'Archived clients are hidden from the client list.' : 'Archive hides the client from the list. Nothing is deleted.'}</span>
+              <button className="btn" disabled={!!busy} onClick={() => void run('archive', async () => { await setArchived(me, slug, !client.archived); setEditing(false); })}>{client.archived ? 'Restore client' : 'Archive client'}</button>
+            </div>
+            {isAdmin && (confirmDel ? (
+              <div className="stack" style={{ gap: 8 }}>
+                <span className="small">{cals.length ? `${client.name} still has ${cals.length} calendar${cals.length === 1 ? '' : 's'}. Delete those first, or archive the client instead.` : `This removes ${client.name} for good${client.linkId ? ', and its client link stops working' : ''}. It can't be undone.`}</span>
+                <div className="row">
+                  {!cals.length && <button className="btn btn-danger" disabled={!!busy} onClick={() => void run('delete', async () => { await deleteClient(me, slug); nav('/'); })}>{busy === 'delete' ? 'Deleting…' : `Delete ${client.name}`}</button>}
+                  <button className="btn-link small" onClick={() => setConfirmDel(false)}>Cancel</button>
+                </div>
+              </div>
+            ) : <div><button className="btn-link small" style={{ color: '#B3261E' }} onClick={() => setConfirmDel(true)}>Delete this client</button></div>)}
+          </div>
+        </Modal>
+      )}
+
+      {calEdit && (
+        <Modal label={`Edit ${calEdit.c.title}`} onClose={closeCal}>
+          <h2 style={{ fontSize: 20 }}>Edit calendar</h2>
+          {err && <div className="error" role="alert">{err}</div>}
+          <form className="stack" onSubmit={(e) => { e.preventDefault(); void run('cal', async () => { await editCampaign(me, calEdit.c, calEdit); setCalEdit(null); }); }}>
+            <div className="grid-2">
+              <label className="field"><span>Name</span><input className="input" required value={calEdit.title} onChange={(e) => setCalEdit({ ...calEdit, title: e.target.value })} /></label>
+              <label className="field"><span>Month</span><input className="input" type="month" value={calEdit.month} onChange={(e) => setCalEdit({ ...calEdit, month: e.target.value })} /></label>
+              <label className="field"><span>Type</span><select className="input" value={calEdit.type} onChange={(e) => setCalEdit({ ...calEdit, type: e.target.value })}>{[...CAMPAIGN_TYPES, ...(CAMPAIGN_TYPES.some((t) => t.value === calEdit.c.type) ? [] : [{ value: calEdit.c.type, label: calEdit.c.type }])].map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
+            </div>
+            {calEdit.month !== (calEdit.c.start ?? '').slice(0, 7) && <p className="small muted" style={{ margin: 0 }}>Posts keep their own dates. Change them in the calendar if they should move too.</p>}
+            <div className="row"><button className="btn btn-primary" disabled={!!busy}>{busy === 'cal' ? 'Saving…' : 'Save changes'}</button><button type="button" className="btn" onClick={closeCal}>Cancel</button></div>
+          </form>
+          <div className="danger-zone stack" style={{ gap: 8 }}>
+            {calEdit.confirm === 'ask' ? (
+              <>
+                <span className="small">This deletes {calEdit.c.title} and all its posts{calEdit.c.publishedTo ? ', and takes it off the client link' : ''}. It can't be undone.</span>
+                <div className="row">
+                  <button className="btn btn-danger" disabled={!!busy} onClick={() => void run('caldel', async () => { await deleteCampaign(me, calEdit.c.id); setCalEdit(null); })}>{busy === 'caldel' ? 'Deleting…' : 'Delete calendar'}</button>
+                  <button className="btn-link small" onClick={() => setCalEdit({ ...calEdit, confirm: '' })}>Cancel</button>
+                </div>
+              </>
+            ) : <div><button className="btn-link small" style={{ color: '#B3261E' }} onClick={() => setCalEdit({ ...calEdit, confirm: 'ask' })}>Delete this calendar</button></div>}
+          </div>
+        </Modal>
+      )}
+      {err && !editing && !calEdit && <div className="error" role="alert">{err}</div>}
 
       {form && (
         <div className="card stack">
@@ -80,10 +143,13 @@ export default function ClientPage() {
         {cals.length === 0 && oldOnly.length === 0 && <p className="muted">No calendars yet.</p>}
         <div className="grid-2">
           {cals.map((c) => (
-            <Link key={c.id} to={`/clients/${slug}/${c.id}`} className="card stack" style={{ gap: 6, textDecoration: 'none', color: 'inherit' }}>
-              <div className="row between"><h3 style={{ fontWeight: 600, fontSize: 16 }}>{c.title}{c.person ? ` · ${c.person}` : ''}</h3>{c.publishedTo && <span className="pill pill-approved">On client link</span>}</div>
-              <div className="small muted">{monthName(c.start)}</div>
-            </Link>
+            <div key={c.id} className="card stack" style={{ gap: 6 }}>
+              <div className="row between"><h3 style={{ fontWeight: 600, fontSize: 16 }}><Link to={`/clients/${slug}/${c.id}`} style={{ textDecoration: 'none' }}>{c.title}{c.person ? ` · ${c.person}` : ''}</Link></h3>{c.publishedTo && <span className="pill pill-approved">On client link</span>}</div>
+              <div className="row between">
+                <span className="small muted">{monthName(c.start)}</span>
+                {canEdit && <button className="btn-link small" aria-label={`Edit ${c.title}`} onClick={() => { setErr(''); setCalEdit({ c, title: c.title, type: c.type, month: (c.start ?? '').slice(0, 7), confirm: '' }); }}>Edit</button>}
+              </div>
+            </div>
           ))}
           {oldOnly.map((l) => (
             <a key={l.url} href={l.url} className="card stack" style={{ gap: 6, textDecoration: 'none', color: 'inherit' }}>
