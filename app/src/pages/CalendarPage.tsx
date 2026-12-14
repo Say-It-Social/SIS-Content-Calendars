@@ -85,7 +85,6 @@ export default function CalendarPage() {
           </div>
         </div>
         <div className="row no-print cal-actions">
-          {campaign.legacyUrl && <a className="btn" href={campaign.legacyUrl}>Old page</a>}
           <button className="btn" onClick={print}>Download PDF</button>
           {canEdit && (campaign.publishedTo ? (
             <>
