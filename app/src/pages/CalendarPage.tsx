@@ -45,6 +45,7 @@ export default function CalendarPage() {
   const [briefs, setBriefs] = useState<Brief[]>([]);
   useEffect(() => watchBriefsForCalendar(cid, setBriefs), [cid]);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
+  const [confirmOff, setConfirmOff] = useState(false);
   const [linkNote, setLinkNote] = useState<{ url: string; copied: boolean } | null>(null);
   const linkId = campaign?.publishedTo ?? null;
   useEffect(() => (linkId ? watchFeedback(linkId, cid, setFeedback) : (setFeedback([]), undefined)), [linkId, cid]);
@@ -111,14 +112,28 @@ export default function CalendarPage() {
           <button className="btn" onClick={print}>Download PDF</button>
           {canEdit && (campaign.publishedTo ? (
             <>
-              <button className="btn" disabled={!!busy} onClick={() => void run('unpublish', () => unpublishCalendar(me, campaign.publishedTo!, cid))}>Take off client link</button>
               <button className="btn" onClick={() => void copyLink(campaign.publishedTo!)}>Copy client link</button>
               <button className="btn btn-primary" disabled={!!busy} onClick={() => void publish()}>{busy === 'publish' ? 'Updating…' : 'Update client link'}</button>
             </>
           ) : <button className="btn btn-primary" disabled={!!busy} onClick={() => void publish()}>{busy === 'publish' ? 'Publishing…' : 'Publish to client'}</button>)}
         </div>
       </div>
-      {campaign.publishedTo && <p className="small muted no-print" style={{ margin: 0 }}>On the client link. Changes reach the client when you press Update client link.</p>}
+      {campaign.publishedTo && (
+        <div className="row no-print" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {confirmOff ? (
+            <>
+              <span className="small">Take this calendar off the client link? The client won't see it until you publish it again.</span>
+              <button className="btn" disabled={!!busy} onClick={() => void run('unpublish', async () => { await unpublishCalendar(me, campaign.publishedTo!, cid); setConfirmOff(false); setLinkNote(null); })}>{busy === 'unpublish' ? 'Taking it off…' : 'Take it off'}</button>
+              <button className="btn-link small" onClick={() => setConfirmOff(false)}>Keep it on</button>
+            </>
+          ) : (
+            <>
+              <span className="small muted">On the client link. Changes reach the client when you press Update client link.</span>
+              {canEdit && <button className="btn-link small" onClick={() => setConfirmOff(true)}>Take off client link</button>}
+            </>
+          )}
+        </div>
+      )}
       {linkNote && (
         <div className="notice no-print row between" role="status">
           <span className="small">{linkNote.copied ? 'Client link copied. Paste it to the client: ' : 'Published. Copy this link for the client: '}<a href={linkNote.url} target="_blank" rel="noreferrer">{linkNote.url}</a></span>
