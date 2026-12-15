@@ -22,9 +22,10 @@ import { PhotoGrid } from '../components/Photos';
 import { watchPhotos, type Photo } from '../data/photos';
 import { approvals, feedbackTime, watchFeedback, type Feedback } from '../data/feedback';
 import './calendar.css';
+import ClientReport from '../components/ClientReport';
 import './work.css';
 
-type View = 'month' | 'list' | 'board';
+type View = 'month' | 'list' | 'board' | 'report';
 
 
 export default function CalendarPage() {
@@ -192,8 +193,9 @@ export default function CalendarPage() {
 
       <div className="row between no-print">
         <div className="tabs" role="tablist" aria-label="View" style={{ flex: '0 1 auto' }}>
-          {(['month', 'list', 'board'] as View[]).map((v) => <button key={v} role="tab" aria-selected={shownView === v} onClick={() => setView(v)}>{v === 'month' ? 'Month' : v === 'list' ? 'List' : 'Board'}</button>)}
+          {(['month', 'list', 'board', 'report'] as View[]).map((v) => <button key={v} role="tab" aria-selected={shownView === v} onClick={() => setView(v)}>{v === 'month' ? 'Month' : v === 'list' ? 'List' : v === 'board' ? 'Board' : 'Report'}</button>)}
         </div>
+        {shownView !== 'report' && <>
         <button className="btn mobile-only" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>{showFilters ? 'Hide filters' : 'Filter and add'}</button>
         <div className={`filters${showFilters ? ' open' : ''}`}>
           <select className="input" aria-label="Platform" value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })}><option value="">All platforms</option>{PLATFORMS.map((p) => <option key={p} value={p}>{platformLabel(p)}</option>)}</select>
@@ -204,6 +206,7 @@ export default function CalendarPage() {
           {canEdit && <button className="btn" disabled={!!busy} onClick={() => setAddingExtra({})}>Add an extra post</button>}
           {canEdit && <button className="btn btn-primary" disabled={!!busy} onClick={() => void addOne()}>Add post</button>}
         </div>
+        </>}
       </div>
 
       {moved && (
@@ -233,7 +236,8 @@ export default function CalendarPage() {
       <div className="work-body">
         <div className="cal-main" style={{ flexBasis: '100%' }}>
           <div className="print-only"><h2>{campaign.title}</h2></div>
-          {filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
+          {shownView === 'report' && <ClientReport slug={slug} name={client?.name ?? campaign.title} canEdit={canEdit} />}
+          {shownView !== 'report' && filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
           {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra, kind: i.kind }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} onMove={canEdit ? moveTo : undefined}
             onAddOn={canEdit ? (date, extra) => (extra ? setAddingExtra({ date }) : void addOne(date)) : undefined} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
