@@ -10,6 +10,7 @@ import { watchPublishedPhotos, type Photo } from '../data/photos';
 import Modal from '../components/Modal';
 import { whenLabel } from '../components/PostDetails';
 import ReportView from '../components/ReportView';
+import { useSquareLogo } from '../components/ClientMark';
 import PlanOverview from '../components/PlanOverview';
 import type { SharedReport } from '../data/reports';
 import './calendar.css';
@@ -67,13 +68,14 @@ export default function ClientLinkPage() {
 }
 
 function Shell({ name, color, logo, children }: { name?: string; color?: string; logo?: string | null; children: React.ReactNode }) {
+  const [square, onLoad] = useSquareLogo();
   return (
     <div className="cl">
       <header className="cl-head">
         <div className="cl-inner row between">
           <div className="row" style={{ gap: 12 }}>
             <img src={`${import.meta.env.BASE_URL}mark.png`} alt="Say It Social" height={36} style={{ borderRadius: 8 }} />
-            {logo && <img className="cl-logo" src={logo} alt={name ? `${name} logo` : ''} />}
+            {logo && <img className={square ? 'cl-logo square' : 'cl-logo'} onLoad={onLoad} src={logo} alt={name ? `${name} logo` : ''} />}
             {name && <div><div className="cl-for">Prepared for</div><div className="cl-name">{name}</div></div>}
           </div>
           <span className="cl-tag" style={color ? { borderColor: color } : undefined}>Private link for your review</span>

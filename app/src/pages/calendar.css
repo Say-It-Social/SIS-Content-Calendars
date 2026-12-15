@@ -124,7 +124,9 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; line-height
 .client-mark { flex: none; display: flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 700; }
 .client-mark.logo { background: #fff; border: 2px solid; border-radius: 12px; padding: 3px 8px; max-width: 160px; }
 .client-mark.logo img { display: block; width: auto; max-width: 140px; object-fit: contain; }
+.client-mark.logo-square { display: block; object-fit: cover; }
 .cl-logo { height: 40px; width: auto; max-width: 140px; object-fit: contain; background: #fff; border-radius: 8px; padding: 2px 6px; }
+.cl-logo.square { width: 40px; padding: 0; background: none; object-fit: cover; }
 /* The plan's overview, above the calendar */
 .plan-overview { background: var(--white); border-radius: 16px; padding: 4px 20px; }
 .plan-overview > summary { cursor: pointer; padding: 14px 0; font-family: var(--font-head); font-weight: 600; font-size: 16px; }
