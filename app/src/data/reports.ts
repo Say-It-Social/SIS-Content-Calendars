@@ -96,3 +96,13 @@ export async function readSharedReport(linkId: string) {
   const s = await getDoc(sharedRef(linkId));
   return s.exists() ? (s.data() as SharedReport) : null;
 }
+
+/** Saves numbers read from Meta's files. Only the fields that were found change; every other number stays as it is. */
+export async function saveImported(by: string, cid: string, months: Record<string, Record<string, number>>, ads: AdsData | null) {
+  for (const [m, fields] of Object.entries(months)) {
+    if (!/^\d{4}-\d{2}$/.test(m)) continue;
+    await setDoc(doc(db, 'reports', cid, 'months', m), fields, { merge: true });
+  }
+  if (ads) await setDoc(doc(db, 'reports', cid, 'months', '_ads'), { adsData: JSON.stringify(ads) }, { merge: true });
+  await logActivity(by, 'imported Meta numbers into a report', `${cid} ${Object.keys(months).sort().join(', ')}${ads ? ' and ads' : ''}`);
+}

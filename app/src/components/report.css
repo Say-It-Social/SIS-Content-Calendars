@@ -29,3 +29,22 @@
 .dash-col { flex: 1 0 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .dash-colbar { width: 100%; max-width: 56px; border-radius: 8px 8px 2px 2px; }
 @media (max-width: 820px) { .dash-mini b { font-size: 16px; } }
+
+/* Import from Meta */
+.imp-src { gap: 16px; flex-wrap: wrap; align-items: center; }
+.imp-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 96px; padding: 16px; border: 2px dashed #b9c7c6; border-radius: 12px; background: #f6faf9; cursor: pointer; text-align: center; }
+.imp-drop.over, .imp-drop:hover { border-color: var(--teal, #1f8a86); background: #eef7f6; }
+.imp-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.imp-drop:focus-within { outline: 2px solid var(--teal, #1f8a86); outline-offset: 2px; }
+.imp-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.imp-files li { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+.imp-files li.skip { color: #6b7a88; }
+.imp-tag { flex: none; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #e3f1ef; color: #145c59; }
+.imp-files li.skip .imp-tag { background: #eef1f3; color: #5b6b7a; }
+.imp-month { border-top: 1px solid #e3e8e8; padding-top: 10px; display: grid; gap: 6px; }
+.imp-month h3 { margin: 0; font-size: 16px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.imp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.imp-table th { text-align: left; font-size: 12px; color: #5b6b7a; font-weight: 600; padding: 4px 8px 4px 0; }
+.imp-table td { padding: 4px 8px 4px 0; border-top: 1px solid #f0f3f3; }
+.imp-table th:not(:first-child), .imp-table td:not(:first-child) { text-align: right; }
+.imp-table tr.changed td:last-child { font-weight: 700; color: #145c59; }

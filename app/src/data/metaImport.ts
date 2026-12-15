@@ -1,0 +1,175 @@
+/**
+ * Reads the raw files that Meta lets you download (Meta Business Suite insights, per-post exports and Ads Manager reports)
+ * and turns them into the monthly numbers the Reports page keeps. Nothing here writes anything.
+ */
+import type { Sheet } from './sheets';
+import type { AdsCampaign, AdsData } from './reports';
+
+export type Source = 'ig' | 'fb';
+export interface FileResult { file: string; sheet: string; kind: 'metric' | 'table' | 'posts' | 'ads' | 'skipped'; summary: string }
+export interface ImportResult {
+  months: Record<string, Record<string, number>>;
+  ads: AdsData | null;
+  files: FileResult[];
+  /** Notes for the team about guesses we made, such as how dates were read. */
+  notes: string[];
+}
+
+const IG: Record<string, string> = {
+  views: 'ig_views', 'instagram views': 'ig_views', impressions: 'ig_views', 'instagram impressions': 'ig_views', plays: 'ig_views',
+  reach: 'ig_reach', 'instagram reach': 'ig_reach', 'accounts reached': 'ig_reach',
+  'content interactions': 'ig_interactions', interactions: 'ig_interactions', 'instagram interactions': 'ig_interactions', 'instagram content interactions': 'ig_interactions', engagement: 'ig_interactions', 'total interactions': 'ig_interactions',
+  'instagram link clicks': 'ig_link_clicks', 'link clicks': 'ig_link_clicks', 'website clicks': 'ig_link_clicks', 'external link taps': 'ig_link_clicks',
+  'instagram profile visits': 'ig_profile_visits', 'instagram profile visit': 'ig_profile_visits', 'profile visits': 'ig_profile_visits', visits: 'ig_profile_visits', 'profile activity': 'ig_profile_visits',
+  'instagram follows': 'ig_follows', follows: 'ig_follows', 'new followers': 'ig_follows', 'instagram followers': 'ig_follows',
+};
+const FB: Record<string, string> = {
+  views: 'fb_views', 'facebook views': 'fb_views', impressions: 'fb_views', 'facebook impressions': 'fb_views', 'post impressions': 'fb_views',
+  viewers: 'fb_reach', 'facebook viewers': 'fb_reach', 'facebook reach': 'fb_reach', reach: 'fb_reach', 'post reach': 'fb_reach',
+  'content interactions': 'fb_interactions', interactions: 'fb_interactions', 'facebook interactions': 'fb_interactions', 'facebook content interactions': 'fb_interactions', engagement: 'fb_interactions', 'post engagement': 'fb_interactions', 'total interactions': 'fb_interactions',
+  'facebook link clicks': 'fb_link_clicks', 'link clicks': 'fb_link_clicks',
+  'facebook visits': 'fb_profile_visits', 'facebook page visits': 'fb_profile_visits', 'page visits': 'fb_profile_visits', 'profile visits': 'fb_profile_visits', visits: 'fb_profile_visits',
+  'facebook follows': 'fb_follows', follows: 'fb_follows', 'new follows': 'fb_follows', 'page follows': 'fb_follows', 'new followers': 'fb_follows', 'facebook followers': 'fb_follows',
+};
+/** Parts of interactions that per-post exports give as separate columns. */
+const PARTS = ['likes', 'reactions', 'comments', 'shares', 'saves'];
+
+const norm = (s: string) => s.toLowerCase().replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+const toNum = (s: string | undefined) => { const n = parseFloat(String(s ?? '').replace(/[₹$,%\s]/g, '')); return Number.isFinite(n) ? n : 0; };
+
+function sourceOf(text: string, fallback: Source): Source {
+  const t = norm(text);
+  if (/instagram|\big\b/.test(t)) return 'ig';
+  if (/facebook|\bfb\b/.test(t)) return 'fb';
+  return fallback;
+}
+const fieldFor = (name: string, src: Source) => {
+  const map = src === 'ig' ? IG : FB; const n = norm(name);
+  if (map[n]) return map[n];
+  const stripped = n.replace(/^(instagram|facebook|ig|fb) /, '').replace(/ \(.*\)$/, '');
+  return map[stripped] ?? null;
+};
+
+/** Reads dates in one column: works out whether 03/04/2026 means 3 April or March 4 from the other dates in it. */
+function dateReader(values: string[]) {
+  let dayFirst: boolean | null = null;
+  for (const v of values) {
+    const m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
+    if (!m) continue;
+    if (+m[1]! > 12) { dayFirst = true; break; }
+    if (+m[2]! > 12) { dayFirst = false; break; }
+  }
+  const guessed = dayFirst === null && values.some((v) => /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(v));
+  const read = (v: string): string | null => {
+    v = v.trim(); if (!v) return null;
+    let m = v.match(/^(\d{4})-(\d{2})/); if (m) return `${m[1]}-${m[2]}`;
+    m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
+    if (m) { const mo = dayFirst ? +m[2]! : +m[1]!; let y = +m[3]!; if (y < 100) y += 2000; return mo >= 1 && mo <= 12 ? `${y}-${String(mo).padStart(2, '0')}` : null; }
+    const t = Date.parse(v); if (!Number.isNaN(t)) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
+    return null;
+  };
+  return { read, guessed };
+}
+
+const DATE_HEADS = ['date', 'day', 'publish time', 'published', 'date published', 'created', 'reporting starts', 'month'];
+const isDateHead = (h: string) => DATE_HEADS.includes(norm(h)) || /^date\b/.test(norm(h));
+
+/** Adds values into the result. Account-wide numbers beat numbers added up from single posts. */
+class Collector {
+  months: Record<string, Record<string, number>> = {};
+  private from: Record<string, number> = {};
+  add(sum: Record<string, Record<string, number>>, rank: number) {
+    for (const [m, fields] of Object.entries(sum)) for (const [f, v] of Object.entries(fields)) {
+      const key = `${m}|${f}`;
+      if ((this.from[key] ?? -1) > rank) continue;
+      (this.months[m] ??= {})[f] = Math.round(v * 100) / 100; this.from[key] = rank;
+    }
+  }
+}
+
+export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: Source): ImportResult {
+  const out = new Collector(); const results: FileResult[] = []; const notes = new Set<string>();
+  let ads: AdsData | null = null;
+  for (const f of files) for (const sh of f.sheets) {
+    const label = f.sheets.length > 1 ? `${f.name} · ${sh.name}` : f.name;
+    const r = sh.rows; const res = (kind: FileResult['kind'], summary: string) => results.push({ file: label, sheet: sh.name, kind, summary });
+    if (!r.length) { res('skipped', 'Empty'); continue; }
+
+    // 1. Meta Business Suite insights: first line is the metric, then Date,Primary.
+    if (r.length > 2 && r[0]!.filter(Boolean).length === 1 && r[1]!.length >= 2 && norm(r[1]![0]!) === 'date') {
+      const metric = r[0]![0]!; const src = sourceOf(`${metric} ${f.name} ${sh.name}`, fallback);
+      const field = fieldFor(metric, src);
+      if (!field) { res('skipped', `“${metric}” isn't a number the report keeps`); continue; }
+      const rows = r.slice(2); const dr = dateReader(rows.map((x) => x[0] ?? ''));
+      if (dr.guessed) notes.add(`${label}: dates like 03/04 were read as month first, the way Meta writes them.`);
+      const sum: Record<string, Record<string, number>> = {};
+      rows.forEach((x) => { const m = dr.read(x[0] ?? ''); if (m) (sum[m] ??= {})[field] = (sum[m]![field] ?? 0) + toNum(x[1]); });
+      out.add(sum, 2);
+      res('metric', `${metric} (${src === 'ig' ? 'Instagram' : 'Facebook'}), ${Object.keys(sum).length} month${Object.keys(sum).length === 1 ? '' : 's'}`);
+      continue;
+    }
+
+    // Find the header row: the first row with a date-like or campaign column and at least two cells.
+    const hi = r.slice(0, 10).findIndex((row) => row.filter(Boolean).length >= 2 && row.some((h) => isDateHead(h) || norm(h) === 'campaign name'));
+    if (hi < 0) { res('skipped', "Couldn't find a date column or a campaign column"); continue; }
+    const head = r[hi]!.map(norm); const body = r.slice(hi + 1).filter((row) => row.some(Boolean));
+    const col = (...names: string[]) => head.findIndex((h) => names.includes(h));
+
+    // 2. Ads Manager.
+    if (head.includes('campaign name')) {
+      const cName = col('campaign name'), cLeads = col('leads', 'results', 'on-facebook leads', 'meta leads'), cSpend = head.findIndex((h) => h.startsWith('amount spent') || h === 'spend');
+      const cReach = col('reach'), cStart = col('reporting starts'), cEnd = col('reporting ends');
+      const camps: AdsCampaign[] = []; let total: AdsCampaign | null = null; let start = '', end = '';
+      for (const row of body) {
+        const c = { name: row[cName] ?? '', leads: toNum(row[cLeads]), spend: toNum(row[cSpend]), reach: toNum(row[cReach]) };
+        if (cStart >= 0 && row[cStart]) start = start && start < row[cStart]! ? start : row[cStart]!;
+        if (cEnd >= 0 && row[cEnd]) end = end > row[cEnd]! ? end : row[cEnd]!;
+        if (!c.name) { if (c.spend || c.leads || c.reach) total = c; } else camps.push(c);
+      }
+      if (!camps.length) { res('skipped', 'No campaigns in it'); continue; }
+      const sum = total ?? camps.reduce((a, c) => ({ name: '', leads: a.leads + c.leads, spend: a.spend + c.spend, reach: a.reach + c.reach }), { name: '', leads: 0, spend: 0, reach: 0 });
+      const nice = (d: string) => { const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1]!, +m[2]! - 1, +m[3]!).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : d; };
+      const period = start && end ? `${nice(start)} to ${nice(end)}` : start || end ? nice(start || end) : undefined;
+      ads = { ...(period ? { period } : {}), total: { leads: sum.leads, spend: Math.round(sum.spend * 100) / 100, reach: sum.reach }, campaigns: camps };
+      // When the whole report is one month, put the totals on that month too.
+      const dr = dateReader([start, end]); const ms = dr.read(start), me = dr.read(end);
+      if (ms && ms === (me ?? ms)) out.add({ [ms]: { ad_spend: sum.spend, ad_reach: sum.reach, ad_results: sum.leads, ...(sum.leads ? { ad_cpr: Math.round((sum.spend / sum.leads) * 100) / 100 } : {}) } }, 2);
+      res('ads', `Meta ads, ${camps.length} campaign${camps.length === 1 ? '' : 's'}${period ? `, ${period}` : ''}`);
+      continue;
+    }
+
+    // 3. A table with a date column: either one row per day (account totals) or one row per post.
+    const cDate = head.findIndex(isDateHead);
+    const dr = dateReader(body.map((x) => x[cDate] ?? ''));
+    if (dr.guessed) notes.add(`${label}: dates like 03/04 were read as month first, the way Meta writes them.`);
+    const perPost = head.some((h) => ['post id', 'permalink', 'post type', 'media id', 'post link'].includes(h));
+    const src = sourceOf(`${f.name} ${sh.name} ${head.join(' ')}`, fallback);
+    const sum: Record<string, Record<string, number>> = {};
+    const found = new Set<string>();
+    const addTo = (m: string, k: string, v: number) => { (sum[m] ??= {})[k] = (sum[m]![k] ?? 0) + v; found.add(k); };
+    const cType = col('post type', 'media type', 'type');
+    const hasInter = head.some((h) => fieldFor(h, src)?.endsWith('_interactions'));
+    for (const row of body) {
+      const m = dr.read(row[cDate] ?? ''); if (!m) continue;
+      let parts = 0;
+      head.forEach((h, i) => {
+        if (i === cDate) return;
+        const k = fieldFor(h, src);
+        if (k) { if (perPost && k.endsWith('_reach')) return; addTo(m, k, toNum(row[i])); }
+        else if (perPost && !hasInter && PARTS.includes(h)) parts += toNum(row[i]);
+      });
+      if (perPost && !hasInter && parts) addTo(m, `${src}_interactions`, parts);
+      if (perPost) {
+        addTo(m, `posts_${src}`, 1);
+        const t = norm(row[cType] ?? '');
+        const fmt = /reel/.test(t) ? 'fmt_reels' : /carousel|album/.test(t) ? 'fmt_carousels' : /stor/.test(t) ? 'fmt_stories' : /video/.test(t) ? 'fmt_videos' : /image|photo|static/.test(t) ? 'fmt_statics' : null;
+        if (fmt) addTo(m, fmt, 1);
+      }
+    }
+    if (!found.size) { res('skipped', "None of its columns are numbers the report keeps"); continue; }
+    out.add(sum, perPost ? 1 : 2);
+    const n = Object.keys(sum).length;
+    res(perPost ? 'posts' : 'table', `${perPost ? 'One row per post' : 'Daily numbers'} (${src === 'ig' ? 'Instagram' : 'Facebook'}), ${n} month${n === 1 ? '' : 's'}${perPost && head.includes('reach') ? '. Reach was left out, because post reach can’t be added up.' : ''}`);
+  }
+  return { months: out.months, ads, files: results, notes: [...notes] };
+}

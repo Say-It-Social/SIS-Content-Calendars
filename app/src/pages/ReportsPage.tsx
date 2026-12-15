@@ -10,6 +10,7 @@ import {
 import ReportView from '../components/ReportView';
 import Modal from '../components/Modal';
 import Icon from '../components/Icon';
+import MetaImport from '../components/MetaImport';
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const same = (a: ReportData, b: ReportData) => JSON.stringify([a.months, a.ads]) === JSON.stringify([b.months, b.ads]);
@@ -29,6 +30,7 @@ export default function ReportsPage() {
   const [confirmDel, setConfirmDel] = useState(false);
   const [copied, setCopied] = useState(false);
   const [tick, setTick] = useState(0);
+  const [importing, setImporting] = useState(false);
   const canEdit = member.role === 'admin' || member.role === 'member';
   const isAdmin = member.role === 'admin';
 
@@ -114,12 +116,12 @@ export default function ReportsPage() {
       {slug && client && (data === null ? <p className="muted">Loading…</p> : (
         <>
           {Object.keys(data.months).length === 0 && (
-            <div className="card stack"><p style={{ margin: 0 }}>No numbers for {client.name} yet.</p>{canEdit && <div><button className="btn btn-primary" onClick={() => openEdit(thisMonth())}>Add a month</button></div>}</div>
+            <div className="card stack"><p style={{ margin: 0 }}>No numbers for {client.name} yet.</p>{canEdit && <div className="row"><button className="btn btn-primary" onClick={() => setImporting(true)}>Import from Meta</button><button className="btn" onClick={() => openEdit(thisMonth())}>Add a month by hand</button></div>}</div>
           )}
           {Object.keys(data.months).length > 0 && (
             <ReportView data={data} actions={(cur) => canEdit && (
               <div className="row no-print" style={{ gap: 8 }}>
-                <a className="btn" href={`/reports.html?client=${encodeURIComponent(slug)}`} title="CSV and Excel imports are still on the old Reports page">Import files <Icon name="external" size={14} /></a>
+                <button className="btn" onClick={() => setImporting(true)}>Import from Meta</button>
                 <button className="btn" onClick={() => openEdit(cur)}>Edit {fmtMonth(cur)}</button>
                 <button className="btn btn-primary" onClick={() => openEdit(thisMonth())}>Add a month</button>
               </div>
@@ -127,6 +129,14 @@ export default function ReportsPage() {
           )}
         </>
       ))}
+
+      {slug && client && data && canEdit && (
+        <p className="small muted no-print" style={{ margin: '4px 0 0' }}>LinkedIn and competitor files still import on the <a href={`/reports.html?client=${encodeURIComponent(slug)}`}>old Reports page</a>.</p>
+      )}
+
+      {importing && client && data && (
+        <MetaImport me={me} cid={slug} clientName={client.name} data={data} onClose={() => setImporting(false)} onSaved={() => { setImporting(false); setTick((t) => t + 1); }} />
+      )}
 
       {edit && client && (
         <Modal title={`${client.name} numbers`} wide onClose={() => setEdit(null)}>
