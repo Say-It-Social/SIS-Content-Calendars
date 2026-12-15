@@ -74,9 +74,11 @@ function Shell({ name, color, logo, children }: { name?: string; color?: string;
       <header className="cl-head">
         <div className="cl-inner row between">
           <div className="row" style={{ gap: 12 }}>
-            <img src={`${import.meta.env.BASE_URL}mark.png`} alt="Say It Social" height={36} style={{ borderRadius: 8 }} />
-            {logo && <img className={square ? 'cl-logo square' : 'cl-logo'} onLoad={onLoad} src={logo} alt={name ? `${name} logo` : ''} />}
-            {name && <div><div className="cl-for">Prepared for</div><div className="cl-name">{name}</div></div>}
+            <img className="cl-brand" src={`${import.meta.env.BASE_URL}wordmark.png`} alt="Say It Social" />
+            <div className="row cl-client" style={{ gap: 12 }}>
+              {logo && <img className={square ? 'cl-logo square' : 'cl-logo'} onLoad={onLoad} src={logo} alt={name ? `${name} logo` : ''} />}
+              {name && <div><div className="cl-for">Prepared for</div><div className="cl-name">{name}</div></div>}
+            </div>
           </div>
           <span className="cl-tag" style={color ? { borderColor: color } : undefined}>Private link for your review</span>
         </div>

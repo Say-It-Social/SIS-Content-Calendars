@@ -111,11 +111,13 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; line-height
 
 /* Client link */
 .cl { min-height: 100vh; background: var(--cloud, #E8F4F3); }
-.cl-head { background: var(--navy, #0D1B3D); color: #fff; padding: 16px 20px; }
+.cl-head { background: #fff; color: var(--navy, #0D1B3D); padding: 16px 20px; border-bottom: 1px solid #dde7e6; }
+.cl-brand { height: 30px; width: auto; display: block; }
+@media (max-width: 640px) { .cl-brand { height: 22px; } }
 .cl-inner { max-width: 880px; margin: 0 auto; }
-.cl-for { font-size: 12px; opacity: .75; }
+.cl-for { font-size: 12px; color: #5b6b7a; }
 .cl-name { font-family: var(--font-head); font-weight: 700; font-size: 18px; }
-.cl-tag { font-size: 12px; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; padding: 4px 10px; }
+.cl-tag { font-size: 12px; color: var(--navy, #0D1B3D); border: 1px solid #b9c7c6; border-radius: 999px; padding: 4px 10px; }
 .cl-post { background: #fff; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; break-inside: avoid; }
 .cl-post h3 { font-size: 16px; font-weight: 600; margin: 0; }
 @media print { .cl { background: #fff; } .cl-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
@@ -125,8 +127,8 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; line-height
 .client-mark.logo { background: #fff; border: 2px solid; border-radius: 12px; padding: 3px 8px; max-width: 160px; }
 .client-mark.logo img { display: block; width: auto; max-width: 140px; object-fit: contain; }
 .client-mark.logo-square { display: block; object-fit: cover; }
-.cl-logo { height: 40px; width: auto; max-width: 140px; object-fit: contain; background: #fff; border-radius: 8px; padding: 2px 6px; }
-.cl-logo.square { width: 40px; padding: 0; background: none; object-fit: cover; }
+.cl-logo { height: 40px; width: auto; max-width: 140px; object-fit: contain; background: #fff; border: 1px solid #e3e8e8; border-radius: 8px; padding: 2px 6px; }
+.cl-logo.square { width: 40px; padding: 0; border: 0; background: none; object-fit: cover; }
 /* The plan's overview, above the calendar */
 .plan-overview { background: var(--white); border-radius: 16px; padding: 4px 20px; }
 .plan-overview > summary { cursor: pointer; padding: 14px 0; font-family: var(--font-head); font-weight: 600; font-size: 16px; }
