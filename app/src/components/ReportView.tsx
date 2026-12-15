@@ -5,25 +5,33 @@ import {
 } from '../data/reports';
 import '../pages/calendar.css';
 import '../pages/work.css';
+import { ChangeBadge, CountUp, Donut, Spark } from './viz';
 import './report.css';
 
-interface Kpi { label: string; value: string; ch?: number | null; ig?: string; fb?: string; hint?: string }
+interface Kpi { label: string; value: string; n?: number; fmt?: (n: number) => string; ch?: number | null; ig?: string; fb?: string; split?: [number, number]; hint?: string; spark?: number[] }
 
-function kpisFor(p: Platform, d: MonthData, prev: MonthData | null): Kpi[] {
+const pctFmt = (n: number) => `${n.toFixed(2)}%`;
+const rupee = (n: number) => `₹${fmtNum(n)}`;
+
+function kpisFor(p: Platform, d: MonthData, prev: MonthData | null, series: MonthData[]): Kpi[] {
   const pv = (f: string) => (prev ? both(prev, f) : null);
   const er = engagementRate(d); const per = prev ? engagementRate(prev) : null;
-  const pct = (n: number | null) => (n == null ? '—' : `${n.toFixed(2)}%`);
+  const pct = (n: number | null) => (n == null ? '—' : pctFmt(n));
+  const line = (get: (m: MonthData) => number) => series.map(get);
   if (p === 'all') {
-    const igfb = (f: string, label: string): Kpi => ({ label, value: fmtNum(both(d, f)), ch: change(both(d, f), pv(f)), ig: fmtNum(num(d, `ig_${f}`)), fb: fmtNum(num(d, `fb_${f}`)) });
+    const igfb = (f: string, label: string): Kpi => ({
+      label, value: fmtNum(both(d, f)), n: both(d, f), fmt: fmtNum, ch: change(both(d, f), pv(f)),
+      ig: fmtNum(num(d, `ig_${f}`)), fb: fmtNum(num(d, `fb_${f}`)), split: [num(d, `ig_${f}`), num(d, `fb_${f}`)], spark: line((m) => both(m, f)),
+    });
     return [
       igfb('views', 'Views'), igfb('reach', 'Reach'), igfb('interactions', 'Interactions'),
-      { label: 'Engagement rate', value: pct(er), ch: er && per ? Math.round(((er - per) / per) * 100) : null, ig: pct(engagementRate(d, 'ig')), fb: pct(engagementRate(d, 'fb')), hint: 'Interactions for each 100 people reached' },
+      { label: 'Engagement rate', value: pct(er), ...(er != null ? { n: er, fmt: pctFmt } : {}), ch: er && per ? Math.round(((er - per) / per) * 100) : null, ig: pct(engagementRate(d, 'ig')), fb: pct(engagementRate(d, 'fb')), hint: 'Interactions for each 100 people reached', spark: line((m) => engagementRate(m) ?? 0) },
       igfb('link_clicks', 'Link clicks'), igfb('profile_visits', 'Profile visits'), igfb('follows', 'New follows'),
-      { label: 'Ad spend', value: num(d, 'ad_spend') ? `₹${fmtNum(num(d, 'ad_spend'))}` : '—' },
-      { label: 'Posts published', value: fmtNum(postsTotal(d)), hint: 'Across all platforms' },
+      { label: 'Ad spend', value: num(d, 'ad_spend') ? rupee(num(d, 'ad_spend')) : '—', ...(num(d, 'ad_spend') ? { n: num(d, 'ad_spend'), fmt: rupee } : {}), ch: change(num(d, 'ad_spend'), prev ? num(prev, 'ad_spend') : null), spark: line((m) => num(m, 'ad_spend')) },
+      { label: 'Posts published', value: fmtNum(postsTotal(d)), n: postsTotal(d), fmt: fmtNum, hint: 'Across all platforms', spark: line(postsTotal) },
     ];
   }
-  const one = (k: string, label: string): Kpi => ({ label, value: fmtNum(num(d, k)), ch: change(num(d, k), prev ? num(prev, k) : null) });
+  const one = (k: string, label: string): Kpi => ({ label, value: fmtNum(num(d, k)), n: num(d, k), fmt: fmtNum, ch: change(num(d, k), prev ? num(prev, k) : null), spark: line((m) => num(m, k)) });
   if (p === 'li') return [one('li_impressions', 'Impressions'), one('li_reactions', 'Reactions'), one('li_comments', 'Comments'), one('li_reposts', 'Reposts'), one('li_clicks', 'Clicks'), one('li_follows', 'New followers'), one('li_page_views', 'Page views'), one('li_unique_visitors', 'Unique visitors')];
   if (p === 'yt') return [one('yt_views', 'Views'), one('yt_watch_time', 'Watch time (mins)'), one('yt_subscribers', 'Subscribers gained'), one('yt_likes', 'Likes'), one('yt_comments', 'Comments'), one('yt_shorts_views', 'Shorts views')];
   return [one('tw_impressions', 'Impressions'), one('tw_likes', 'Likes'), one('tw_retweets', 'Reposts'), one('tw_replies', 'Replies'), one('tw_clicks', 'Link clicks'), one('tw_follows', 'Followers gained')];
@@ -37,31 +45,47 @@ const TREND: Record<Platform, { a: [string, string]; b: [string, string] }> = {
 };
 const val = (p: Platform, d: MonthData, k: string) => (p === 'all' ? both(d, k) : num(d, k));
 
-function TrendChart({ p, months, keys }: { p: Platform; months: Record<string, MonthData>; keys: string[] }) {
+function TrendChart({ p, months, keys, cur, onPick }: { p: Platform; months: Record<string, MonthData>; keys: string[]; cur: string; onPick: (k: string) => void }) {
   const t = TREND[p];
+  const [hover, setHover] = useState<number | null>(null);
   const rows = keys.map((k) => ({ k, a: val(p, months[k]!, t.a[0]), b: val(p, months[k]!, t.b[0]) }));
-  const W = 640, H = 200, L = 8, R = 8, T = 12, B = 26;
+  const W = 640, H = 220, L = 10, R = 10, T = 16, B = 28;
   const max = (s: 'a' | 'b') => Math.max(1, ...rows.map((r) => r[s]));
   const x = (i: number) => L + (rows.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (rows.length - 1));
   const y = (v: number, s: 'a' | 'b') => T + (H - T - B) * (1 - v / max(s));
   const line = (s: 'a' | 'b') => rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(r[s], s).toFixed(1)}`).join(' ');
+  const area = (s: 'a' | 'b') => `${line(s)} L${x(rows.length - 1)},${H - B} L${x(0)},${H - B} Z`;
   if (rows.length < 2) return <p className="small muted" style={{ margin: 0 }}>The trend shows once there are two months of numbers.</p>;
+  const hi = hover ?? keys.indexOf(cur);
+  const h = rows[hi];
+  const step = (W - L - R) / (rows.length - 1);
   return (
-    <figure className="rp-chart" style={{ margin: 0 }}>
+    <figure className="rp-chart" style={{ margin: 0 }} onMouseLeave={() => setHover(null)}>
       <div className="row small" style={{ gap: 14 }}>
         <span className="rp-key"><i style={{ background: 'var(--teal)' }} />{t.a[1]}</span>
-        <span className="rp-key"><i style={{ background: 'var(--coral, #F15A40)' }} />{t.b[1]}</span>
-        <span className="muted">Each line uses its own scale</span>
+        <span className="rp-key"><i style={{ background: '#F15A40' }} />{t.b[1]}</span>
+        <span className="muted">Each line uses its own scale. Tap a month to see it.</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${t.a[1]} and ${t.b[1]} by month`} style={{ width: '100%', height: 'auto' }}>
+      {h && <div className="rp-readout" aria-live="polite"><b>{fmtMonth(h.k)}</b><span><i style={{ background: 'var(--teal)' }} />{t.a[1]} {fmtNum(h.a)}</span><span><i style={{ background: '#F15A40' }} />{t.b[1]} {fmtNum(h.b)}</span></div>}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${t.a[1]} and ${t.b[1]} by month`} style={{ width: '100%', height: 'auto', touchAction: 'pan-y' }}>
+        <defs>
+          <linearGradient id="rp-ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#14A3A0" stopOpacity=".25" /><stop offset="1" stopColor="#14A3A0" stopOpacity="0" /></linearGradient>
+          <linearGradient id="rp-gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#F15A40" stopOpacity=".18" /><stop offset="1" stopColor="#F15A40" stopOpacity="0" /></linearGradient>
+        </defs>
+        {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={L} x2={W - R} y1={T + (H - T - B) * g} y2={T + (H - T - B) * g} stroke="#eef2f2" />)}
         <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="#d5dddd" />
-        <path d={line('a')} fill="none" stroke="var(--teal)" strokeWidth={3} strokeLinejoin="round" />
-        <path d={line('b')} fill="none" stroke="#F15A40" strokeWidth={3} strokeLinejoin="round" />
+        <path d={area('a')} fill="url(#rp-ga)" className="rp-fade" />
+        <path d={area('b')} fill="url(#rp-gb)" className="rp-fade" />
+        {h && <line x1={x(hi)} x2={x(hi)} y1={T - 6} y2={H - B} stroke="#9fb3b3" strokeDasharray="3 4" />}
+        <path d={line('a')} fill="none" stroke="var(--teal)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="rp-draw" />
+        <path d={line('b')} fill="none" stroke="#F15A40" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="rp-draw" style={{ animationDelay: '.15s' }} />
         {rows.map((r, i) => (
           <g key={r.k}>
-            <circle cx={x(i)} cy={y(r.a, 'a')} r={4} fill="var(--teal)"><title>{`${fmtMonth(r.k)}: ${t.a[1]} ${fmtNum(r.a)}`}</title></circle>
-            <circle cx={x(i)} cy={y(r.b, 'b')} r={4} fill="#F15A40"><title>{`${fmtMonth(r.k)}: ${t.b[1]} ${fmtNum(r.b)}`}</title></circle>
-            <text x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'} fontSize={11} fill="#5b6b7a">{fmtMonth(r.k)}</text>
+            <circle cx={x(i)} cy={y(r.a, 'a')} r={i === hi ? 6 : 4} fill="#fff" stroke="var(--teal)" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.5 + i * 0.06}s` }} />
+            <circle cx={x(i)} cy={y(r.b, 'b')} r={i === hi ? 6 : 4} fill="#fff" stroke="#F15A40" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.6 + i * 0.06}s` }} />
+            <text x={x(i)} y={H - 9} textAnchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'} fontSize={11} fill={i === hi ? '#0D1B3D' : '#5b6b7a'} fontWeight={i === hi ? 700 : 400}>{fmtMonth(r.k)}</text>
+            <rect x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent" style={{ cursor: 'pointer' }}
+              onMouseEnter={() => setHover(i)} onClick={() => { setHover(i); onPick(r.k); }}><title>{`${fmtMonth(r.k)}: ${t.a[1]} ${fmtNum(r.a)}, ${t.b[1]} ${fmtNum(r.b)}`}</title></rect>
           </g>
         ))}
       </svg>
@@ -73,11 +97,11 @@ function Bars({ rows, total }: { rows: { label: string; v: number; color: string
   const max = Math.max(1, ...rows.map((r) => r.v));
   return (
     <div className="stack" style={{ gap: 8 }}>
-      {rows.map((r) => (
-        <div key={r.label} className="rp-bar">
+      {rows.map((r, i) => (
+        <div key={r.label} className="rp-bar" title={`${r.label}: ${r.v.toLocaleString('en-IN')}`}>
           <span className="small">{r.label}</span>
-          <div className="rp-track"><div style={{ width: `${(r.v / max) * 100}%`, background: r.color, ...(r.v ? {} : { minWidth: 0 }) }} /></div>
-          <span className="small" style={{ fontWeight: 600 }}>{fmtNum(r.v)}{total ? <span className="muted" style={{ fontWeight: 400 }}> ({Math.round((r.v / total) * 100)}%)</span> : null}</span>
+          <div className="rp-track"><div className="rp-grow" style={{ width: `${(r.v / max) * 100}%`, background: r.color, animationDelay: `${i * 90}ms`, ...(r.v ? {} : { minWidth: 0 }) }} /></div>
+          <span className="small" style={{ fontWeight: 600 }}><CountUp n={r.v} fmt={fmtNum} />{total ? <span className="muted" style={{ fontWeight: 400 }}> ({Math.round((r.v / total) * 100)}%)</span> : null}</span>
         </div>
       ))}
     </div>
@@ -94,7 +118,7 @@ export default function ReportView({ data, actions }: { data: ReportData; action
   const d = data.months[cur]!;
   const idx = keys.indexOf(cur);
   const prev = idx > 0 ? data.months[keys[idx - 1]!]! : null;
-  const kpis = kpisFor(plat, d, prev);
+  const kpis = kpisFor(plat, d, prev, keys.slice(0, idx + 1).map((k) => data.months[k]!));
   const fmts = [['fmt_reels', 'Reels'], ['fmt_carousels', 'Carousels'], ['fmt_statics', 'Statics'], ['fmt_stories', 'Stories'], ['fmt_videos', 'Videos']].map(([k, label]) => ({ label: label!, v: num(d, k!), color: 'var(--teal)' }));
   const fmtTotal = fmts.reduce((s, f) => s + f.v, 0);
   const posts = [['posts_ig', 'Instagram'], ['posts_fb', 'Facebook'], ['posts_li', 'LinkedIn'], ['posts_yt', 'YouTube'], ['posts_tw', 'X']].map(([k, label]) => ({ label: label!, v: num(d, k!), color: '#0D1B3D' }));
@@ -112,14 +136,18 @@ export default function ReportView({ data, actions }: { data: ReportData; action
         {PLATFORM_TABS.map((t) => <button key={t.value} aria-pressed={plat === t.value} onClick={() => setPlat(t.value)}>{t.label}</button>)}
       </div>
 
-      <div className="rp-kpis">
-        {kpis.map((k) => (
-          <div key={k.label} className="card rp-kpi">
-            <span className="small muted">{k.label}</span>
-            <span className="rp-val">{k.value}</span>
-            {k.ch != null && <span className={`small ${k.ch >= 0 ? 'rp-up' : 'rp-down'}`}>{k.ch >= 0 ? '↑' : '↓'} {Math.abs(k.ch)}% on {prev ? fmtMonth(keys[idx - 1]!) : ''}</span>}
+      <div className="rp-kpis" key={`${cur}-${plat}`}>
+        {kpis.map((k, i) => (
+          <div key={k.label} className="card rp-kpi rp-rise" style={{ animationDelay: `${i * 45}ms` }}>
+            <div className="rp-kpi-top"><span className="small muted">{k.label}</span><ChangeBadge c={k.ch} /></div>
+            <span className="rp-val">{k.n != null && k.fmt && k.n > 0 ? <CountUp n={k.n} fmt={k.fmt} /> : k.value}</span>
+            {k.split && (k.split[0] + k.split[1]) > 0 && (
+              <div className="rp-split" aria-hidden="true"><i className="rp-grow" style={{ width: `${(k.split[0] / (k.split[0] + k.split[1])) * 100}%`, background: '#E1306C' }} /><i className="rp-grow" style={{ width: `${(k.split[1] / (k.split[0] + k.split[1])) * 100}%`, background: '#1877F2', animationDelay: '120ms' }} /></div>
+            )}
             {k.ig && k.fb && <span className="small muted">Instagram {k.ig} · Facebook {k.fb}</span>}
             {k.hint && <span className="small muted">{k.hint}</span>}
+            {k.ch != null && prev && <span className="small muted">Change compared with {fmtMonth(keys[idx - 1]!)}</span>}
+            {k.spark && k.spark.some((v) => v > 0) && <Spark values={k.spark} color={k.ch != null && k.ch < 0 ? '#F15A40' : '#14A3A0'} />}
           </div>
         ))}
       </div>
@@ -127,12 +155,22 @@ export default function ReportView({ data, actions }: { data: ReportData; action
       {d.notes && <div className="card stack" style={{ gap: 6 }}><h2 style={{ fontSize: 18 }}>Notes for {fmtMonth(cur)}</h2><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{String(d.notes)}</p></div>}
 
       <div className="grid-2">
-        <section className="card stack"><h2 style={{ fontSize: 18 }}>Month by month</h2><TrendChart p={plat} months={data.months} keys={keys} /></section>
+        <section className="card stack"><h2 style={{ fontSize: 18 }}>Month by month</h2><TrendChart p={plat} months={data.months} keys={keys} cur={cur} onPick={setActive} /></section>
         {plat === 'all' ? (
           <section className="card stack">
             <h2 style={{ fontSize: 18 }}>Instagram and Facebook in {fmtMonth(cur)}</h2>
+            {both(d, 'views') > 0 && (
+              <div className="row rp-share" key={cur}>
+                <Donut label="Where views came from" parts={[{ label: 'Instagram', v: num(d, 'ig_views'), color: '#E1306C' }, { label: 'Facebook', v: num(d, 'fb_views'), color: '#1877F2' }]} />
+                <div className="stack" style={{ gap: 4 }}>
+                  <span className="small" style={{ fontWeight: 600 }}>Where views came from</span>
+                  <span className="small"><i className="rp-dot" style={{ background: '#E1306C' }} />Instagram {Math.round((num(d, 'ig_views') / both(d, 'views')) * 100)}%</span>
+                  <span className="small"><i className="rp-dot" style={{ background: '#1877F2' }} />Facebook {Math.round((num(d, 'fb_views') / both(d, 'views')) * 100)}%</span>
+                </div>
+              </div>
+            )}
             {(['views', 'reach', 'interactions', 'follows'] as const).map((f) => (
-              <div key={f} className="stack" style={{ gap: 4 }}>
+              <div key={`${cur}-${f}`} className="stack" style={{ gap: 4 }}>
                 <span className="small" style={{ fontWeight: 600, textTransform: 'capitalize' }}>{f}</span>
                 <Bars rows={[{ label: 'Instagram', v: num(d, `ig_${f}`), color: '#E1306C' }, { label: 'Facebook', v: num(d, `fb_${f}`), color: '#1877F2' }]} />
               </div>

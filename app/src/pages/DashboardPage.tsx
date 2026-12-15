@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useClients } from '../data/useCalendar';
 import { change, fmtMonth, fmtNum, loadReport, num, type MonthData } from '../data/reports';
+import { ChangeBadge, CountUp, Spark } from '../components/viz';
 import '../components/report.css';
 import './work.css';
 
@@ -37,9 +38,9 @@ function metrics(d: MonthData | undefined, p: Plat): Record<Metric, number> | nu
 const prevMonth = (mk: string) => { const [y, m] = mk.split('-').map(Number) as [number, number]; const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 7); };
 const er = (m: Record<Metric, number> | null) => (m && m.reach ? `${((m.interactions / m.reach) * 100).toFixed(2)}%` : '—');
 
-function Change({ c }: { c: number | null }) {
+function Change({ c, short }: { c: number | null; short?: boolean }) {
   if (c == null) return <span className="small muted">No earlier month</span>;
-  return <span className={`small ${c >= 0 ? 'rp-up' : 'rp-down'}`}>{c >= 0 ? '↑' : '↓'} {Math.abs(c)}% on last month</span>;
+  return <ChangeBadge c={c} on={short ? undefined : 'last month'} />;
 }
 
 export default function DashboardPage() {
@@ -94,27 +95,35 @@ export default function DashboardPage() {
         <div className="card"><p style={{ margin: 0 }}>No report numbers yet. Add them on <Link to="/reports">Reports</Link>.</p></div>
       ) : (
         <>
-          <div className="rp-kpis">
-            <div className="card rp-kpi"><span className="small muted">Reach</span><span className="rp-val">{fmtNum(tot('reach', 'cur'))}</span><Change c={change(tot('reach', 'cur'), tot('reach', 'prev'))} /></div>
-            <div className="card rp-kpi"><span className="small muted">Views and impressions</span><span className="rp-val">{fmtNum(tot('impressions', 'cur'))}</span><Change c={change(tot('impressions', 'cur'), tot('impressions', 'prev'))} /></div>
-            <div className="card rp-kpi"><span className="small muted">Followers gained</span><span className="rp-val">{fmtNum(tot('followers', 'cur'))}</span><Change c={change(tot('followers', 'cur'), tot('followers', 'prev'))} /></div>
-            <div className="card rp-kpi"><span className="small muted">Average engagement</span><span className="rp-val">{avgEr}</span><span className="small muted">Across clients with numbers</span></div>
-            <div className="card rp-kpi"><span className="small muted">Clients with numbers</span><span className="rp-val">{logged.length}</span><span className="small muted">of {active.length} clients for {fmtMonth(mk)}</span></div>
+          <div className="rp-kpis" key={`${mk}-${plat}`}>
+            {([
+              ['Reach', tot('reach', 'cur'), fmtNum, <Change key="c" c={change(tot('reach', 'cur'), tot('reach', 'prev'))} />, 'reach'],
+              ['Views and impressions', tot('impressions', 'cur'), fmtNum, <Change key="c" c={change(tot('impressions', 'cur'), tot('impressions', 'prev'))} />, 'impressions'],
+              ['Followers gained', tot('followers', 'cur'), fmtNum, <Change key="c" c={change(tot('followers', 'cur'), tot('followers', 'prev'))} />, 'followers'],
+            ] as [string, number, (n: number) => string, React.ReactNode, Metric][]).map(([label, n, fmt, ch, m], i) => (
+              <div key={label} className="card rp-kpi rp-rise" style={{ animationDelay: `${i * 50}ms` }}>
+                <span className="small muted">{label}</span><span className="rp-val">{n ? <CountUp n={n} fmt={fmt} /> : '—'}</span>{ch}
+                <Spark values={trendKeys.map((k) => active.reduce((s2, c) => s2 + (metrics(all?.[c.id]?.[k], plat)?.[m] ?? 0), 0))} />
+              </div>
+            ))}
+            <div className="card rp-kpi rp-rise" style={{ animationDelay: '150ms' }}><span className="small muted">Average engagement</span><span className="rp-val">{avgEr}</span><span className="small muted">Across clients with numbers</span></div>
+            <div className="card rp-kpi rp-rise" style={{ animationDelay: '200ms' }}><span className="small muted">Clients with numbers</span><span className="rp-val"><CountUp n={logged.length} fmt={(v) => String(Math.round(v))} /></span><span className="small muted">of {active.length} clients for {fmtMonth(mk)}</span></div>
           </div>
 
           <section className="stack">
             <h2>Clients in {fmtMonth(mk)}</h2>
             <div className="dash-grid">
-              {rows.map(({ c, cur, prev }) => (
-                <Link key={c.id} to={`/reports/${c.id}`} className="card stack dash-card" style={{ borderTop: `4px solid ${c.color}` }}>
+              {rows.map(({ c, cur, prev }, i) => (
+                <Link key={`${c.id}-${mk}-${plat}`} to={`/reports/${c.id}`} className="card stack dash-card rp-rise" style={{ borderTop: `4px solid ${c.color}`, animationDelay: `${Math.min(i, 12) * 40}ms` }}>
                   <div className="row between"><h3 style={{ fontSize: 16, fontWeight: 600 }}>{c.name}</h3>{!cur && <span className="pill">No numbers</span>}</div>
                   {cur ? (
-                    <div className="dash-mini">
-                      <div><span className="small muted">Reach</span><b>{fmtNum(cur.reach)}</b><Change c={change(cur.reach, prev?.reach ?? null)} /></div>
-                      <div><span className="small muted">Followers</span><b>{fmtNum(cur.followers)}</b><Change c={change(cur.followers, prev?.followers ?? null)} /></div>
+                    <div className="dash-mini" title="Change on last month">
+                      <div><span className="small muted">Reach</span><b><CountUp n={cur.reach} fmt={fmtNum} /></b><Change short c={change(cur.reach, prev?.reach ?? null)} /></div>
+                      <div><span className="small muted">Followers</span><b><CountUp n={cur.followers} fmt={fmtNum} /></b><Change short c={change(cur.followers, prev?.followers ?? null)} /></div>
                       <div><span className="small muted">Engagement</span><b>{er(cur)}</b></div>
                     </div>
                   ) : <p className="small muted" style={{ margin: 0 }}>Add {fmtMonth(mk)} on Reports.</p>}
+                  {cur && <Spark w={220} values={trendKeys.map((k) => metrics(all?.[c.id]?.[k], plat)?.reach ?? 0)} at={Math.max(0, trendKeys.indexOf(mk))} color={c.color || '#14A3A0'} />}
                 </Link>
               ))}
             </div>
@@ -122,16 +131,16 @@ export default function DashboardPage() {
 
           <section className="card stack">
             <div className="row between">
-              <h2 style={{ fontSize: 18 }}>All clients, month by month</h2>
+              <div><h2 style={{ fontSize: 18 }}>All clients, month by month</h2><p className="small muted" style={{ margin: '2px 0 0' }}>Tap a month to see it above.</p></div>
               <div className="seg" role="group" aria-label="Measure">{METRICS.map((m) => <button key={m.value} aria-pressed={metric === m.value} onClick={() => setMetric(m.value)}>{m.label}</button>)}</div>
             </div>
             <div className="dash-trend" role="img" aria-label={`${METRICS.find((m) => m.value === metric)!.label} for all clients by month`}>
-              {trend.map((t) => (
-                <div key={t.k} className="dash-col" title={`${fmtMonth(t.k)}: ${fmtNum(t.v)}`}>
-                  <span className="small" style={{ fontWeight: 600 }}>{fmtNum(t.v)}</span>
-                  <div className="dash-colbar" style={{ height: `${Math.max(2, (t.v / tmax) * 140)}px`, background: t.k === mk ? 'var(--navy)' : 'var(--teal)' }} />
+              {trend.map((t, i) => (
+                <button type="button" key={`${t.k}-${metric}-${plat}`} className={`dash-col${t.k === mk ? ' on' : ''}`} title={`${fmtMonth(t.k)}: ${t.v.toLocaleString('en-IN')}`} onClick={() => setMonth(t.k)} aria-pressed={t.k === mk}>
+                  <span className="small" style={{ fontWeight: 600 }}><CountUp n={t.v} fmt={fmtNum} /></span>
+                  <div className="dash-colbar" style={{ height: `${Math.max(2, (t.v / tmax) * 140)}px`, background: t.k === mk ? 'var(--navy)' : 'var(--teal)', animationDelay: `${i * 70}ms` }} />
                   <span className="small muted">{fmtMonth(t.k)}</span>
-                </div>
+                </button>
               ))}
             </div>
           </section>
