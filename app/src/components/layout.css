@@ -32,13 +32,19 @@
   h2 { font-size: 19px; line-height: 26px; }
 }
 .side-logo-mini { display: none; }
+.side-work { display: block; }
+.side-me-mini { display: none; }
 .side-fold { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; border: 1px solid var(--silver); border-radius: var(--radius-sm); background: var(--white); color: var(--navy); cursor: pointer; flex: none; }
 .side-fold:hover { background: var(--cloud); }
 @media (min-width: 821px) {
   .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; transition: max-width .15s ease; }
   .side.mini { flex: 0 0 84px; max-width: 84px; padding: 20px 12px; align-items: center; }
   .side.mini .side-top { flex-direction: column; }
-  .side.mini .side-logo { width: 40px; }
+  .side.mini .side-logo { width: 44px; }
+  .side.mini .side-logo-mini { height: 44px; border-radius: 10px; }
+  .side.mini .side-body { align-items: center; }
+  .side.mini .side-me-mini { display: flex; margin-top: auto; border: 0; color: var(--navy); cursor: pointer; }
+  .side.mini .side-me-mini:hover { filter: brightness(.95); }
   .side.mini .side-heading, .side.mini .side-ext, .side.mini .side-me, .side.mini .side-logo-full { display: none; }
   .side.mini .side-logo-mini { display: block; }
   .side.mini .side-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

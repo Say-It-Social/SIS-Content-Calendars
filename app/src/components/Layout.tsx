@@ -23,7 +23,7 @@ export default function Layout() {
       <nav className={`side${menuOpen ? ' open' : ''}${mini ? ' mini' : ''}`} aria-label="Main">
         <div className="side-top">
           <img src="/app/wordmark.png" alt="Say It Social" className="side-logo side-logo-full" />
-          <img src="/app/mark.png" alt="Say It Social" className="side-logo side-logo-mini" />
+          <img src="/app/icon-192.png" alt="Say It Social" className="side-logo side-logo-mini" width={44} height={44} />
           <button className="side-fold" onClick={toggleMini} aria-expanded={!mini} aria-label={mini ? 'Show the menu' : 'Fold the menu away'} title={mini ? 'Show the menu' : 'Fold the menu away'}>
             <Icon name="menu" size={22} />
           </button>
@@ -52,7 +52,14 @@ export default function Layout() {
             <button className="btn-link side-out" onClick={() => void signOutNow()} aria-label="Sign out"><Icon name="out" /></button>
           </div>
         ) : (
-          <div className="side-me" style={{ display: 'block' }}><WorkingAs /></div>
+          <div className="side-me side-work"><WorkingAs /></div>
+        )}
+        {mini && (
+          <button className="avatar side-me-mini" onClick={toggleMini}
+            title={member.name || member.email ? `Working as ${member.name || member.email}. Show the menu to change` : 'Pick your name: show the menu'}
+            aria-label={member.name || member.email ? `Working as ${member.name || member.email}. Show the menu to change` : 'Pick your name. Show the menu'}>
+            {member.name || member.email ? initials : <Icon name="team" size={20} />}
+          </button>
         )}
         </div>
       </nav>
