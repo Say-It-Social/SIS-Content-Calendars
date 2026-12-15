@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { formatLabel, statusInfo, type Shoot, type Status } from '../data/calendars';
 import { priorityLabel, ShootPopup } from './ShootDays';
 
@@ -14,14 +14,24 @@ export interface MonthItem {
 const chipLabel = (i: MonthItem) => (i.extra ? `Extra · ${formatLabel(i.format)}` : formatLabel(i.format));
 
 /** A month grid with arrows between months, and the posts with no date listed under it. */
-export default function MonthCalendar({ items, selected, onPick, label = (s) => statusInfo(s).label, shoots = [] }: {
+export default function MonthCalendar({ items, selected, onPick, label = (s) => statusInfo(s).label, shoots = [], onMove }: {
   items: MonthItem[]; selected: string | null; onPick: (id: string) => void; label?: (s: Status) => string; shoots?: Shoot[];
+  /** When given, the team can drag a post onto another day to move it there. */
+  onMove?: (id: string, date: string) => void;
 }) {
   const months = [...new Set([...items.filter((i) => i.date).map((i) => i.date!.slice(0, 7)), ...shoots.map((s) => s.date.slice(0, 7))])].sort();
   const [idx, setIdx] = useState(0);
   const [shoot, setShoot] = useState<Shoot | null>(null);
   const month = months[Math.min(idx, months.length - 1)];
   const undated = items.filter((i) => !i.date);
+  const drag = useDrag(onMove, months, idx, setIdx);
+  const chipDrag = (i: MonthItem) => (onMove ? {
+    onPointerDown: (e: RPointerEvent) => drag.start(e, i),
+    onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
+    'data-draggable': 'true',
+    'data-drag': drag.dragging?.id === i.id ? 'from' : undefined,
+  } : {});
+  const pick = (id: string) => { if (drag.justDropped()) return; onPick(id); };
   return (
     <>
       {month && (
@@ -29,12 +39,18 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
           <div className="row between" style={{ marginBottom: 10 }}>
             <h2 style={{ fontSize: 18 }}>{new Date(month + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h2>
             {months.length > 1 && <div className="row" style={{ gap: 6 }}>
-              <button className="btn" disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label="Previous month">‹</button>
-              <button className="btn" disabled={idx >= months.length - 1} onClick={() => setIdx(idx + 1)} aria-label="Next month">›</button>
+              <button className="btn" data-flip="-1" disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label="Previous month">‹</button>
+              <button className="btn" data-flip="1" disabled={idx >= months.length - 1} onClick={() => setIdx(idx + 1)} aria-label="Next month">›</button>
             </div>}
           </div>
-          <MonthGrid month={month} items={items.filter((i) => i.date?.startsWith(month))} selected={selected} onPick={onPick} label={label}
-            shoots={shoots.filter((s) => s.date.startsWith(month))} onShoot={setShoot} />
+          {onMove && <p className="small muted drag-hint no-print">Drag a post onto another day to move it. On a phone, press and hold the post first.</p>}
+          <MonthGrid month={month} items={items.filter((i) => i.date?.startsWith(month))} selected={selected} onPick={pick} label={label}
+            shoots={shoots.filter((s) => s.date.startsWith(month))} onShoot={setShoot} chipDrag={chipDrag} over={drag.over} />
+        </div>
+      )}
+      {drag.dragging && (
+        <div className="drag-ghost" style={{ left: drag.dragging.x, top: drag.dragging.y }} aria-hidden="true">
+          <strong>{chipLabel(drag.dragging.item)}</strong>{drag.dragging.item.title}
         </div>
       )}
       {shoot && <ShootPopup shoot={shoot} onClose={() => setShoot(null)} />}
@@ -43,7 +59,7 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
           <h2 style={{ fontSize: 16 }}>No date yet ({undated.length})</h2>
           <div className="grid-2" style={{ gap: 8 }}>
             {undated.map((i) => (
-              <button key={i.id} className={`chip-post st-${i.status}${i.extra ? ' chip-extra' : ''}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)}
+              <button key={i.id} className={`chip-post st-${i.status}${i.extra ? ' chip-extra' : ''}`} aria-pressed={selected === i.id} onClick={() => pick(i.id)} {...chipDrag(i)}
                 aria-label={`${chipLabel(i)}: ${i.title}, ${label(i.status)}${i.flag ? `, ${i.flag}` : ''}`}>
                 {i.flag && <span className="chip-flag" title={i.flag} />}
                 <strong>{chipLabel(i)} · {i.when || i.group || 'Not scheduled'}</strong>{i.title}
@@ -56,8 +72,9 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
   );
 }
 
-function MonthGrid({ month, items, selected, onPick, label, shoots, onShoot }: {
+function MonthGrid({ month, items, selected, onPick, label, shoots, onShoot, chipDrag, over }: {
   month: string; items: MonthItem[]; selected: string | null; onPick: (id: string) => void; label: (s: Status) => string; shoots: Shoot[]; onShoot: (s: Shoot) => void;
+  chipDrag: (i: MonthItem) => object; over: string | null;
 }) {
   const first = new Date(month + '-01T00:00:00');
   const lead = (first.getDay() + 6) % 7; // Monday first
@@ -74,7 +91,7 @@ function MonthGrid({ month, items, selected, onPick, label, shoots, onShoot }: {
         const here = items.filter((i) => i.date === date);
         const shootsHere = shoots.filter((s) => s.date === date);
         return (
-          <div key={k} className={`cell${date === today ? ' today' : ''}${shootsHere.length ? ` shoot-day pr-${shootsHere.some((s) => s.priority === 'essential') ? 'essential' : 'optional'}` : ''}`}>
+          <div key={k} data-date={date} className={`cell${date === today ? ' today' : ''}${over === date ? ' drop-here' : ''}${shootsHere.length ? ` shoot-day pr-${shootsHere.some((s) => s.priority === 'essential') ? 'essential' : 'optional'}` : ''}`}>
             <span className="cell-num">{n}</span>
             {shootsHere.map((s) => (
               <button key={s.title} className={`chip-shoot pr-${s.priority}`} onClick={() => onShoot(s)} aria-label={`Shoot day, ${priorityLabel(s.priority)}: ${s.title}`}>
@@ -82,7 +99,7 @@ function MonthGrid({ month, items, selected, onPick, label, shoots, onShoot }: {
               </button>
             ))}
             {here.map((i) => (
-              <button key={i.id} className={`chip-post st-${i.status}${i.extra ? ' chip-extra' : ''}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)}
+              <button key={i.id} className={`chip-post st-${i.status}${i.extra ? ' chip-extra' : ''}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)} {...chipDrag(i)}
                 title={`${label(i.status)}${i.flag ? ` · ${i.flag}` : ''}`} aria-label={`${chipLabel(i)}: ${i.title}, ${label(i.status)}${i.flag ? `, ${i.flag}` : ''}`}>
                 {i.flag && <span className="chip-flag" />}
                 <strong>{chipLabel(i)}</strong><span className="chip-title">{i.title}</span>
@@ -93,4 +110,91 @@ function MonthGrid({ month, items, selected, onPick, label, shoots, onShoot }: {
       })}
     </div>
   );
+}
+
+/**
+ * Dragging a post to another day. A mouse drags as soon as it moves. A finger has to press and hold first;
+ * a quick swipe that starts on a post scrolls the page as usual. Holding over the month arrows turns the month.
+ */
+function useDrag(onMove: ((id: string, date: string) => void) | undefined, months: string[], idx: number, setIdx: (n: number) => void) {
+  const [dragging, setDragging] = useState<{ id: string; item: MonthItem; x: number; y: number } | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const st = useRef<{ item: MonthItem; x0: number; y0: number; lastY: number; touch: boolean; mode: 'wait' | 'drag' | 'scroll'; timer?: number; flip?: { dir: number; timer: number }; over: string | null } | null>(null);
+  const dropped = useRef(0);
+  const idxRef = useRef(idx); idxRef.current = idx;
+  const monthsRef = useRef(months); monthsRef.current = months;
+  const moveRef = useRef(onMove); moveRef.current = onMove;
+
+  useEffect(() => {
+    const stopFlip = () => { if (st.current?.flip) { clearTimeout(st.current.flip.timer); st.current.flip = undefined; } };
+    const end = (drop: boolean) => {
+      const s = st.current; if (!s) return;
+      clearTimeout(s.timer); stopFlip();
+      if (s.mode === 'drag') {
+        dropped.current = Date.now();
+        if (drop && s.over && s.over !== s.item.date) moveRef.current?.(s.item.id, s.over);
+      }
+      st.current = null; setDragging(null); setOver(null);
+      document.body.classList.remove('dragging-post');
+    };
+    const move = (e: PointerEvent) => {
+      const s = st.current; if (!s) return;
+      if (s.mode === 'scroll') { window.scrollBy(0, s.lastY - e.clientY); s.lastY = e.clientY; return; }
+      if (s.mode === 'wait') {
+        if (Math.hypot(e.clientX - s.x0, e.clientY - s.y0) <= (s.touch ? 10 : 6)) return;
+        if (s.touch) { clearTimeout(s.timer); s.mode = 'scroll'; s.lastY = e.clientY; return; }
+        s.mode = 'drag'; document.body.classList.add('dragging-post');
+      }
+      setDragging({ id: s.item.id, item: s.item, x: e.clientX, y: e.clientY });
+      const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+      s.over = el?.closest<HTMLElement>('[data-date]')?.dataset.date ?? null; setOver(s.over);
+      const flipEl = el?.closest<HTMLButtonElement>('[data-flip]');
+      const dir = flipEl && !flipEl.disabled ? Number(flipEl.dataset.flip) : 0;
+      if (dir !== (s.flip?.dir ?? 0)) {
+        stopFlip();
+        if (dir) s.flip = { dir, timer: window.setTimeout(function turn() {
+          const n = idxRef.current + dir;
+          if (n < 0 || n >= monthsRef.current.length || !st.current?.flip) return;
+          setIdx(n); st.current.flip.timer = window.setTimeout(turn, 900);
+        }, 500) };
+      }
+      // Scroll the page when the post is held near the top or bottom edge, then see which day is under it now.
+      const edge = e.clientY < 50 ? -12 : e.clientY > window.innerHeight - 50 ? 12 : 0;
+      if (edge) {
+        window.scrollBy(0, edge);
+        const now = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+        s.over = now?.closest<HTMLElement>('[data-date]')?.dataset.date ?? null; setOver(s.over);
+      }
+    };
+    const up = () => end(true);
+    const cancel = () => end(false);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') end(false); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel); window.removeEventListener('keydown', key);
+    };
+  }, [setIdx]);
+
+  return {
+    dragging, over,
+    isDragging: () => st.current?.mode === 'drag',
+    justDropped: () => Date.now() - dropped.current < 400,
+    start(e: RPointerEvent, item: MonthItem) {
+      if (!onMove || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const touch = e.pointerType !== 'mouse';
+      const { clientX, clientY } = e;
+      st.current = { item, x0: clientX, y0: clientY, lastY: clientY, touch, mode: 'wait', over: null };
+      if (touch) {
+        st.current.timer = window.setTimeout(() => {
+          const s = st.current; if (!s || s.mode !== 'wait') return;
+          s.mode = 'drag'; document.body.classList.add('dragging-post'); navigator.vibrate?.(15);
+          setDragging({ id: item.id, item, x: clientX, y: clientY });
+        }, 380);
+      }
+    },
+  };
 }

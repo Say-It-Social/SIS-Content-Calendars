@@ -44,6 +44,7 @@ export default function CalendarPage() {
   const [shoot, setShoot] = useState<Shoot | null>(null);
   const [addingExtra, setAddingExtra] = useState(false);
   const [extraNote, setExtraNote] = useState('');
+  const [moved, setMoved] = useState<{ id: string; title: string; from: string | null; to: string } | null>(null);
   const [selPhotos, setSelPhotos] = useState<Photo[]>([]);
   const [editing, setEditing] = useState(false);
   const [bulk, setBulk] = useState(false);
@@ -105,6 +106,16 @@ export default function CalendarPage() {
     const [id] = await addItems(me, cid, [blankItem(items.length + 1, { date: campaign.start ?? null })]);
     setSelected(id!); setEditing(true);
   });
+  const moveTo = (id: string, date: string) => {
+    const it = items.find((i) => i.id === id); if (!it) return;
+    setMoved({ id, title: it.title, from: it.date, to: date });
+    void run('move', () => saveItem(me, cid, id, { date }));
+  };
+  const undoMove = () => {
+    if (!moved) return;
+    const back = moved; setMoved(null);
+    void run('move', () => saveItem(me, cid, back.id, { date: back.from }));
+  };
   const print = () => { setView('list'); setSelected(null); setTimeout(() => window.print(), 300); };
 
   return (
@@ -182,6 +193,15 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      {moved && (
+        <div className="notice row between" role="status">
+          <span className="small">Moved “{moved.title}” to {whenLabel({ date: moved.to, when: null })}.{campaign.publishedTo ? ' Press Update client link when you want the client to see the new date.' : ''}</span>
+          <span className="row" style={{ gap: 6 }}>
+            <button className="btn" disabled={busy === 'move'} onClick={undoMove}>Undo</button>
+            <button className="btn-link small" onClick={() => setMoved(null)}>Hide</button>
+          </span>
+        </div>
+      )}
       {extraNote && <div className="notice" role="status"><span>{extraNote}</span><button className="btn-link small" onClick={() => setExtraNote('')}>Hide</button></div>}
       {addingExtra && <ExtraPostForm me={me} cid={cid} items={items} onClose={() => setAddingExtra(false)}
         onAdded={(id) => { setAddingExtra(false); setSelected(id); setEditing(false); setView('month');
@@ -192,7 +212,7 @@ export default function CalendarPage() {
         <div className="cal-main" style={{ flexBasis: '100%' }}>
           <div className="print-only"><h2>{campaign.title}</h2></div>
           {filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
-          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
+          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} onMove={canEdit ? moveTo : undefined} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>
