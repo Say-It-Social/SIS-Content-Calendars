@@ -174,10 +174,24 @@ export async function addItems(by: string, cid: string, items: Omit<Item, 'id'>[
   return ids;
 }
 
-export async function deleteItem(by: string, cid: string, id: string) {
+/** What a deleted post held, kept for a moment so the delete can be undone. */
+export interface DeletedPost { id: string; item: DocumentData; photos: { id: string; data: DocumentData }[] }
+
+/** Deletes a post and its photos, and hands back what it held so Undo can put it back. */
+export async function deleteItem(by: string, cid: string, id: string): Promise<DeletedPost | null> {
+  const snap = await getDoc(doc(itemsCol(cid), id));
+  const photos = (await getDocs(query(collection(db, 'campaigns', cid, 'photos'), where('postId', '==', id)))).docs.map((d) => ({ id: d.id, data: d.data() }));
   await deletePhotosOf(cid, id);
   await deleteDoc(doc(itemsCol(cid), id));
   await logActivity(by, 'deleted a post', `${cid}/${id}`);
+  return snap.exists() ? { id, item: snap.data(), photos } : null;
+}
+
+/** Puts a deleted post back, with its photos, exactly as it was. */
+export async function restoreItem(by: string, cid: string, d: DeletedPost) {
+  await setDoc(doc(itemsCol(cid), d.id), d.item);
+  for (const p of d.photos) await setDoc(doc(db, 'campaigns', cid, 'photos', p.id), p.data);
+  await logActivity(by, 'brought back a deleted post', `${cid}/${d.id}`);
 }
 
 export const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);

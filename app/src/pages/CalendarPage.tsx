@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import {
-  addItems, blankItem, createClientLink, deleteItem, FORMATS, formatLabel, platformLabel, PLATFORMS, publishCalendar,
+  addItems, blankItem, createClientLink, deleteItem, restoreItem, type DeletedPost, FORMATS, formatLabel, platformLabel, PLATFORMS, publishCalendar,
   saveItem, STATUSES, unpublishCalendar, type Item, type Status, type ViewItem,
 } from '../data/calendars';
 import { useCalendar, useClient, useMembers } from '../data/useCalendar';
@@ -47,6 +47,8 @@ export default function CalendarPage() {
   const [moved, setMoved] = useState<{ id: string; title: string; from: string | null; to: string } | null>(null);
   const [selPhotos, setSelPhotos] = useState<Photo[]>([]);
   const [editing, setEditing] = useState(false);
+  const [deleted, setDeleted] = useState<{ post: DeletedPost; title: string } | null>(null);
+  const [askDelete, setAskDelete] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
   const [f, setF] = useState({ platform: '', format: '', status: '', assignee: '' });
   const [err, setErr] = useState('');
@@ -115,6 +117,17 @@ export default function CalendarPage() {
     if (!moved) return;
     const back = moved; setMoved(null);
     void run('move', () => saveItem(me, cid, back.id, { date: back.from }));
+  };
+  const removePost = (id: string) => run('delete', async () => {
+    const it = items.find((i) => i.id === id);
+    const post = await deleteItem(me, cid, id);
+    setSelected(null); setEditing(false); setAskDelete(null); setMoved(null);
+    if (post) setDeleted({ post, title: it?.title || 'Untitled post' });
+  });
+  const undoDelete = () => {
+    if (!deleted) return;
+    const back = deleted; setDeleted(null);
+    void run('delete', () => restoreItem(me, cid, back.post));
   };
   const print = () => { setView('list'); setSelected(null); setTimeout(() => window.print(), 300); };
 
@@ -202,6 +215,15 @@ export default function CalendarPage() {
           </span>
         </div>
       )}
+      {deleted && (
+        <div className="notice row between" role="status">
+          <span className="small">Deleted “{deleted.title}”.{campaign.publishedTo ? ' The client still sees it until you press Update client link.' : ''}</span>
+          <span className="row" style={{ gap: 6 }}>
+            <button className="btn" disabled={busy === 'delete'} onClick={undoDelete}>Undo</button>
+            <button className="btn-link small" onClick={() => setDeleted(null)}>Hide</button>
+          </span>
+        </div>
+      )}
       {extraNote && <div className="notice" role="status"><span>{extraNote}</span><button className="btn-link small" onClick={() => setExtraNote('')}>Hide</button></div>}
       {addingExtra && <ExtraPostForm me={me} cid={cid} items={items} date={addingExtra.date} onClose={() => setAddingExtra(false)}
         onAdded={(id) => { setAddingExtra(false); setSelected(id); setEditing(false); setView('month');
@@ -218,8 +240,14 @@ export default function CalendarPage() {
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>
         {sel && (
-        <Modal title={editing && canEdit ? 'Edit post' : sel.title} wide onClose={() => { setSelected(null); setEditing(false); }}
-          footer={!editing && canEdit ? (
+        <Modal title={editing && canEdit ? 'Edit post' : sel.title} wide onClose={() => { setSelected(null); setEditing(false); setAskDelete(null); }}
+          footer={!editing && canEdit ? (askDelete === sel.id ? (
+            <>
+              <span className="small post-del-q">Delete this post? It comes off the calendar, with its photos. You can undo it straight after.</span>
+              <button className="btn btn-danger" disabled={busy === 'delete'} onClick={() => void removePost(sel.id)}>{busy === 'delete' ? 'Deleting…' : 'Delete'}</button>
+              <button className="btn" disabled={busy === 'delete'} onClick={() => setAskDelete(null)}>Keep it</button>
+            </>
+          ) : (
             <>
               <button className="btn" onClick={() => setEditing(true)}>Edit post</button>
               <label className="sr-only" htmlFor="quick-status">Status</label>
@@ -227,15 +255,16 @@ export default function CalendarPage() {
                 onChange={(e) => void run('status', () => saveItem(me, cid, sel.id, { status: e.target.value as Status }))}>
                 {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
+              <button className="btn-link small post-delete" onClick={() => setAskDelete(sel.id)}>Delete post</button>
             </>
-          ) : undefined}>
+          )) : undefined}>
           {editing && canEdit ? (
             <div className="stack post-pop">
               <div><button className="btn-link small" onClick={() => setEditing(false)}>Back to the post</button></div>
               <PostEditor key={sel.id} it={sel} members={members} cid={cid} me={me}
                 onCancel={() => setEditing(false)}
                 onSave={async (patch: Partial<Item>) => { await saveItem(me, cid, sel.id, patch); setEditing(false); }}
-                onDelete={async () => { await deleteItem(me, cid, sel.id); setSelected(null); setEditing(false); }} />
+                onDelete={() => removePost(sel.id).then(() => undefined)} />
             </div>
           ) : (
             <div className="stack post-pop">
