@@ -42,7 +42,7 @@ export default function CalendarPage() {
   const shownView: View = view ?? (!narrow && dated.length > (items?.length ?? 0) / 2 ? 'month' : 'list');
   const [selected, setSelected] = useState<string | null>(null);
   const [shoot, setShoot] = useState<Shoot | null>(null);
-  const [addingExtra, setAddingExtra] = useState(false);
+  const [addingExtra, setAddingExtra] = useState<false | { date?: string }>(false);
   const [extraNote, setExtraNote] = useState('');
   const [moved, setMoved] = useState<{ id: string; title: string; from: string | null; to: string } | null>(null);
   const [selPhotos, setSelPhotos] = useState<Photo[]>([]);
@@ -102,8 +102,8 @@ export default function CalendarPage() {
     if (!ok && !remarks) return undefined;
     return [ok ? 'Approved by the client' : '', remarks ? `${remarks} client remark${remarks === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
   };
-  const addOne = () => run('add', async () => {
-    const [id] = await addItems(me, cid, [blankItem(items.length + 1, { date: campaign.start ?? null })]);
+  const addOne = (date?: string) => run('add', async () => {
+    const [id] = await addItems(me, cid, [blankItem(items.length + 1, { date: date ?? campaign.start ?? null })]);
     setSelected(id!); setEditing(true);
   });
   const moveTo = (id: string, date: string) => {
@@ -188,7 +188,7 @@ export default function CalendarPage() {
           <select className="input" aria-label="Status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
           {members.length > 0 && <select className="input" aria-label="Assigned to" value={f.assignee} onChange={(e) => setF({ ...f, assignee: e.target.value })}><option value="">Everyone</option>{members.map((m) => <option key={m.email} value={m.email}>{m.name || m.email}</option>)}</select>}
           {canEdit && <button className="btn" onClick={() => setBulk(true)}>Paste rows</button>}
-          {canEdit && <button className="btn" disabled={!!busy} onClick={() => setAddingExtra(true)}>Add an extra post</button>}
+          {canEdit && <button className="btn" disabled={!!busy} onClick={() => setAddingExtra({})}>Add an extra post</button>}
           {canEdit && <button className="btn btn-primary" disabled={!!busy} onClick={() => void addOne()}>Add post</button>}
         </div>
       </div>
@@ -203,7 +203,7 @@ export default function CalendarPage() {
         </div>
       )}
       {extraNote && <div className="notice" role="status"><span>{extraNote}</span><button className="btn-link small" onClick={() => setExtraNote('')}>Hide</button></div>}
-      {addingExtra && <ExtraPostForm me={me} cid={cid} items={items} onClose={() => setAddingExtra(false)}
+      {addingExtra && <ExtraPostForm me={me} cid={cid} items={items} date={addingExtra.date} onClose={() => setAddingExtra(false)}
         onAdded={(id) => { setAddingExtra(false); setSelected(id); setEditing(false); setView('month');
           setExtraNote(campaign.publishedTo ? 'Extra post added. Press Update client link when you want the client to see it.' : 'Extra post added.'); }} />}
       {bulk && <BulkAdd start={items.length + 1} defaultMonth={campaign.start?.slice(0, 7) ?? null} onCancel={() => setBulk(false)} onAdd={async (rows) => { await addItems(me, cid, rows); setBulk(false); }} />}
@@ -212,7 +212,8 @@ export default function CalendarPage() {
         <div className="cal-main" style={{ flexBasis: '100%' }}>
           <div className="print-only"><h2>{campaign.title}</h2></div>
           {filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
-          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} onMove={canEdit ? moveTo : undefined} />}
+          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra, kind: i.kind }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} onMove={canEdit ? moveTo : undefined}
+            onAddOn={canEdit ? (date, extra) => (extra ? setAddingExtra({ date }) : void addOne(date)) : undefined} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>

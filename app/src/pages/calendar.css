@@ -198,3 +198,15 @@ body.dragging-post, body.dragging-post * { cursor: grabbing !important; -webkit-
 .drag-ghost { position: fixed; z-index: 1000; pointer-events: none; transform: translate(-50%, -120%); max-width: 200px; background: var(--white); border-radius: 8px; padding: 6px 10px; font: 12px/15px var(--font-body); box-shadow: 0 6px 18px rgba(16, 42, 67, .22); border-left: 4px solid #00B8B5; }
 .drag-ghost strong { display: block; font-weight: 600; }
 .drag-hint { margin: -4px 0 8px; }
+
+/* Opening a day */
+.month-grid .cell:not(.out) { cursor: pointer; }
+.cell-num { align-self: flex-start; background: none; border: 0; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; font: 600 13px/18px var(--font-body); color: inherit; cursor: pointer; }
+.cell-num:hover, .cell-num:focus-visible { background: rgba(16, 42, 67, .08); }
+.day-group { font-size: 14px; margin: 0; }
+.day-view .day-row { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; font-size: 14px; line-height: 19px; border-radius: 10px; }
+.day-view .day-row strong { display: inline; }
+.day-row-top { display: flex; justify-content: space-between; gap: 8px; }
+.day-status { font-size: 12px; opacity: .85; }
+.day-view .chip-extra { padding-left: 14px; }
+@media (max-width: 820px) { .cell-num { font-size: 11px; line-height: 15px; padding: 1px 4px; margin: -1px -4px; } }

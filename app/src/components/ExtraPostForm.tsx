@@ -7,13 +7,13 @@ import { addPhotos } from '../data/photos';
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** Adds a post that wasn't in the plan, like an unplanned school activity, with the photos it's made from. */
-export default function ExtraPostForm({ me, cid, items, onClose, onAdded }: {
-  me: string; cid: string; items: ViewItem[]; onClose: () => void; onAdded: (id: string) => void;
+export default function ExtraPostForm({ me, cid, items, onClose, onAdded, date: startDate }: {
+  me: string; cid: string; items: ViewItem[]; onClose: () => void; onAdded: (id: string) => void; date?: string;
 }) {
   // The calendar's usual platforms, so the new post starts with the same ones.
   const usual = PLATFORMS.filter((p) => items.filter((i) => i.platforms.includes(p)).length > items.length / 2);
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(startDate ?? today());
   const [format, setFormat] = useState('carousel');
   const [platforms, setPlatforms] = useState<string[]>(usual.length ? usual : ['instagram']);
   const [caption, setCaption] = useState('');
