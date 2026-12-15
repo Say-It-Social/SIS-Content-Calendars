@@ -112,8 +112,8 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; line-height
 /* Client link */
 .cl { min-height: 100vh; background: var(--cloud, #E8F4F3); }
 .cl-head { background: #fff; color: var(--navy, #0D1B3D); padding: 16px 20px; border-bottom: 1px solid #dde7e6; }
-.cl-brand { width: 44px; height: 44px; display: block; border-radius: 10px; }
-@media (max-width: 640px) { .cl-brand { width: 40px; height: 40px; } }
+.cl-brand { height: 52px; width: auto; display: block; }
+@media (max-width: 640px) { .cl-brand { height: 46px; } }
 .cl-inner { max-width: 880px; margin: 0 auto; }
 .cl-for { font-size: 12px; color: #5b6b7a; }
 .cl-name { font-family: var(--font-head); font-weight: 700; font-size: 18px; }
