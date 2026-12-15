@@ -31,11 +31,29 @@ const FB: Record<string, string> = {
   'facebook visits': 'fb_profile_visits', 'facebook page visits': 'fb_profile_visits', 'page visits': 'fb_profile_visits', 'profile visits': 'fb_profile_visits', visits: 'fb_profile_visits',
   'facebook follows': 'fb_follows', follows: 'fb_follows', 'new follows': 'fb_follows', 'page follows': 'fb_follows', 'new followers': 'fb_follows', 'facebook followers': 'fb_follows',
 };
+// Card and series names Business Suite uses in some languages and regions, such as "View", "Audience" and "Number of visits".
+const EXTRA: [string, string][] = [
+  ['view', 'views'], ['number of views', 'views'], ['audience', 'reach'],
+  ['total content interaction', 'interactions'], ['total content interactions', 'interactions'], ['content interaction', 'interactions'],
+  ['clicks made on the link', 'link_clicks'], ['clicks of links', 'link_clicks'], ['link click', 'link_clicks'],
+  ['number of visits', 'profile_visits'], ['visit', 'profile_visits'],
+  ['followers', 'follows'], ['follower', 'follows'],
+];
+for (const [k, f] of EXTRA) { IG[k] ??= `ig_${f}`; FB[k] ??= `fb_${f}`; }
+IG['clicks of instagram links'] = 'ig_link_clicks'; FB['clicks of facebook links'] = 'fb_link_clicks';
+IG['instagram visit'] = 'ig_profile_visits'; FB['facebook visit'] = 'fb_profile_visits';
+
 /** Parts of interactions that per-post exports give as separate columns. */
 const PARTS = ['likes', 'reactions', 'comments', 'shares', 'saves'];
 
+/** Turns Hindi digits into 0 to 9, so numbers and dates written in Hindi read the same. */
+const digits = (s: string) => s.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966));
+const HINDI_MONTHS: [RegExp, number][] = [
+  [/जनवरी/, 1], [/फ़?फरवरी|फ़रवरी/, 2], [/मार्च/, 3], [/अप्रैल/, 4], [/मई/, 5], [/जून/, 6], [/जुलाई/, 7], [/अगस्त/, 8],
+  [/सितं?म?बर|सितम्बर|सितंबर/, 9], [/अक्[टत]ूबर/, 10], [/नवं?म?बर|नवम्बर|नवंबर/, 11], [/दिसं?म?बर|दिसम्बर|दिसंबर/, 12],
+];
 const norm = (s: string) => s.toLowerCase().replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
-const toNum = (s: string | undefined) => { const n = parseFloat(String(s ?? '').replace(/[₹$,%\s]/g, '')); return Number.isFinite(n) ? n : 0; };
+const toNum = (s: string | undefined) => { const n = parseFloat(digits(String(s ?? '')).replace(/[₹$,%\s]/g, '')); return Number.isFinite(n) ? n : 0; };
 
 function sourceOf(text: string, fallback: Source): Source {
   const t = norm(text);
@@ -53,15 +71,19 @@ const fieldFor = (name: string, src: Source) => {
 /** Reads dates in one column: works out whether 03/04/2026 means 3 April or March 4 from the other dates in it. */
 function dateReader(values: string[]) {
   let dayFirst: boolean | null = null;
-  for (const v of values) {
+  for (const raw of values) {
+    const v = digits(raw);
     const m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
     if (!m) continue;
     if (+m[1]! > 12) { dayFirst = true; break; }
     if (+m[2]! > 12) { dayFirst = false; break; }
   }
-  const guessed = dayFirst === null && values.some((v) => /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(v));
-  const read = (v: string): string | null => {
-    v = v.trim(); if (!v) return null;
+  const guessed = dayFirst === null && values.some((v) => /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(digits(v)));
+  const read = (raw: string): string | null => {
+    const v = digits(raw).trim(); if (!v) return null;
+    // Dates with Hindi month names, like "1 नवंबर 2026".
+    const hm = HINDI_MONTHS.find(([re]) => re.test(v));
+    if (hm) { const y = v.match(/\d{4}/); if (y) return `${y[0]}-${String(hm[1]).padStart(2, '0')}`; }
     let m = v.match(/^(\d{4})-(\d{2})/); if (m) return `${m[1]}-${m[2]}`;
     m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
     if (m) { const mo = dayFirst ? +m[2]! : +m[1]!; let y = +m[3]!; if (y < 100) y += 2000; return mo >= 1 && mo <= 12 ? `${y}-${String(mo).padStart(2, '0')}` : null; }
