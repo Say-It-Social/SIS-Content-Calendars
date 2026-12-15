@@ -1,20 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { PhotoPicker } from './Photos';
+import { addPhotos, deletePhoto, watchPhotos, type Photo } from '../data/photos';
 import { FORMATS, PLATFORMS, STATUSES, formatLabel, platformLabel, type Block, type Item, type Link, type Status, type ViewItem } from '../data/calendars';
 import type { Member } from '../data/members';
 
 type Draft = Pick<Item, 'title' | 'date' | 'when' | 'group' | 'format' | 'platforms' | 'caption' | 'note' | 'assignee' | 'kind'> & {
+  extra: boolean; hideFromClient: boolean;
   status: Status; hashtags: string; links: Link[]; blocks: Block[];
 };
 
-export default function PostEditor({ it, members, onSave, onCancel, onDelete }: {
-  it: ViewItem; members: Member[];
+export default function PostEditor({ it, members, onSave, onCancel, onDelete, cid, me }: {
+  it: ViewItem; members: Member[]; cid: string; me: string;
   onSave: (patch: Partial<Item>) => Promise<void>; onCancel: () => void; onDelete: () => Promise<void>;
 }) {
   const [d, setD] = useState<Draft>({
     title: it.title, date: it.date, when: it.when, group: it.group, format: it.format, platforms: it.platforms, kind: it.kind,
     caption: it.caption, note: it.note ?? null, assignee: it.assignee ?? null, status: it.effStatus,
-    hashtags: it.hashtags.join(' '), links: it.links ?? [], blocks: it.blocks,
+    hashtags: it.hashtags.join(' '), links: it.links ?? [], blocks: it.blocks, extra: !!it.extra, hideFromClient: !!it.hideFromClient,
   });
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [photoBusy, setPhotoBusy] = useState('');
+  useEffect(() => watchPhotos(cid, it.id, setPhotos), [cid, it.id]);
+  const upload = async (files: File[]) => {
+    setPhotoBusy(`Saving ${files.length} photo${files.length === 1 ? '' : 's'}…`); setErr('');
+    try { await addPhotos(me, cid, it.id, files, photos.length ? Math.max(...photos.map((p) => p.order)) + 1 : 0); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    finally { setPhotoBusy(''); }
+  };
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -33,6 +45,7 @@ export default function PostEditor({ it, members, onSave, onCancel, onDelete }: 
         hashtags: [...new Set((d.hashtags.match(/#[\p{L}\p{N}_]+/gu) ?? []))],
         links: d.links.filter((l) => l.url.trim()).map((l) => ({ label: l.label.trim() || 'Link', url: l.url.trim() })),
         blocks: d.blocks.filter((b) => b.heading || b.text?.trim() || b.items?.length),
+        extra: d.extra, hideFromClient: d.hideFromClient,
       });
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); }
   };
@@ -70,6 +83,27 @@ export default function PostEditor({ it, members, onSave, onCancel, onDelete }: 
             <label key={p}><input type="checkbox" checked={d.platforms.includes(p)} onChange={(e) => set('platforms', e.target.checked ? [...d.platforms, p] : d.platforms.filter((x) => x !== p))} />{platformLabel(p)}</label>
           ))}
         </div>
+      </fieldset>
+      <div className="check-row">
+        <label><input type="checkbox" checked={d.extra} onChange={(e) => set('extra', e.target.checked)} />Extra post, outside the plan</label>
+        <label><input type="checkbox" checked={d.hideFromClient} onChange={(e) => set('hideFromClient', e.target.checked)} />Keep it off the client link</label>
+      </div>
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
+        <legend style={{ marginBottom: 6 }}>Photos</legend>
+        {photos.length > 0 && (
+          <div className="photo-grid">
+            {photos.map((p) => (
+              <div key={p.id} className="photo-thumb pending">
+                <img src={p.data} alt={p.name} />
+                <button type="button" className="photo-x" aria-label="Remove this photo" disabled={!!photoBusy}
+                  onClick={() => { setPhotoBusy('Removing…'); void deletePhoto(me, cid, it.id, p.id).finally(() => setPhotoBusy('')); }}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <PhotoPicker count={photos.length} pending={[]} busy={!!photoBusy} onPick={(f) => void upload(f)} onRemovePending={() => undefined} />
+        {photoBusy && <span className="small muted" role="status">{photoBusy}</span>}
+        <span className="small muted">Photos save as soon as you add or remove them.</span>
       </fieldset>
       <label className="field">Caption<textarea className="input" rows={6} value={d.caption ?? ''} onChange={(e) => set('caption', e.target.value)} /></label>
       <label className="field">Hashtags<input className="input" value={d.hashtags} onChange={(e) => set('hashtags', e.target.value)} /></label>

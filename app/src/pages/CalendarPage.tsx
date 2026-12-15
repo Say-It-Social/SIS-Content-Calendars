@@ -17,6 +17,9 @@ import PlanOverview from '../components/PlanOverview';
 import MonthCalendar from '../components/MonthCalendar';
 import ShootDays, { ShootPopup } from '../components/ShootDays';
 import type { Shoot } from '../data/calendars';
+import ExtraPostForm from '../components/ExtraPostForm';
+import { PhotoGrid } from '../components/Photos';
+import { watchPhotos, type Photo } from '../data/photos';
 import { approvals, feedbackTime, watchFeedback, type Feedback } from '../data/feedback';
 import './calendar.css';
 import './work.css';
@@ -39,6 +42,9 @@ export default function CalendarPage() {
   const shownView: View = view ?? (!narrow && dated.length > (items?.length ?? 0) / 2 ? 'month' : 'list');
   const [selected, setSelected] = useState<string | null>(null);
   const [shoot, setShoot] = useState<Shoot | null>(null);
+  const [addingExtra, setAddingExtra] = useState(false);
+  const [extraNote, setExtraNote] = useState('');
+  const [selPhotos, setSelPhotos] = useState<Photo[]>([]);
   const [editing, setEditing] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [f, setF] = useState({ platform: '', format: '', status: '', assignee: '' });
@@ -47,6 +53,7 @@ export default function CalendarPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [briefs, setBriefs] = useState<Brief[]>([]);
   useEffect(() => watchBriefsForCalendar(cid, setBriefs), [cid]);
+  useEffect(() => (selected ? watchPhotos(cid, selected, setSelPhotos) : (setSelPhotos([]), undefined)), [cid, selected]);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [confirmOff, setConfirmOff] = useState(false);
   const [linkNote, setLinkNote] = useState<{ url: string; copied: boolean } | null>(null);
@@ -170,17 +177,22 @@ export default function CalendarPage() {
           <select className="input" aria-label="Status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
           {members.length > 0 && <select className="input" aria-label="Assigned to" value={f.assignee} onChange={(e) => setF({ ...f, assignee: e.target.value })}><option value="">Everyone</option>{members.map((m) => <option key={m.email} value={m.email}>{m.name || m.email}</option>)}</select>}
           {canEdit && <button className="btn" onClick={() => setBulk(true)}>Paste rows</button>}
+          {canEdit && <button className="btn" disabled={!!busy} onClick={() => setAddingExtra(true)}>Add an extra post</button>}
           {canEdit && <button className="btn btn-primary" disabled={!!busy} onClick={() => void addOne()}>Add post</button>}
         </div>
       </div>
 
+      {extraNote && <div className="notice" role="status"><span>{extraNote}</span><button className="btn-link small" onClick={() => setExtraNote('')}>Hide</button></div>}
+      {addingExtra && <ExtraPostForm me={me} cid={cid} items={items} onClose={() => setAddingExtra(false)}
+        onAdded={(id) => { setAddingExtra(false); setSelected(id); setEditing(false); setView('month');
+          setExtraNote(campaign.publishedTo ? 'Extra post added. Press Update client link when you want the client to see it.' : 'Extra post added.'); }} />}
       {bulk && <BulkAdd start={items.length + 1} defaultMonth={campaign.start?.slice(0, 7) ?? null} onCancel={() => setBulk(false)} onAdd={async (rows) => { await addItems(me, cid, rows); setBulk(false); }} />}
 
       <div className="work-body">
         <div className="cal-main" style={{ flexBasis: '100%' }}>
           <div className="print-only"><h2>{campaign.title}</h2></div>
           {filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
-          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id) }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
+          {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>
@@ -199,7 +211,7 @@ export default function CalendarPage() {
           {editing && canEdit ? (
             <div className="stack post-pop">
               <div><button className="btn-link small" onClick={() => setEditing(false)}>Back to the post</button></div>
-              <PostEditor key={sel.id} it={sel} members={members}
+              <PostEditor key={sel.id} it={sel} members={members} cid={cid} me={me}
                 onCancel={() => setEditing(false)}
                 onSave={async (patch: Partial<Item>) => { await saveItem(me, cid, sel.id, patch); setEditing(false); }}
                 onDelete={async () => { await deleteItem(me, cid, sel.id); setSelected(null); setEditing(false); }} />
@@ -207,7 +219,9 @@ export default function CalendarPage() {
           ) : (
             <div className="stack post-pop">
               <div className="row between"><span className="small muted">{whenLabel(sel, true)}{sel.group ? ` · ${sel.group}` : ''}</span><StatusPill status={sel.effStatus} /></div>
+              {(sel.extra || sel.hideFromClient) && <div className="meta">{sel.extra && <span className="tag tag-extra">Extra post, outside the plan</span>}{sel.hideFromClient && <span className="tag">Not on the client link</span>}</div>}
               {sel.assignee && <div className="small">Assigned to {members.find((m) => m.email === sel.assignee)?.name || sel.assignee}</div>}
+              <PhotoGrid photos={selPhotos} />
               <PostBody it={sel} />
               <ClientReplies list={feedback.filter((x) => x.postId === sel.id)} approvedNow={approved.has(sel.id)}
                 canMark={canEdit && approved.has(sel.id) && sel.effStatus !== 'approved' && sel.effStatus !== 'posted'} busy={busy === 'status'}
@@ -260,7 +274,7 @@ function ListView({ items, notes, selected, onPick }: { items: ViewItem[]; notes
               <div className="post-when">{i.date ? <><b>{+i.date.slice(8, 10)}</b>{new Date(i.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', month: 'short' })}</> : (i.when || '—')}</div>
               <div className="post-info">
                 <div className="post-title">{i.title}</div>
-                <div className="meta"><StatusPill status={i.effStatus} /><span className="tag">{formatLabel(i.format)}</span>{i.platforms.map((p) => <span key={p} className="tag">{platformLabel(p)}</span>)}</div>
+                <div className="meta"><StatusPill status={i.effStatus} />{i.extra && <span className="tag tag-extra">Extra</span>}<span className="tag">{formatLabel(i.format)}</span>{i.platforms.map((p) => <span key={p} className="tag">{platformLabel(p)}</span>)}</div>
                 <div className="print-only"><PostBody it={i} /></div>
               </div>
             </button>
@@ -281,7 +295,7 @@ function BoardView({ items, selected, onPick }: { items: ViewItem[]; selected: s
             <h3><span>{s.label}</span><span className="muted">{here.length}</span></h3>
             {here.map((i) => (
               <button key={i.id} className="board-card" aria-pressed={selected === i.id} onClick={() => onPick(i.id)}>
-                <span className="small muted">{whenLabel(i)} · {formatLabel(i.format)}</span>
+                <span className="small muted">{whenLabel(i)} · {i.extra ? 'Extra · ' : ''}{formatLabel(i.format)}</span>
                 <span style={{ fontWeight: 600 }}>{i.title}</span>
               </button>
             ))}

@@ -5,6 +5,8 @@ import { approvals, feedbackTime, NAME_MAX, REMARK_MAX, sendFeedback, watchFeedb
 import MonthCalendar from '../components/MonthCalendar';
 import ShootDays, { ShootPopup } from '../components/ShootDays';
 import type { Shoot } from '../data/calendars';
+import { PhotoGrid } from '../components/Photos';
+import { watchPublishedPhotos, type Photo } from '../data/photos';
 import Modal from '../components/Modal';
 import { whenLabel } from '../components/PostDetails';
 import ReportView from '../components/ReportView';
@@ -132,6 +134,8 @@ function PostPopup({ post: p, cid, linkId, status, list, approval, onClose }: {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [sent, setSent] = useState('');
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  useEffect(() => (p.photos ? watchPublishedPhotos(linkId, cid, p.id, setPhotos) : undefined), [linkId, cid, p.id, p.photos]);
   const send = async (kind: FeedbackKind) => {
     setBusy(kind); setErr(''); setSent('');
     try {
@@ -157,6 +161,8 @@ function PostPopup({ post: p, cid, linkId, status, list, approval, onClose }: {
           <span className="small muted">{whenLabel(p, true)} · {formatLabel(p.format)}{p.platforms.length ? ` · ${p.platforms.map(platformLabel).join(', ')}` : ''}</span>
           <span className={`pill ${statusInfo(status).pill}`}>{clientLabel(status)}</span>
         </div>
+        {p.extra && <div className="meta"><span className="tag tag-extra">Extra post</span></div>}
+        <PhotoGrid photos={photos} />
         {p.details?.length ? (
           <div className="post-details">
             {p.details.map((b, i) => (

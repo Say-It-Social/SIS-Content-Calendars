@@ -7,9 +7,11 @@ export interface MonthItem {
   id: string; date: string | null; when?: string | null; group?: string | null; title: string; format: string; status: Status;
   /** A short note shown as a small mark on the chip, like "Approved by the client". */
   flag?: string;
+  /** An extra post outside the plan. */
+  extra?: boolean;
 }
 
-const chipLabel = (i: MonthItem) => formatLabel(i.format);
+const chipLabel = (i: MonthItem) => (i.extra ? `Extra · ${formatLabel(i.format)}` : formatLabel(i.format));
 
 /** A month grid with arrows between months, and the posts with no date listed under it. */
 export default function MonthCalendar({ items, selected, onPick, label = (s) => statusInfo(s).label, shoots = [] }: {
@@ -41,7 +43,7 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
           <h2 style={{ fontSize: 16 }}>No date yet ({undated.length})</h2>
           <div className="grid-2" style={{ gap: 8 }}>
             {undated.map((i) => (
-              <button key={i.id} className={`chip-post st-${i.status}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)}
+              <button key={i.id} className={`chip-post st-${i.status}${i.extra ? ' chip-extra' : ''}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)}
                 aria-label={`${chipLabel(i)}: ${i.title}, ${label(i.status)}${i.flag ? `, ${i.flag}` : ''}`}>
                 {i.flag && <span className="chip-flag" title={i.flag} />}
                 <strong>{chipLabel(i)} · {i.when || i.group || 'Not scheduled'}</strong>{i.title}
@@ -80,7 +82,7 @@ function MonthGrid({ month, items, selected, onPick, label, shoots, onShoot }: {
               </button>
             ))}
             {here.map((i) => (
-              <button key={i.id} className={`chip-post st-${i.status}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)}
+              <button key={i.id} className={`chip-post st-${i.status}${i.extra ? ' chip-extra' : ''}`} aria-pressed={selected === i.id} onClick={() => onPick(i.id)}
                 title={`${label(i.status)}${i.flag ? ` · ${i.flag}` : ''}`} aria-label={`${chipLabel(i)}: ${i.title}, ${label(i.status)}${i.flag ? `, ${i.flag}` : ''}`}>
                 {i.flag && <span className="chip-flag" />}
                 <strong>{chipLabel(i)}</strong><span className="chip-title">{i.title}</span>

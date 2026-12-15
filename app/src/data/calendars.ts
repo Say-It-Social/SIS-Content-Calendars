@@ -5,6 +5,7 @@ import {
 import { db } from '../firebase';
 import { logActivity } from './activity';
 import type { SharedReport } from './reports';
+import { deletePhotosOf, movePublishedPhotos, publishPhotos, unpublishPhotos } from './photos';
 
 /** The five post statuses from the design brief, in order. */
 export type Status = 'planning' | 'in-design' | 'waiting' | 'approved' | 'posted';
@@ -90,6 +91,12 @@ export interface Item {
   links?: Link[];
   note?: string | null;
   updatedBy?: string;
+  /** An extra post the team made outside the plan, like an unplanned school activity. */
+  extra?: boolean;
+  /** Kept off the client link. */
+  hideFromClient?: boolean;
+  /** How many photos the post has (the photos themselves are kept apart). */
+  photos?: number;
 }
 
 /** An item with its status and links worked out, including what the old page saved. */
@@ -168,6 +175,7 @@ export async function addItems(by: string, cid: string, items: Omit<Item, 'id'>[
 }
 
 export async function deleteItem(by: string, cid: string, id: string) {
+  await deletePhotosOf(cid, id);
   await deleteDoc(doc(itemsCol(cid), id));
   await logActivity(by, 'deleted a post', `${cid}/${id}`);
 }
@@ -275,6 +283,8 @@ export interface ClientPost {
   idea: { label: string | null; text: string } | null;
   /** The post's plan for the client to review, like the execution, on-screen text or slides. Leaves out team-only notes. */
   details?: Block[];
+  extra?: boolean;
+  photos?: number;
 }
 export interface PublishedCalendar { title: string; start: string | null; end: string | null; groupNotes: Record<string, string>; posts: ClientPost[]; overview?: Block[]; shoots?: Shoot[]; publishedAt?: Timestamp | null }
 export interface ClientLinkDoc { client: string; clientName: string; color: string; logo?: string | null; createdAt?: Timestamp | null }
@@ -308,6 +318,7 @@ export async function resetClientLink(by: string, client: { id: string; name: st
   oldFeedback.docs.forEach((d) => { batch.set(doc(linksCol, id, 'feedback', d.id), d.data()); batch.delete(d.ref); });
   batch.delete(doc(linksCol, oldId));
   batch.update(doc(db, 'clients', client.id), { linkId: id, updatedBy: by, updatedAt: serverTimestamp() });
+  await movePublishedPhotos(oldId, id);
   old.docs.forEach((d) => batch.update(doc(campaignsCol, d.id), { publishedTo: id }));
   await batch.commit();
   await logActivity(by, 'reset a client link', client.id);
@@ -322,7 +333,7 @@ export function toClientPost(it: ViewItem): ClientPost {
   const details = it.blocks.filter((b) => !b.heading && (b.text || b.items?.length) && !INTERNAL_LABEL.test(b.label ?? ''));
   return {
     id: it.id, date: it.date, when: it.when, group: it.group, title: it.title, kind: it.kind, format: it.format,
-    platforms: it.platforms, caption: it.caption, hashtags: it.hashtags, status: it.effStatus,
+    platforms: it.platforms, caption: it.caption, hashtags: it.hashtags, status: it.effStatus, extra: !!it.extra, photos: it.photos ?? 0,
     idea: first && first.text ? { label: first.label ?? null, text: first.text } : null,
     details: details.map((b) => ({ ...(b.label ? { label: b.label } : {}), ...(b.text ? { text: b.text } : {}), ...(b.items ? { items: b.items } : {}) })),
   };
@@ -335,8 +346,9 @@ export async function publishCalendar(by: string, linkId: string, campaign: Camp
     // Shoot days, and the overview's notes about them, reach the client only when the team chooses.
     overview: (campaign.overview ?? []).filter((b) => campaign.shootsOnClientLink || !/shoot/i.test(b.label ?? '')),
     shoots: campaign.shootsOnClientLink ? campaign.shoots ?? [] : [],
-    posts: items.map(toClientPost),
+    posts: items.filter((it) => !it.hideFromClient).map(toClientPost),
   };
+  await publishPhotos(linkId, campaign.id, copy.posts.filter((p) => p.photos).map((p) => p.id));
   await setDoc(doc(linksCol, linkId, 'calendars', campaign.id), { ...copy, publishedBy: by, publishedAt: serverTimestamp() });
   await updateCampaign(by, campaign.id, { publishedTo: linkId, publishedAt: serverTimestamp() as unknown as Timestamp });
   await logActivity(by, 'published a calendar to the client link', campaign.id);
@@ -344,6 +356,7 @@ export async function publishCalendar(by: string, linkId: string, campaign: Camp
 
 export async function unpublishCalendar(by: string, linkId: string, cid: string) {
   await deleteDoc(doc(linksCol, linkId, 'calendars', cid));
+  await unpublishPhotos(linkId, cid);
   await updateCampaign(by, cid, { publishedTo: null, publishedAt: null });
   await logActivity(by, 'took a calendar off the client link', cid);
 }
