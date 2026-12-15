@@ -76,7 +76,7 @@ function Bars({ rows, total }: { rows: { label: string; v: number; color: string
       {rows.map((r) => (
         <div key={r.label} className="rp-bar">
           <span className="small">{r.label}</span>
-          <div className="rp-track"><div style={{ width: `${(r.v / max) * 100}%`, background: r.color }} /></div>
+          <div className="rp-track"><div style={{ width: `${(r.v / max) * 100}%`, background: r.color, ...(r.v ? {} : { minWidth: 0 }) }} /></div>
           <span className="small" style={{ fontWeight: 600 }}>{fmtNum(r.v)}{total ? <span className="muted" style={{ fontWeight: 400 }}> ({Math.round((r.v / total) * 100)}%)</span> : null}</span>
         </div>
       ))}

@@ -33,7 +33,7 @@ const FB: Record<string, string> = {
 };
 // Card and series names Business Suite uses in some languages and regions, such as "View", "Audience" and "Number of visits".
 const EXTRA: [string, string][] = [
-  ['view', 'views'], ['number of views', 'views'], ['audience', 'reach'],
+  ['view', 'views'], ['number of views', 'views'], ['audience', 'reach'], ['access', 'reach'], ['accounts reached', 'reach'],
   ['total content interaction', 'interactions'], ['total content interactions', 'interactions'], ['content interaction', 'interactions'],
   ['clicks made on the link', 'link_clicks'], ['clicks of links', 'link_clicks'], ['link click', 'link_clicks'],
   ['number of visits', 'profile_visits'], ['visit', 'profile_visits'],
@@ -41,7 +41,8 @@ const EXTRA: [string, string][] = [
 ];
 for (const [k, f] of EXTRA) { IG[k] ??= `ig_${f}`; FB[k] ??= `fb_${f}`; }
 IG['clicks of instagram links'] = 'ig_link_clicks'; FB['clicks of facebook links'] = 'fb_link_clicks';
-IG['instagram visit'] = 'ig_profile_visits'; FB['facebook visit'] = 'fb_profile_visits';
+IG['instagram visit'] = 'ig_profile_visits'; IG['number of visits to instagram profile'] = 'ig_profile_visits'; IG['instagram link click'] = 'ig_link_clicks';
+FB['number of visits to facebook page'] = 'fb_profile_visits'; FB['facebook link click'] = 'fb_link_clicks'; FB['facebook visit'] = 'fb_profile_visits';
 
 /** Parts of interactions that per-post exports give as separate columns. */
 const PARTS = ['likes', 'reactions', 'comments', 'shares', 'saves'];
@@ -53,7 +54,13 @@ const HINDI_MONTHS: [RegExp, number][] = [
   [/सितं?म?बर|सितम्बर|सितंबर/, 9], [/अक्[टत]ूबर/, 10], [/नवं?म?बर|नवम्बर|नवंबर/, 11], [/दिसं?म?बर|दिसम्बर|दिसंबर/, 12],
 ];
 const norm = (s: string) => s.toLowerCase().replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
-const toNum = (s: string | undefined) => { const n = parseFloat(digits(String(s ?? '')).replace(/[₹$,%\s]/g, '')); return Number.isFinite(n) ? n : 0; };
+/** Reads a number as Meta writes it: 1,28,349 or 1,234.5, and also short forms like "1.3 lakhs", "87.3 thousand" or "2 लाख". */
+const toNum = (s: string | undefined) => {
+  const t = digits(String(s ?? '')).toLowerCase();
+  const mult = /lakh|लाख/.test(t) ? 1e5 : /crore|करोड़/.test(t) ? 1e7 : /thousand|हज़ार|हजार|\bk\b/.test(t) ? 1e3 : /million|\bm\b/.test(t) ? 1e6 : 1;
+  const n = parseFloat(t.replace(/[^0-9.\-]/g, ''));
+  return Number.isFinite(n) ? Math.round(n * mult * 100) / 100 : 0;
+};
 
 function sourceOf(text: string, fallback: Source): Source {
   const t = norm(text);
