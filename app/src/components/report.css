@@ -99,3 +99,22 @@
 .dash-card .rp-spark { max-width: none; }
 .imp-reach { width: 130px; text-align: right; font: inherit; padding: 4px 6px; border: 1px solid #c9d3d3; border-radius: 6px; }
 .imp-accounts { display: grid; gap: 4px; margin-top: 6px; }
+
+/* Type numbers pop-up */
+.tn-pick { display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1fr) auto; gap: 12px; align-items: end; }
+.tn-pick .seg { border: 1px solid #d5dede; }
+.tn-group { border: 0; padding: 0; margin: 0; }
+.tn-group legend { font-weight: 700; font-family: var(--font-head); margin-bottom: 4px; }
+.tn-field .tn-note { font-weight: 400; color: #5b6b7a; }
+.tn-now { font-size: 12px; font-weight: 400; color: #5b6b7a; min-height: 16px; }
+.tn-will { color: #145c59; font-weight: 600; }
+.tn-err { color: #B3261E; font-weight: 600; }
+.tn-bad { border-color: #B3261E !important; }
+@media (max-width: 640px) {
+  .tn-pick { grid-template-columns: 1fr; }
+  .tn-pick .seg { width: 100%; }
+  .tn-pick .seg button { flex: 1; }
+}
+.tn-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.tn-grid .input { width: 100%; }
+@media (max-width: 640px) { .tn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

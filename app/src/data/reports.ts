@@ -106,3 +106,38 @@ export async function saveImported(by: string, cid: string, months: Record<strin
   if (ads) await setDoc(doc(db, 'reports', cid, 'months', '_ads'), { adsData: JSON.stringify(ads) }, { merge: true });
   await logActivity(by, 'imported Meta numbers into a report', `${cid} ${Object.keys(months).sort().join(', ')}${ads ? ' and ads' : ''}`);
 }
+
+/** The numbers the team types for one platform: Business Suite's monthly cards, posts and formats. */
+export type TypedPlatform = 'ig' | 'fb';
+export const TYPED_FORMATS: [string, string][] = [['fmt_reels', 'Reels'], ['fmt_carousels', 'Carousels'], ['fmt_statics', 'Statics'], ['fmt_stories', 'Stories'], ['fmt_videos', 'Videos']];
+export const typedFields = (p: TypedPlatform): { title: string; hint?: string; fields: [string, string, string?][] }[] => [
+  { title: 'From the Insights cards', hint: 'Pick the whole month in Meta Business Suite Insights and copy each card’s number.', fields: [
+    [`${p}_reach`, 'Reach', 'Viewers card'], [`${p}_views`, 'Views'], [`${p}_interactions`, 'Interactions'],
+    [`${p}_link_clicks`, 'Link clicks'], [`${p}_profile_visits`, p === 'ig' ? 'Profile visits' : 'Page visits'], [`${p}_follows`, 'New follows'],
+  ] },
+  { title: 'Posts', fields: [[`posts_${p}`, 'Posts published'], ...TYPED_FORMATS.map(([k, l]) => [`${k}_${p}`, l] as [string, string])] },
+];
+
+/**
+ * Saves numbers typed for one platform and month. Only the numbers given change: a box left empty keeps
+ * what is there now, and 0 clears a number. Each format's total is Instagram's plus Facebook's, the same
+ * rule the Meta import uses, so the other platform keeps its share.
+ */
+export function typedChanges(p: TypedPlatform, typed: Record<string, number>, had: MonthData | undefined) {
+  const out: Record<string, number> = { ...typed };
+  for (const [fmt] of TYPED_FORMATS) {
+    if (typed[`${fmt}_${p}`] == null) continue;
+    const other = p === 'ig' ? 'fb' : 'ig';
+    out[fmt] = typed[`${fmt}_${p}`]! + num(had, `${fmt}_${other}`);
+  }
+  return out;
+}
+
+export async function saveTyped(by: string, cid: string, month: string, p: TypedPlatform, typed: Record<string, number>, had: MonthData | undefined) {
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Pick a month.');
+  const fields = typedChanges(p, typed, had);
+  if (!Object.keys(fields).length) throw new Error('Type at least one number.');
+  await setDoc(doc(db, 'reports', cid, 'months', month), fields, { merge: true });
+  await logActivity(by, `typed ${p === 'ig' ? 'Instagram' : 'Facebook'} report numbers`, `${cid} ${month}`);
+  return fields;
+}

@@ -66,7 +66,7 @@ const HINDI_MONTHS: [RegExp, number][] = [
 ];
 const norm = (s: string) => s.toLowerCase().replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
 /** Reads a number as Meta writes it: 1,28,349 or 1,234.5, and also short forms like "1.3 lakhs", "87.3 thousand" or "2 लाख". */
-const toNum = (s: string | undefined) => {
+export const toNum = (s: string | undefined) => {
   const t = digits(String(s ?? '')).toLowerCase();
   const mult = /lakh|लाख/.test(t) ? 1e5 : /crore|करोड़/.test(t) ? 1e7 : /thousand|हज़ार|हजार|\bk\b/.test(t) ? 1e3 : /million|\bm\b/.test(t) ? 1e6 : 1;
   const n = parseFloat(t.replace(/[^0-9.\-]/g, ''));
