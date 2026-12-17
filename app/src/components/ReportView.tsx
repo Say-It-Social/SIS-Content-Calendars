@@ -191,11 +191,12 @@ export default function ReportView({ data, actions }: { data: ReportData; action
 
       {d.notes && <div className="card stack" style={{ gap: 6 }}><h2 style={{ fontSize: 18 }}>Notes for {fmtMonth(cur)}</h2><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{String(d.notes)}</p></div>}
 
-      <div className="grid-2">
+      <div className="grid-2 rp-grid">
         <section className="card stack rp-trend-card"><h2 style={{ fontSize: 18 }}>Month by month</h2><TrendChart p={plat} months={data.months} keys={keys} cur={cur} onPick={setActive} /></section>
         {plat === 'all' ? (
-          <section className="card stack">
+          <section className="card stack rp-ab-card">
             <h2 style={{ fontSize: 18 }}>Instagram and Facebook in {fmtMonth(cur)}</h2>
+            <div className="rp-ab-body">
             {both(d, 'views') > 0 && (
               <div className="row rp-share" key={cur}>
                 <Donut label="Where views came from" parts={[{ label: 'Instagram', v: num(d, 'ig_views'), color: '#E1306C' }, { label: 'Facebook', v: num(d, 'fb_views'), color: '#1877F2' }]} />
@@ -206,20 +207,23 @@ export default function ReportView({ data, actions }: { data: ReportData; action
                 </div>
               </div>
             )}
+            <div className="rp-ab-bars">
             {(['views', 'reach', 'interactions', 'follows'] as const).map((f) => (
               <div key={`${cur}-${f}`} className="stack" style={{ gap: 4 }}>
                 <span className="small" style={{ fontWeight: 600, textTransform: 'capitalize' }}>{f}</span>
                 <Bars rows={[{ label: 'Instagram', v: num(d, `ig_${f}`), color: '#E1306C' }, { label: 'Facebook', v: num(d, `fb_${f}`), color: '#1877F2' }]} />
               </div>
             ))}
+            </div>
+            </div>
           </section>
         ) : (
-          <section className="card stack"><h2 style={{ fontSize: 18 }}>Posts in {fmtMonth(cur)}</h2>{postsTotal(d) ? <Bars rows={posts} /> : <p className="small muted" style={{ margin: 0 }}>No post counts for this month.</p>}</section>
+          <section className="card stack rp-ab-card"><h2 style={{ fontSize: 18 }}>Posts in {fmtMonth(cur)}</h2>{postsTotal(d) ? <Bars rows={posts} /> : <p className="small muted" style={{ margin: 0 }}>No post counts for this month.</p>}</section>
         )}
       </div>
 
       {plat === 'all' && (postsTotal(d) > 0 || fmtTotal > 0) && (
-        <div className="grid-2">
+        <div className="grid-2 rp-grid">
           {postsTotal(d) > 0 && <section className="card stack"><h2 style={{ fontSize: 18 }}>Posts published</h2><Bars rows={posts} /><p className="small" style={{ margin: 0 }}><strong>{postsTotal(d)}</strong> posts in all</p></section>}
           {fmtTotal > 0 && <section className="card stack"><h2 style={{ fontSize: 18 }}>Formats</h2><Bars rows={fmts} total={fmtTotal} />{d.fmt_best && <p className="small" style={{ margin: 0 }}>Best format this month: <strong>{String(d.fmt_best)}</strong></p>}</section>}
         </div>

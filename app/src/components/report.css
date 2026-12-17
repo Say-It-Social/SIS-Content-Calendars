@@ -120,7 +120,16 @@
 @media (max-width: 640px) { .tn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Month by month: the chart fills the rest of its card (as tall as the card beside it) and is drawn at real size. */
 .rp-trend-card .rp-chart { flex: 1; display: flex; flex-direction: column; gap: 10px; }
-.rp-plot { position: relative; flex: 1; min-height: 300px; }
+.rp-plot { position: relative; flex: 1; min-height: 340px; }
 .rp-plot > svg { position: absolute; inset: 0; display: block; overflow: visible; }
 @media (max-width: 640px) { .rp-plot { min-height: 260px; } }
 @media print { .rp-plot { min-height: 260px; } }
+/* Report cards use the whole page width: no empty column on the right. Month by month and the Instagram and Facebook card each take a full row. */
+.rp-grid { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.rp-grid > .rp-trend-card, .rp-grid > .rp-ab-card { grid-column: 1 / -1; }
+.rp-ab-card { container-type: inline-size; }
+.rp-ab-body { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 20px 40px; align-items: start; }
+.rp-ab-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 40px; }
+.rp-ab-bars > * { min-width: 0; }
+@container (max-width: 900px) { .rp-ab-bars { grid-template-columns: 1fr; } }
+@container (max-width: 640px) { .rp-ab-body { grid-template-columns: 1fr; } }
