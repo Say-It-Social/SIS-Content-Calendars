@@ -97,3 +97,4 @@
 .dash-col { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; justify-content: flex-end; }
 .dash-col:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; border-radius: 8px; }
 .dash-card .rp-spark { max-width: none; }
+.imp-reach { width: 130px; text-align: right; font: inherit; padding: 4px 6px; border: 1px solid #c9d3d3; border-radius: 6px; }

@@ -6,9 +6,13 @@ import type { Sheet } from './sheets';
 import type { AdsCampaign, AdsData } from './reports';
 
 export type Source = 'ig' | 'fb';
-export interface FileResult { file: string; sheet: string; kind: 'metric' | 'table' | 'posts' | 'ads' | 'skipped'; summary: string }
+export interface FileResult { file: string; sheet: string; kind: 'metric' | 'table' | 'posts' | 'ads' | 'reach' | 'skipped'; summary: string }
+/** A month's reach that the files can't give, because Meta's daily viewers can't be added up into a month. */
+export interface ReachNeeded { month: string; field: string; file: string; dailySum: number; bestDay: number }
 export interface ImportResult {
   months: Record<string, Record<string, number>>;
+  /** Reach the team has to type in from the Viewers card in Meta's insights. */
+  reach: ReachNeeded[];
   ads: AdsData | null;
   files: FileResult[];
   /** Notes for the team about guesses we made, such as how dates were read. */
@@ -21,6 +25,7 @@ const IG: Record<string, string> = {
   'content interactions': 'ig_interactions', interactions: 'ig_interactions', 'instagram interactions': 'ig_interactions', 'instagram content interactions': 'ig_interactions', engagement: 'ig_interactions', 'total interactions': 'ig_interactions',
   'instagram link clicks': 'ig_link_clicks', 'link clicks': 'ig_link_clicks', 'website clicks': 'ig_link_clicks', 'external link taps': 'ig_link_clicks',
   'instagram profile visits': 'ig_profile_visits', 'instagram profile visit': 'ig_profile_visits', 'profile visits': 'ig_profile_visits', visits: 'ig_profile_visits', 'profile activity': 'ig_profile_visits',
+  viewers: 'ig_reach', 'instagram viewers': 'ig_reach',
   'instagram follows': 'ig_follows', follows: 'ig_follows', 'new followers': 'ig_follows', 'instagram followers': 'ig_follows',
 };
 const FB: Record<string, string> = {
@@ -62,12 +67,13 @@ const toNum = (s: string | undefined) => {
   return Number.isFinite(n) ? Math.round(n * mult * 100) / 100 : 0;
 };
 
-function sourceOf(text: string, fallback: Source): Source {
+function namedSource(text: string): Source | null {
   const t = norm(text);
   if (/instagram|\big\b/.test(t)) return 'ig';
   if (/facebook|\bfb\b/.test(t)) return 'fb';
-  return fallback;
+  return null;
 }
+const SRC_NAME = (s: Source) => (s === 'ig' ? 'Instagram' : 'Facebook');
 const fieldFor = (name: string, src: Source) => {
   const map = src === 'ig' ? IG : FB; const n = norm(name);
   if (map[n]) return map[n];
@@ -118,7 +124,18 @@ class Collector {
 
 export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: Source): ImportResult {
   const out = new Collector(); const results: FileResult[] = []; const notes = new Set<string>();
+  const reach: ReachNeeded[] = [];
   let ads: AdsData | null = null;
+  // Business Suite names some files only "Views" or "Viewers". When the other files in the same batch all say
+  // Facebook (or all say Instagram), those go with them instead of with the choice in the pop-up.
+  const named = new Set<Source>();
+  for (const f of files) for (const sh of f.sheets) { const s = namedSource(`${f.name} ${sh.name} ${(sh.rows[0] ?? []).join(' ')} ${(sh.rows[1] ?? []).join(' ')}`); if (s) named.add(s); }
+  const batch: Source | null = named.size === 1 ? [...named][0]! : null;
+  const unnamed: string[] = [];
+  const pick = (text: string, label: string): Source => {
+    const s = namedSource(text); if (s) return s;
+    unnamed.push(label); return batch ?? fallback;
+  };
   for (const f of files) for (const sh of f.sheets) {
     const label = f.sheets.length > 1 ? `${f.name} · ${sh.name}` : f.name;
     const r = sh.rows; const res = (kind: FileResult['kind'], summary: string) => results.push({ file: label, sheet: sh.name, kind, summary });
@@ -126,15 +143,22 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
 
     // 1. Meta Business Suite insights: first line is the metric, then Date,Primary.
     if (r.length > 2 && r[0]!.filter(Boolean).length === 1 && r[1]!.length >= 2 && norm(r[1]![0]!) === 'date') {
-      const metric = r[0]![0]!; const src = sourceOf(`${metric} ${f.name} ${sh.name}`, fallback);
+      const metric = r[0]![0]!; const src = pick(`${metric} ${f.name} ${sh.name}`, label);
       const field = fieldFor(metric, src);
       if (!field) { res('skipped', `“${metric}” isn't a number the report keeps`); continue; }
       const rows = r.slice(2); const dr = dateReader(rows.map((x) => x[0] ?? ''));
       if (dr.guessed) notes.add(`${label}: dates like 03/04 were read as month first, the way Meta writes them.`);
-      const sum: Record<string, Record<string, number>> = {};
-      rows.forEach((x) => { const m = dr.read(x[0] ?? ''); if (m) (sum[m] ??= {})[field] = (sum[m]![field] ?? 0) + toNum(x[1]); });
+      const sum: Record<string, Record<string, number>> = {}; const days: Record<string, number[]> = {};
+      rows.forEach((x) => { const m = dr.read(x[0] ?? ''); if (m) { (sum[m] ??= {})[field] = (sum[m]![field] ?? 0) + toNum(x[1]); (days[m] ??= []).push(toNum(x[1])); } });
+      const nm = Object.keys(sum).length;
+      // Daily viewers can't be added up into a month's reach: the same people are counted again on each day they come back.
+      if (field.endsWith('_reach') && Object.values(days).some((d) => d.length > 1)) {
+        for (const [m, d] of Object.entries(days)) reach.push({ month: m, field, file: label, dailySum: d.reduce((a, b) => a + b, 0), bestDay: Math.max(...d) });
+        res('reach', `${metric} (${SRC_NAME(src)}), one number per day. Days can't be added up into a month's reach, so type the month's number below.`);
+        continue;
+      }
       out.add(sum, 2);
-      res('metric', `${metric} (${src === 'ig' ? 'Instagram' : 'Facebook'}), ${Object.keys(sum).length} month${Object.keys(sum).length === 1 ? '' : 's'}`);
+      res('metric', `${metric} (${SRC_NAME(src)}), ${nm} month${nm === 1 ? '' : 's'}`);
       continue;
     }
 
@@ -172,8 +196,13 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
     const dr = dateReader(body.map((x) => x[cDate] ?? ''));
     if (dr.guessed) notes.add(`${label}: dates like 03/04 were read as month first, the way Meta writes them.`);
     const perPost = head.some((h) => ['post id', 'permalink', 'post type', 'media id', 'post link'].includes(h));
-    const src = sourceOf(`${f.name} ${sh.name} ${head.join(' ')}`, fallback);
+    const src = pick(`${f.name} ${sh.name} ${head.join(' ')}`, label);
     const sum: Record<string, Record<string, number>> = {};
+    // Rows per month: with more than one (daily rows), reach can't be added up.
+    const perMonth: Record<string, number> = {};
+    for (const row of body) { const m = dr.read(row[cDate] ?? ''); if (m) perMonth[m] = (perMonth[m] ?? 0) + 1; }
+    const daily = !perPost && Object.values(perMonth).some((n) => n > 1);
+    let reachLeft = false;
     const found = new Set<string>();
     const addTo = (m: string, k: string, v: number) => { (sum[m] ??= {})[k] = (sum[m]![k] ?? 0) + v; found.add(k); };
     const cType = col('post type', 'media type', 'type');
@@ -184,7 +213,7 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
       head.forEach((h, i) => {
         if (i === cDate) return;
         const k = fieldFor(h, src);
-        if (k) { if (perPost && k.endsWith('_reach')) return; addTo(m, k, toNum(row[i])); }
+        if (k) { if ((perPost || daily) && k.endsWith('_reach')) { if (daily) reachLeft = true; return; } addTo(m, k, toNum(row[i])); }
         else if (perPost && !hasInter && PARTS.includes(h)) parts += toNum(row[i]);
       });
       if (perPost && !hasInter && parts) addTo(m, `${src}_interactions`, parts);
@@ -195,10 +224,17 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
         if (fmt) addTo(m, fmt, 1);
       }
     }
-    if (!found.size) { res('skipped', "None of its columns are numbers the report keeps"); continue; }
+    if (reachLeft) for (const m of Object.keys(perMonth)) if (!reach.some((x) => x.month === m && x.field === `${src}_reach`)) {
+      const vals = body.filter((row) => dr.read(row[cDate] ?? '') === m).map((row) => { const i = head.findIndex((h) => fieldFor(h, src) === `${src}_reach`); return toNum(row[i]); });
+      reach.push({ month: m, field: `${src}_reach`, file: label, dailySum: vals.reduce((a, b) => a + b, 0), bestDay: Math.max(0, ...vals) });
+    }
+    if (!found.size) { res(reachLeft ? 'reach' : 'skipped', reachLeft ? "Daily reach only. Days can't be added up into a month's reach, so type the month's number below." : "None of its columns are numbers the report keeps"); continue; }
     out.add(sum, perPost ? 1 : 2);
     const n = Object.keys(sum).length;
-    res(perPost ? 'posts' : 'table', `${perPost ? 'One row per post' : 'Daily numbers'} (${src === 'ig' ? 'Instagram' : 'Facebook'}), ${n} month${n === 1 ? '' : 's'}${perPost && head.includes('reach') ? '. Reach was left out, because post reach can’t be added up.' : ''}`);
+    res(perPost ? 'posts' : 'table', `${perPost ? 'One row per post' : 'Daily numbers'} (${SRC_NAME(src)}), ${n} month${n === 1 ? '' : 's'}${perPost && head.includes('reach') ? '. Reach was left out, because post reach can’t be added up.' : reachLeft ? ". Reach was left out, because days can't be added up into a month." : ''}`);
   }
-  return { months: out.months, ads, files: results, notes: [...notes] };
+  if (unnamed.length) notes.add(batch
+    ? `${unnamed.join(', ')} ${unnamed.length === 1 ? "doesn't" : "don't"} say Instagram or Facebook, so ${unnamed.length === 1 ? 'it was' : 'they were'} read as ${SRC_NAME(batch)}, like the other files.`
+    : `${unnamed.join(', ')} ${unnamed.length === 1 ? "doesn't" : "don't"} say Instagram or Facebook, so ${unnamed.length === 1 ? 'it was' : 'they were'} read as ${SRC_NAME(fallback)}, the choice above.`);
+  return { months: out.months, reach, ads, files: results, notes: [...notes] };
 }

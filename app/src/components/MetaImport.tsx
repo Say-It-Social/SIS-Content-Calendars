@@ -6,7 +6,7 @@ import { FIELD_GROUPS, fmtMonth, saveImported, type ReportData } from '../data/r
 
 const LABEL: Record<string, string> = Object.fromEntries(FIELD_GROUPS.flatMap((g) => g.fields.map(([k, l]) => [k, `${g.title} ${l.toLowerCase()}`])));
 const ORDER = FIELD_GROUPS.flatMap((g) => g.fields.map(([k]) => k));
-const KIND: Record<string, string> = { metric: 'Read', table: 'Read', posts: 'Read', ads: 'Read', skipped: 'Left out' };
+const KIND: Record<string, string> = { metric: 'Read', table: 'Read', posts: 'Read', ads: 'Read', reach: 'Type in', skipped: 'Left out' };
 
 /** Upload Meta's raw exports (Excel or CSV), check what was found, then save it into the report. */
 export default function MetaImport({ me, cid, clientName, data, onClose, onSaved }: {
@@ -18,9 +18,11 @@ export default function MetaImport({ me, cid, clientName, data, onClose, onSaved
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
+  /** Month reach typed in by the team, by "month|field". */
+  const [typed, setTyped] = useState<Record<string, string>>({});
 
   const read = async (list: File[], source = src) => {
-    setErr(''); setRes(null); setFiles(list);
+    setErr(''); setRes(null); setFiles(list); setTyped({});
     if (!list.length) return;
     try {
       const sheets = await Promise.all(list.map(async (f) => ({ name: f.name, sheets: await readSheets(f) })));
@@ -28,18 +30,32 @@ export default function MetaImport({ me, cid, clientName, data, onClose, onSaved
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   };
   const months = res ? Object.keys(res.months).sort() : [];
+  const reach = res?.reach ?? [];
+  const typedNum = (k: string) => { const n = parseFloat((typed[k] ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; };
+  /** True when the number saved now is the daily viewers added up, which is too high, so saving clears it unless a number is typed. */
+  const addedUp = (r: { month: string; field: string; dailySum: number }) => { const now = +(data.months[r.month]?.[r.field] ?? 0) || 0; return now > 0 && Math.abs(now - r.dailySum) < 1; };
+  const toSave = () => {
+    const out: Record<string, Record<string, number>> = Object.fromEntries(Object.entries(res?.months ?? {}).map(([m, f]) => [m, { ...f }]));
+    for (const r of reach) {
+      const k = `${r.month}|${r.field}`; const n = typedNum(k);
+      if (n) (out[r.month] ??= {})[r.field] = n;
+      else if (addedUp(r)) (out[r.month] ??= {})[r.field] = 0;
+    }
+    return out;
+  };
   const save = async () => {
     if (!res) return;
     setBusy(true); setErr('');
-    try { await saveImported(me, cid, res.months, res.ads); onSaved(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); }
+    try { await saveImported(me, cid, toSave(), res.ads); onSaved(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); }
   };
-  const nothing = res && !months.length && !res.ads;
+  const saveMonths = res ? Object.keys(toSave()).length : 0;
+  const nothing = res && !saveMonths && !res.ads;
 
   return (
     <Modal title={`Import Meta numbers for ${clientName}`} wide onClose={onClose}
       footer={<div className="row">
         <button className="btn btn-primary" disabled={!res || !!nothing || busy} onClick={() => void save()}>
-          {busy ? 'Saving…' : res && !nothing ? `Save ${[months.length ? `${months.length} month${months.length === 1 ? '' : 's'}` : '', res.ads ? 'ads' : ''].filter(Boolean).join(' and ')}` : 'Save'}
+          {busy ? 'Saving…' : res && !nothing ? `Save ${[saveMonths ? `${saveMonths} month${saveMonths === 1 ? '' : 's'}` : '', res.ads ? 'ads' : ''].filter(Boolean).join(' and ')}` : 'Save'}
         </button>
         <button className="btn" onClick={onClose}>Cancel</button>
       </div>}>
@@ -90,6 +106,27 @@ export default function MetaImport({ me, cid, clientName, data, onClose, onSaved
                 </section>
               );
             })}
+
+            {reach.length > 0 && (
+              <section className="imp-month">
+                <h3>Reach for the month</h3>
+                <p className="small" style={{ margin: 0 }}>Meta's Viewers file has one number per day, and the same people are counted again on each day they come back, so the days can't be added up. Open Insights in Meta Business Suite, pick the whole month, and type the number on the Viewers card here. You can leave it empty and add it later.</p>
+                <table className="imp-table">
+                  <thead><tr><th>Number</th><th>Now</th><th>Month's reach</th></tr></thead>
+                  <tbody>{reach.map((r) => {
+                    const k = `${r.month}|${r.field}`; const now = +(data.months[r.month]?.[r.field] ?? 0) || 0; const wrong = addedUp(r);
+                    return (
+                      <tr key={k} className={wrong || typedNum(k) ? 'changed' : ''}>
+                        <td>{LABEL[r.field] ?? r.field}, {fmtMonth(r.month)}{wrong && <div className="small muted">The number there now is the days added up, so it's too high. It's cleared when you save, unless you type the right one.</div>}</td>
+                        <td>{now ? now.toLocaleString('en-IN') : '—'}</td>
+                        <td><input className="imp-reach" inputMode="numeric" aria-label={`${LABEL[r.field] ?? r.field} for ${fmtMonth(r.month)}`} placeholder={`At least ${r.bestDay.toLocaleString('en-IN')}`}
+                          value={typed[k] ?? ''} onChange={(e) => setTyped((t) => ({ ...t, [k]: e.target.value }))} /></td>
+                      </tr>
+                    );
+                  })}</tbody>
+                </table>
+              </section>
+            )}
 
             {res.ads && (
               <section className="imp-month">
