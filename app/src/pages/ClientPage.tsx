@@ -91,7 +91,7 @@ export default function ClientPage() {
                   <button className="btn-link small" onClick={() => setConfirmDel(false)}>Cancel</button>
                 </div>
               </div>
-            ) : <div><button className="btn-link small" style={{ color: '#B3261E' }} onClick={() => setConfirmDel(true)}>Delete this client</button></div>)}
+            ) : <div><button className="btn-link small" style={{ color: 'var(--danger)' }} onClick={() => setConfirmDel(true)}>Delete this client</button></div>)}
           </div>
         </Modal>
       )}
@@ -117,7 +117,7 @@ export default function ClientPage() {
                   <button className="btn-link small" onClick={() => setCalEdit({ ...calEdit, confirm: '' })}>Cancel</button>
                 </div>
               </>
-            ) : <div><button className="btn-link small" style={{ color: '#B3261E' }} onClick={() => setCalEdit({ ...calEdit, confirm: 'ask' })}>Delete this calendar</button></div>}
+            ) : <div><button className="btn-link small" style={{ color: 'var(--danger)' }} onClick={() => setCalEdit({ ...calEdit, confirm: 'ask' })}>Delete this calendar</button></div>}
           </div>
         </Modal>
       )}

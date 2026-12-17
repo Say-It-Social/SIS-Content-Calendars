@@ -35,7 +35,7 @@ export default function ClientForm({ initial, busy, submitLabel, onSubmit, onCan
           </label>
           {d.logo && <button type="button" className="btn-link small" onClick={() => setD({ ...d, logo: null })}>Remove logo</button>}
         </div>
-        {logoErr && <span className="small" style={{ color: '#c2391f' }}>{logoErr}</span>}
+        {logoErr && <span className="small" style={{ color: 'var(--warn-text)' }}>{logoErr}</span>}
       </div>
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend style={{ padding: 0, marginBottom: 6, fontWeight: 600, fontSize: 14 }}>Colour</legend>

@@ -1,13 +1,13 @@
 .modal-back { position: fixed; inset: 0; z-index: 50; background: rgba(13, 27, 61, .55); display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
 .modal-box { position: relative; width: 100%; max-width: 640px; max-height: min(88vh, 900px); display: flex; flex-direction: column; background: var(--white, #fff); color: var(--navy, #0D1B3D); border-radius: 18px; box-shadow: 0 24px 64px rgba(13, 27, 61, .35); outline: none; overflow: hidden; }
 .modal-box.wide { max-width: 860px; }
-.modal-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 16px 12px 24px; border-bottom: 1px solid #e3e8e8; }
+.modal-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 16px 12px 24px; border-bottom: 1px solid var(--line); }
 .modal-title { margin: 0; font-size: 20px; line-height: 28px; overflow-wrap: anywhere; }
 .modal-x { flex: none; width: 40px; height: 40px; margin: -6px -4px -6px 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--cloud, #F2F5F5); color: var(--navy, #0D1B3D); cursor: pointer; }
-.modal-x:hover { background: #e3e8e8; }
+.modal-x:hover { background: var(--line); }
 .modal-x:focus-visible { outline: 2px solid var(--teal, #00B8B5); outline-offset: 2px; }
 .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
-.modal-foot { flex: none; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 24px; border-top: 1px solid #e3e8e8; background: var(--white, #fff); }
+.modal-foot { flex: none; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 24px; border-top: 1px solid var(--line); background: var(--white, #fff); }
 /* Content that brings its own card keeps its layout but loses the second background and padding. */
 .modal-body > .panel, .modal-body > form.panel, .modal-body > .card { background: none; padding: 0; border-radius: 0; box-shadow: none; }
 @media (max-width: 820px) {
@@ -18,9 +18,9 @@
   .modal-foot { padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); }
 }
 
-.swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px #c9d2d2; cursor: pointer; padding: 0; }
+.swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px var(--field-line); cursor: pointer; padding: 0; }
 .swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--navy, #0D1B3D); }
-.danger-zone { border-top: 1px solid #e3e8e8; padding-top: 14px; margin-top: 4px; }
+.danger-zone { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
 .btn-danger { background: #B3261E; color: #fff; border-color: #B3261E; }
 .btn-danger:hover { background: #8f1e18; color: #fff; }
 .post-pop { gap: 14px; } .post-pop h2 { font-size: 22px; line-height: 28px; }

@@ -21,7 +21,7 @@ export const fmtWhen = (iso?: string) => {
 };
 
 /** Readable text on a status colour. */
-export const textOn = (bg: string) => (bg.toLowerCase() === '#0d1b3d' ? '#ffffff' : '#0d1b3d');
+export const textOn = (bg: string) => (bg === 'var(--navy-fill)' ? 'var(--on-navy-fill)' : bg.toLowerCase() === '#0d1b3d' ? '#ffffff' : '#0d1b3d');
 
 /** True on phone-width screens. */
 export const isNarrow = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 820px)').matches;

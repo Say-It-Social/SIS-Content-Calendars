@@ -178,7 +178,7 @@ export default function ReportsPage() {
                 <div className="row"><span className="small">This removes every number for {fmtMonth(edit.month!)}.</span>
                   <button className="btn btn-danger" disabled={!!busy} onClick={() => void run('del', async () => { await deleteMonth(me, slug, edit.month!); setEdit(null); setTick((t) => t + 1); })}>Remove {fmtMonth(edit.month!)}</button>
                   <button className="btn-link small" onClick={() => setConfirmDel(false)}>Cancel</button></div>
-              ) : <button className="btn-link small" style={{ color: '#B3261E' }} onClick={() => setConfirmDel(true)}>Remove this month</button>}
+              ) : <button className="btn-link small" style={{ color: 'var(--danger)' }} onClick={() => setConfirmDel(true)}>Remove this month</button>}
             </div>
           )}
         </Modal>

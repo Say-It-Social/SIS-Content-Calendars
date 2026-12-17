@@ -10,7 +10,7 @@ export const BRIEF_STATUSES: { value: BriefStatus; label: string; color: string 
   { value: 'in-production', label: 'In production', color: '#FFC107' },
   { value: 'review', label: 'Awaiting review', color: '#F15A40' },
   { value: 'approved', label: 'Approved', color: '#00B8B5' },
-  { value: 'posted', label: 'Posted', color: '#0D1B3D' },
+  { value: 'posted', label: 'Posted', color: 'var(--navy-fill)' },
 ];
 export const briefStatusLabel = (s: string) => BRIEF_STATUSES.find((x) => x.value === s)?.label ?? 'Briefed';
 export const nextBriefStatus = (s: string): BriefStatus => {

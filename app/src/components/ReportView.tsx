@@ -103,11 +103,11 @@ function TrendChart({ p, months, keys, cur, onPick }: { p: Platform; months: Rec
             <linearGradient id="rp-ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#14A3A0" stopOpacity=".25" /><stop offset="1" stopColor="#14A3A0" stopOpacity="0" /></linearGradient>
             <linearGradient id="rp-gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#F15A40" stopOpacity=".18" /><stop offset="1" stopColor="#F15A40" stopOpacity="0" /></linearGradient>
           </defs>
-          {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={L} x2={W - R} y1={T + (H - T - B) * g} y2={T + (H - T - B) * g} stroke="#eef2f2" />)}
-          <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="#d5dddd" />
+          {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={L} x2={W - R} y1={T + (H - T - B) * g} y2={T + (H - T - B) * g} stroke="var(--chart-grid)" />)}
+          <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="var(--chart-axis)" />
           <path d={area('a')} fill="url(#rp-ga)" className="rp-fade" />
           <path d={area('b')} fill="url(#rp-gb)" className="rp-fade" />
-          {h && <line x1={x(hi)} x2={x(hi)} y1={T - 6} y2={H - B} stroke="#9fb3b3" strokeDasharray="3 4" />}
+          {h && <line x1={x(hi)} x2={x(hi)} y1={T - 6} y2={H - B} stroke="var(--chart-guide)" strokeDasharray="3 4" />}
           <path d={line('a')} fill="none" stroke="var(--teal)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="rp-draw" />
           <path d={line('b')} fill="none" stroke="#F15A40" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="rp-draw" style={{ animationDelay: '.15s' }} />
           {rows.map((r, i) => {
@@ -115,10 +115,10 @@ function TrendChart({ p, months, keys, cur, onPick }: { p: Platform; months: Rec
             const lx = i === 0 ? x(i) - 8 : i === rows.length - 1 ? x(i) + 8 : x(i);
             return (
               <g key={r.k}>
-                <circle cx={x(i)} cy={y(r.a, 'a')} r={i === hi ? 6 : 4} fill="#fff" stroke="var(--teal)" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.5 + i * 0.06}s` }} />
-                <circle cx={x(i)} cy={y(r.b, 'b')} r={i === hi ? 6 : 4} fill="#fff" stroke="#F15A40" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.6 + i * 0.06}s` }} />
-                {shown[i] && <text x={lx} y={H - B + 20} textAnchor={anchor} fontSize={13} fill={i === hi ? '#0D1B3D' : '#5b6b7a'} fontWeight={i === hi ? 700 : 400}>{monthShort(r.k)}</text>}
-                {shown[i] && yearOn(i) && <text x={lx} y={H - B + 37} textAnchor={anchor} fontSize={11} fill="#8a98a6">{r.k.slice(0, 4)}</text>}
+                <circle cx={x(i)} cy={y(r.a, 'a')} r={i === hi ? 6 : 4} fill="var(--white)" stroke="var(--teal)" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.5 + i * 0.06}s` }} />
+                <circle cx={x(i)} cy={y(r.b, 'b')} r={i === hi ? 6 : 4} fill="var(--white)" stroke="#F15A40" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.6 + i * 0.06}s` }} />
+                {shown[i] && <text x={lx} y={H - B + 20} textAnchor={anchor} fontSize={13} fill={i === hi ? 'var(--navy)' : 'var(--ink-2)'} fontWeight={i === hi ? 700 : 400}>{monthShort(r.k)}</text>}
+                {shown[i] && yearOn(i) && <text x={lx} y={H - B + 37} textAnchor={anchor} fontSize={11} fill="var(--ink-3)">{r.k.slice(0, 4)}</text>}
                 <rect x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent" style={{ cursor: 'pointer' }}
                   onMouseEnter={() => setHover(i)} onClick={() => { setHover(i); onPick(r.k); }}><title>{`${fmtMonth(r.k)}: ${t.a[1]} ${fmtNum(r.a)}, ${t.b[1]} ${fmtNum(r.b)}`}</title></rect>
               </g>
@@ -158,7 +158,7 @@ export default function ReportView({ data, actions }: { data: ReportData; action
   const kpis = kpisFor(plat, d, prev, keys.slice(0, idx + 1).map((k) => data.months[k]!));
   const fmts = [['fmt_reels', 'Reels'], ['fmt_carousels', 'Carousels'], ['fmt_statics', 'Statics'], ['fmt_stories', 'Stories'], ['fmt_videos', 'Videos']].map(([k, label]) => ({ label: label!, v: num(d, k!), color: 'var(--teal)' }));
   const fmtTotal = fmts.reduce((s, f) => s + f.v, 0);
-  const posts = [['posts_ig', 'Instagram'], ['posts_fb', 'Facebook'], ['posts_li', 'LinkedIn'], ['posts_yt', 'YouTube'], ['posts_tw', 'X']].map(([k, label]) => ({ label: label!, v: num(d, k!), color: '#0D1B3D' }));
+  const posts = [['posts_ig', 'Instagram'], ['posts_fb', 'Facebook'], ['posts_li', 'LinkedIn'], ['posts_yt', 'YouTube'], ['posts_tw', 'X']].map(([k, label]) => ({ label: label!, v: num(d, k!), color: 'var(--navy-fill)' }));
 
   return (
     <div className="stack rp">

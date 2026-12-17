@@ -161,7 +161,7 @@ export default function TasksPage() {
                     onDragOver={(e: DragEvent) => { e.preventDefault(); e.currentTarget.classList.add('drop'); }}
                     onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
                     onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const t = tasks.find((x) => x.id === e.dataTransfer.getData('text/plain')); if (t) move(t, s.value); }}>
-                    <h3><span className="row" style={{ gap: 6 }}><i className="dot" style={{ background: s.color, outline: '1px solid #0d1b3d22' }} />{s.label}</span><span className="muted">{list.length}</span></h3>
+                    <h3><span className="row" style={{ gap: 6 }}><i className="dot" style={{ background: s.color, outline: '1px solid var(--dot-ring)' }} />{s.label}</span><span className="muted">{list.length}</span></h3>
                     {s.value === 'done' && quick === 'open' && <div className="small muted" style={{ padding: '0 6px' }}>Done this month</div>}
                     {list.map((t) => card(t, true))}
                     {!list.length && <div className="empty-col">Nothing here</div>}
@@ -314,7 +314,7 @@ function TaskForm({ initial, opts, people, onSave, onCancel, onAddClient }: {
   };
   return (
     <form className="panel" onSubmit={(e) => void submit(e)}>
-      <label className="field"><span>What needs doing</span><input className="input" value={t.title} onChange={(e) => { setT({ ...t, title: e.target.value }); setTitleErr(false); }} aria-invalid={titleErr} autoFocus={!isNarrow()} />{titleErr && <span className="small" style={{ color: '#c2391f' }}>Add a title first.</span>}</label>
+      <label className="field"><span>What needs doing</span><input className="input" value={t.title} onChange={(e) => { setT({ ...t, title: e.target.value }); setTitleErr(false); }} aria-invalid={titleErr} autoFocus={!isNarrow()} />{titleErr && <span className="small" style={{ color: 'var(--warn-text)' }}>Add a title first.</span>}</label>
       <label className="field"><span>Client</span>
         <select className="input" value={t.client} onChange={(e) => { if (e.target.value === '__new') setNewClient(''); else setT({ ...t, client: e.target.value }); }}>
           <option value="">None</option><option value={GENERAL}>Agency</option>
@@ -327,7 +327,7 @@ function TaskForm({ initial, opts, people, onSave, onCancel, onAddClient }: {
         <div className="stack" style={{ gap: 8, background: 'var(--cloud)', padding: 12, borderRadius: 12 }}>
           <label className="field"><span>New client's name</span><input className="input" value={newClient} onChange={(e) => setNewClient(e.target.value)} /></label>
           <span className="small muted">For a client without a calendar yet. It shows on the old Tasks page too.</span>
-          {clientErr && <span className="small" style={{ color: '#c2391f' }}>{clientErr}</span>}
+          {clientErr && <span className="small" style={{ color: 'var(--warn-text)' }}>{clientErr}</span>}
           <div className="row"><button type="button" className="btn" onClick={() => void addClient()}>Add client</button><button type="button" className="btn-link small" onClick={() => setNewClient(null)}>Cancel</button></div>
         </div>
       )}

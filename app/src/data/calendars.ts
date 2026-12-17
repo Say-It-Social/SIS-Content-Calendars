@@ -14,7 +14,7 @@ export const STATUSES: { value: Status; label: string; pill: string; color: stri
   { value: 'in-design', label: 'In design', pill: 'pill-design', color: '#FFC107' },
   { value: 'waiting', label: 'Waiting for client', pill: 'pill-waiting', color: '#F15A40' },
   { value: 'approved', label: 'Approved', pill: 'pill-approved', color: '#00B8B5' },
-  { value: 'posted', label: 'Posted', pill: 'pill-posted', color: '#0D1B3D' },
+  { value: 'posted', label: 'Posted', pill: 'pill-posted', color: 'var(--navy-fill)' },
 ];
 export const statusInfo = (s: Status) => STATUSES.find((x) => x.value === s) ?? STATUSES[0]!;
 

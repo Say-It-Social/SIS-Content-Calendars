@@ -4,6 +4,7 @@ import { useAuth, useMember } from '../auth';
 import { roleLabel } from '../data/members';
 import Icon from './Icon';
 import WorkingAs from './WorkingAs';
+import { useTheme } from '../theme/theme';
 import './layout.css';
 
 // Pages not rebuilt yet open the existing hub pages until their phase replaces them.
@@ -15,6 +16,7 @@ export default function Layout() {
   // Desktop: the menu folds to a narrow strip of icons, and stays that way on this browser.
   const [mini, setMini] = useState(() => { try { return localStorage.getItem('sis-hub-menu') === 'mini'; } catch { return false; } });
   const toggleMini = () => { const next = !mini; setMini(next); try { localStorage.setItem('sis-hub-menu', next ? 'mini' : 'full'); } catch { /* private mode */ } };
+  const [theme, toggleTheme] = useTheme();
   const { pathname } = useLocation();
   useEffect(() => setMenuOpen(false), [pathname]);
   const initials = (member.name || member.email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
@@ -22,7 +24,8 @@ export default function Layout() {
     <div className="shell">
       <nav className={`side${menuOpen ? ' open' : ''}${mini ? ' mini' : ''}`} aria-label="Main">
         <div className="side-top">
-          <img src="/app/wordmark.png" alt="Say It Social" className="side-logo side-logo-full" />
+          <img src="/app/wordmark.png" alt="Say It Social" className="side-logo side-logo-full for-light" />
+          <img src="/app/wordmark-dark.png" alt="Say It Social" className="side-logo side-logo-full for-dark" />
           <img src="/app/icon-192.png" alt="Say It Social" className="side-logo side-logo-mini" width={44} height={44} />
           <button className="side-fold" onClick={toggleMini} aria-expanded={!mini} aria-label={mini ? 'Show the menu' : 'Fold the menu away'} title={mini ? 'Show the menu' : 'Fold the menu away'}>
             <Icon name="menu" size={22} />
@@ -40,7 +43,10 @@ export default function Layout() {
           <NavLink to="/reports" className="side-link" title="Reports"><Icon name="reports" /><span className="side-label">Reports</span></NavLink>
           <NavLink to="/dashboard" className="side-link" title="Dashboard"><Icon name="dashboard" /><span className="side-label">Dashboard</span></NavLink>
           <NavLink to="/settings/team" className="side-link" title="Team and access"><Icon name="team" /><span className="side-label">Team and access</span></NavLink>
-          
+          <button type="button" className="side-link side-theme" onClick={toggleTheme} aria-pressed={theme === 'dark'}
+            title={theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} /><span className="side-label">{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+          </button>
         </div>
         {signInRequired ? (
           <div className="side-me">

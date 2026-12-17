@@ -19,10 +19,119 @@
   --coral-tint: #ffe3dc;
   --sun-tint: #fff0c2;
 
+  /* Colours with a job, so the dark theme can swap them. Light values are the ones the pages always had. */
+  --line: #e3e8e8;          /* thin dividers */
+  --line-soft: #f0f3f3;
+  --field-line: #c9d2d2;    /* box edges and dashed drop zones */
+  --soft: #f7fbfb;          /* calendar days, list rows, replies */
+  --soft-2: #f2f6f6;
+  --note-bg: #fff3d1;       /* today, team notes */
+  --ink-2: #5b6b7a;         /* quiet text in charts and forms */
+  --ink-3: #8a98a6;
+  --sun-ink: #6b4a00;
+  --peach-ink: #8f2a17;
+  --danger: #b3261e;
+  --warn-text: #c2391f;
+  --good: #1c7c4a;
+  --good-tint: #e2f4ea;
+  --bad-tint: #fde8e4;
+  --teal-ink: #145c59;
+  --teal-soft: #e3f1ef;
+  --extra-tag: #d9f4f3;
+  --extra-ink: #00625f;
+  --shoot-bg: #eef4fb;
+  --shoot-line: #c9d7ea;
+  --shoot-dash: #8aa0bf;
+  --hover: rgba(16, 42, 67, .08);
+  --board-col: rgba(255, 255, 255, .55);
+  --primary-hover: #1b2d5c;
+  --heat-1: #dff3f1;
+  --heat-3: #7fd6d1;
+  --chart-grid: #eef2f2;
+  --chart-axis: #d5dddd;
+  --chart-guide: #9fb3b3;
+  --dot-ring: #0d1b3d22;
+  --drop-bg: #f6faf9;
+  --drop-bg-on: #eef7f6;
+  --navy-fill: #0d1b3d;     /* navy as a fill: Posted, Done, shoot days, the picked month */
+  --on-navy-fill: #ffffff;
+  color-scheme: light;
+
   --font-head: 'Montserrat', system-ui, sans-serif;
   --font-body: 'Open Sans', system-ui, sans-serif;
   --radius: 16px;
   --radius-sm: 12px;
+}
+
+
+/* Dark theme. The brand colours keep their names; in the dark the names that carry words and surfaces swap:
+   "navy" is the light ink and the main button, "white" is a card, "cloud" is the page.
+   Screen only, so printing and PDFs stay light. Client links always stay light. */
+@media screen {
+  :root[data-theme='dark'] {
+    --navy: #e8eef8;
+    --white: #16223f;
+    --cloud: #0c1529;
+    --silver: #2b3a5c;
+    --charcoal: #d5dbe6;
+    --stone: #9aa7bd;
+    --mint: #124341;
+    --peach: #4d2a25;
+    --coral-text: #ff9580;
+    --teal-text: #7fe3df;
+    --muted: #a9b4c7;
+    --coral-tint: #3d2530;
+    --sun-tint: #403518;
+
+    --line: #26355a;
+    --line-soft: #1f2c4b;
+    --field-line: #3b4b72;
+    --soft: #1c2a4b;
+    --soft-2: #1c2a4b;
+    --note-bg: #3b3119;
+    --ink-2: #a9b4c7;
+    --ink-3: #8593ab;
+    --sun-ink: #ffd666;
+    --peach-ink: #ffb8aa;
+    --danger: #ff8a80;
+    --warn-text: #ff9a85;
+    --good: #6fdc9e;
+    --good-tint: #163a2a;
+    --bad-tint: #43212a;
+    --teal-ink: #7fe3df;
+    --teal-soft: #133b3d;
+    --extra-tag: #133b3d;
+    --extra-ink: #7fe3df;
+    --shoot-bg: #1b2b50;
+    --shoot-line: #3a5585;
+    --shoot-dash: #7189b0;
+    --hover: rgba(255, 255, 255, .08);
+    --board-col: rgba(255, 255, 255, .04);
+    --primary-hover: #ffffff;
+    --heat-1: #15403f;
+    --heat-3: #1f8f8b;
+    --chart-grid: #233256;
+    --chart-axis: #3a4a70;
+    --chart-guide: #7186a8;
+    --dot-ring: rgba(255, 255, 255, .35);
+    --drop-bg: #1a2746;
+    --drop-bg-on: #18343f;
+    --navy-fill: #8fa3d9;
+    --on-navy-fill: #0c1529;
+    color-scheme: dark;
+  }
+  /* Navy fills (Posted, Done, a navy client colour) get a faint ring so they don't vanish into the page. */
+  :root[data-theme='dark'] .dot, :root[data-theme='dark'] .legend i, :root[data-theme='dark'] .rp-key i { box-shadow: 0 0 0 1px var(--dot-ring); }
+  :root[data-theme='dark'] .cal-badge, :root[data-theme='dark'] .status-btn, :root[data-theme='dark'] .pill[style] { box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+  :root[data-theme='dark'] .auth-mark { background: #fff; border-radius: 16px; padding: 8px; }
+  :root[data-theme='dark'] .modal-back, :root[data-theme='dark'] .sheet-backdrop { background: rgba(3, 7, 18, .7); }
+  :root[data-theme='dark'] .modal-box { box-shadow: 0 24px 64px rgba(0, 0, 0, .55); border: 1px solid var(--line); }
+}
+/* The Say It Social wordmark has a version for each theme. */
+.for-dark { display: none !important; }
+@media screen {
+  :root[data-theme='dark'] .for-light { display: none !important; }
+  :root[data-theme='dark'] .for-dark { display: revert !important; }
 }
 
 * { box-sizing: border-box; }
@@ -40,7 +149,7 @@ a:hover { color: var(--coral-text); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-sm); border: 1px solid var(--navy); background: var(--white); color: var(--navy); font-family: var(--font-head); font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none; }
 .btn:hover { background: var(--cloud); color: var(--navy); }
 .btn-primary { background: var(--navy); color: var(--white); }
-.btn-primary:hover { background: #1b2d5c; color: var(--white); }
+.btn-primary:hover { background: var(--primary-hover); color: var(--white); }
 .btn-danger { border-color: var(--coral-text); color: var(--coral-text); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn-link { background: none; border: 0; padding: 0; min-height: 0; color: var(--coral-text); font-family: var(--font-body); font-weight: 600; cursor: pointer; }
@@ -48,17 +157,17 @@ a:hover { color: var(--coral-text); }
 .card { background: var(--white); border-radius: var(--radius); padding: 20px; }
 .pill { display: inline-block; font-size: 12px; line-height: 18px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--silver); color: var(--charcoal); }
 .pill-planning { background: var(--silver); color: var(--charcoal); }
-.pill-design { background: var(--sun-tint); color: #6b4a00; }
-.pill-waiting { background: var(--peach); color: #8f2a17; }
+.pill-design { background: var(--sun-tint); color: var(--sun-ink); }
+.pill-waiting { background: var(--peach); color: var(--peach-ink); }
 .pill-approved { background: var(--mint); color: var(--teal-text); }
-.pill-posted { background: var(--navy); color: var(--white); }
+.pill-posted { background: var(--navy-fill); color: var(--on-navy-fill); }
 
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-.input, select.input { height: 44px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid #c9d2d2; background: var(--white); font: inherit; font-weight: 400; font-size: 14px; color: var(--navy); }
+.input, select.input { height: 44px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--field-line); background: var(--white); font: inherit; font-weight: 400; font-size: 14px; color: var(--navy); }
 .input:focus, .btn:focus-visible, a:focus-visible { outline: 3px solid var(--sunshine); outline-offset: 1px; }
 
-.notice { padding: 14px 16px; border-radius: var(--radius-sm); background: #fff3d1; font-size: 14px; }
-.error { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--peach); color: #8f2a17; font-size: 14px; }
+.notice { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--note-bg); font-size: 14px; }
+.error { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--peach); color: var(--peach-ink); font-size: 14px; }
 
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }

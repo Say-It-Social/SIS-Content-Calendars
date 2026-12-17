@@ -11,7 +11,20 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet" />
+    <meta name="theme-color" content="#e8f4f3" />
     <title>Say It Social Hub</title>
+    <script>
+      /* Pick light or dark before the page draws, so it doesn't flash. Client links (/app/c/...) always stay light. */
+      (function () {
+        try {
+          if (/^\/app\/c\//.test(location.pathname)) return;
+          var t = localStorage.getItem('sis-hub-theme');
+          if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', t);
+          if (t === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0c1529');
+        } catch (e) { /* stays light */ }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

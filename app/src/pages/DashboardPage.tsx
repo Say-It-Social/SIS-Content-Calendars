@@ -138,7 +138,7 @@ export default function DashboardPage() {
               {trend.map((t, i) => (
                 <button type="button" key={`${t.k}-${metric}-${plat}`} className={`dash-col${t.k === mk ? ' on' : ''}`} title={`${fmtMonth(t.k)}: ${t.v.toLocaleString('en-IN')}`} onClick={() => setMonth(t.k)} aria-pressed={t.k === mk}>
                   <span className="small" style={{ fontWeight: 600 }}><CountUp n={t.v} fmt={fmtNum} /></span>
-                  <div className="dash-colbar" style={{ height: `${Math.max(2, (t.v / tmax) * 140)}px`, background: t.k === mk ? 'var(--navy)' : 'var(--teal)', animationDelay: `${i * 70}ms` }} />
+                  <div className="dash-colbar" style={{ height: `${Math.max(2, (t.v / tmax) * 140)}px`, background: t.k === mk ? 'var(--navy-fill)' : 'var(--teal)', animationDelay: `${i * 70}ms` }} />
                   <span className="small muted">{fmtMonth(t.k)}</span>
                 </button>
               ))}

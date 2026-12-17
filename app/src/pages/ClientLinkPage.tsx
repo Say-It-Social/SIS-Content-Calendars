@@ -13,12 +13,14 @@ import ReportView from '../components/ReportView';
 import { useSquareLogo } from '../components/ClientMark';
 import PlanOverview from '../components/PlanOverview';
 import type { SharedReport } from '../data/reports';
+import { useLightOnly } from '../theme/theme';
 import './calendar.css';
 
 type Data = { link: ClientLinkDoc; report: SharedReport | null; calendars: (PublishedCalendar & { id: string })[] };
 
 /** What the client sees: only the calendars published to their link, with no team notes, briefs or links. */
 export default function ClientLinkPage() {
+  useLightOnly();
   const { linkId = '' } = useParams();
   const [data, setData] = useState<Data | null | undefined>(undefined);
   const [err, setErr] = useState('');

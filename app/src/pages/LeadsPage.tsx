@@ -159,7 +159,7 @@ function Leads() {
                     onDragOver={(e) => { if (!canEdit) return; e.preventDefault(); e.currentTarget.classList.add('drop'); }}
                     onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
                     onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const id = e.dataTransfer.getData('text/plain'); const l = all.find((x) => x.id === id); if (l && l.status !== s.value) void run(() => updateLead(id, { status: s.value })); }}>
-                    <h3><span className="row" style={{ gap: 6 }}><i className="dot" style={{ background: s.color, outline: '1px solid #0d1b3d22' }} />{s.label}</span><span className="muted">{col.length}</span></h3>
+                    <h3><span className="row" style={{ gap: 6 }}><i className="dot" style={{ background: s.color, outline: '1px solid var(--dot-ring)' }} />{s.label}</span><span className="muted">{col.length}</span></h3>
                     {col.map((l) => (
                       <button key={l.id} className="board-card task-card" aria-pressed={selected === l.id} draggable={canEdit} onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)} onClick={() => open(l.id)}>
                         <span className="t">{l.brand}</span>
@@ -245,7 +245,7 @@ function LeadForm({ title, initial, onSave, onCancel }: { title: string; initial
           <label key={x.key} className="field"><span>{x.label}</span>
             <input className="input" type={x.type === 'date' && /^\d{4}-\d{2}-\d{2}$|^$/.test(f.last_followup) ? 'date' : x.type === 'email' ? 'email' : 'text'} value={f[x.key] as string}
               aria-invalid={x.key === 'brand' && brandErr} onChange={(e) => { setF({ ...f, [x.key]: e.target.value }); if (x.key === 'brand') setBrandErr(false); }} />
-            {x.key === 'brand' && brandErr && <span className="small" style={{ color: '#c2391f' }}>Add the brand first.</span>}
+            {x.key === 'brand' && brandErr && <span className="small" style={{ color: 'var(--warn-text)' }}>Add the brand first.</span>}
           </label>
         ))}
         <label className="field"><span>Stage</span><select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as LeadStatus })}>{LEAD_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>

@@ -10,7 +10,7 @@ export const TASK_STATUSES: { value: TaskStatus; label: string; color: string }[
   { value: 'todo', label: 'To do', color: '#E6E6E6' },
   { value: 'progress', label: 'In progress', color: '#FFC107' },
   { value: 'review', label: 'Review', color: '#00B8B5' },
-  { value: 'done', label: 'Done', color: '#0D1B3D' },
+  { value: 'done', label: 'Done', color: 'var(--navy-fill)' },
 ];
 export const taskStatusLabel = (s: string) => TASK_STATUSES.find((x) => x.value === s)?.label ?? s;
 

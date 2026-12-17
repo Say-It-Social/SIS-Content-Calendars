@@ -69,7 +69,7 @@ export default function HubPage() {
         </div>
         <div className="row mobile-full" style={{ gap: 10 }}>
         {canEdit && clients !== null && clients.length > 0 && <button className="btn btn-primary mobile-full" onClick={() => { setAddErr(''); setAdding(true); }}>Add client</button>}
-        <label className="row mobile-full" style={{ gap: 8, flexWrap: 'nowrap', background: 'var(--white)', border: '1px solid #c9d2d2', borderRadius: 12, padding: '0 14px', height: 44, width: 280 }}>
+        <label className="row mobile-full" style={{ gap: 8, flexWrap: 'nowrap', background: 'var(--white)', border: '1px solid var(--field-line)', borderRadius: 12, padding: '0 14px', height: 44, width: 280 }}>
           <Icon name="search" size={18} />
           <input aria-label="Search clients" placeholder="Search clients" value={q} onChange={(e) => setQ(e.target.value)} style={{ border: 0, outline: 0, font: 'inherit', width: '100%', background: 'transparent' }} />
         </label>
