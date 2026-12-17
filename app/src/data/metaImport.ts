@@ -13,6 +13,8 @@ export interface ImportResult {
   months: Record<string, Record<string, number>>;
   /** Reach the team has to type in from the Viewers card in Meta's insights. */
   reach: ReachNeeded[];
+  /** "month|field" numbers added up from single posts. They only fill a number the report doesn't have yet. */
+  fromPosts: string[];
   ads: AdsData | null;
   files: FileResult[];
   /** Notes for the team about guesses we made, such as how dates were read. */
@@ -113,6 +115,8 @@ const isDateHead = (h: string) => DATE_HEADS.includes(norm(h)) || /^date\b/.test
 class Collector {
   months: Record<string, Record<string, number>> = {};
   private from: Record<string, number> = {};
+  /** Numbers that came only from single posts (rank 1), apart from post and format counts. */
+  fromPosts() { return Object.entries(this.from).filter(([k, r]) => r === 1 && !/\|(posts_|fmt_)/.test(k)).map(([k]) => k); }
   add(sum: Record<string, Record<string, number>>, rank: number) {
     for (const [m, fields] of Object.entries(sum)) for (const [f, v] of Object.entries(fields)) {
       const key = `${m}|${f}`;
@@ -192,11 +196,17 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
     }
 
     // 3. A table with a date column: either one row per day (account totals) or one row per post.
-    const cDate = head.findIndex(isDateHead);
+    const perPostHead = head.some((h) => ['post id', 'permalink', 'post type', 'media id', 'post link'].includes(h));
+    // In a per-post export the month a post counts in is when it was published, even when the file also has a Date column for each day.
+    const cPub = perPostHead ? head.findIndex((h) => ['publish time', 'published', 'date published', 'created'].includes(h)) : -1;
+    const cDate = cPub >= 0 ? cPub : head.findIndex(isDateHead);
     const dr = dateReader(body.map((x) => x[cDate] ?? ''));
     if (dr.guessed) notes.add(`${label}: dates like 03/04 were read as month first, the way Meta writes them.`);
-    const perPost = head.some((h) => ['post id', 'permalink', 'post type', 'media id', 'post link'].includes(h));
-    const src = pick(`${f.name} ${sh.name} ${head.join(' ')}`, label);
+    const perPost = perPostHead;
+    const cDay = perPost ? head.findIndex((h, i) => i !== cDate && isDateHead(h)) : -1;
+    const cId = col('post id', 'media id', 'permalink', 'post link'), cLink = col('permalink', 'post link'), cShare = col('is share');
+    const counted = new Set<string>(); let shares = 0;
+    const src = pick(`${f.name} ${sh.name} ${head.join(' ')} ${cLink >= 0 ? body.slice(0, 3).map((x) => (x[cLink] ?? '').replace(/^https?:\/\/(www\.)?([^/]+).*$/, '$2')).join(' ') : ''}`, label);
     const sum: Record<string, Record<string, number>> = {};
     // Rows per month: with more than one (daily rows), reach can't be added up.
     const perMonth: Record<string, number> = {};
@@ -211,15 +221,20 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
       const m = dr.read(row[cDate] ?? ''); if (!m) continue;
       let parts = 0;
       head.forEach((h, i) => {
-        if (i === cDate) return;
+        if (i === cDate || i === cDay) return;
         const k = fieldFor(h, src);
         if (k) { if ((perPost || daily) && k.endsWith('_reach')) { if (daily) reachLeft = true; return; } addTo(m, k, toNum(row[i])); }
         else if (perPost && !hasInter && PARTS.includes(h)) parts += toNum(row[i]);
       });
       if (perPost && !hasInter && parts) addTo(m, `${src}_interactions`, parts);
-      if (perPost) {
+      // Some per-post exports have one row per post per day: count each post once.
+      const id = cId >= 0 ? row[cId] ?? '' : '';
+      if (perPost && (!id || !counted.has(id))) {
+        if (id) counted.add(id);
+        // Shares of other posts aren't posts the page made, so they don't count as published.
+        if (cShare >= 0 && toNum(row[cShare]) === 1) { shares++; continue; }
         addTo(m, `posts_${src}`, 1);
-        const t = norm(row[cType] ?? '');
+        const t = `${norm(row[cType] ?? '')} ${cLink >= 0 && /\/reels?\//.test(row[cLink] ?? '') ? 'reel' : ''}`;
         const fmt = /reel/.test(t) ? 'fmt_reels' : /carousel|album/.test(t) ? 'fmt_carousels' : /stor/.test(t) ? 'fmt_stories' : /video/.test(t) ? 'fmt_videos' : /image|photo|static/.test(t) ? 'fmt_statics' : null;
         if (fmt) addTo(m, fmt, 1);
       }
@@ -231,10 +246,11 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
     if (!found.size) { res(reachLeft ? 'reach' : 'skipped', reachLeft ? "Daily reach only. Days can't be added up into a month's reach, so type the month's number below." : "None of its columns are numbers the report keeps"); continue; }
     out.add(sum, perPost ? 1 : 2);
     const n = Object.keys(sum).length;
-    res(perPost ? 'posts' : 'table', `${perPost ? 'One row per post' : 'Daily numbers'} (${SRC_NAME(src)}), ${n} month${n === 1 ? '' : 's'}${perPost && head.includes('reach') ? '. Reach was left out, because post reach can’t be added up.' : reachLeft ? ". Reach was left out, because days can't be added up into a month." : ''}`);
+    if (shares) notes.add(`${label}: ${shares} share${shares === 1 ? '' : 's'} of other posts ${shares === 1 ? "wasn't" : "weren't"} counted as published.`);
+    res(perPost ? 'posts' : 'table', `${perPost ? `${counted.size || body.length} posts` : 'Daily numbers'} (${SRC_NAME(src)}), ${n} month${n === 1 ? '' : 's'}${perPost && head.includes('reach') ? '. Reach was left out, because post reach can’t be added up.' : reachLeft ? ". Reach was left out, because days can't be added up into a month." : ''}`);
   }
   if (unnamed.length) notes.add(batch
     ? `${unnamed.join(', ')} ${unnamed.length === 1 ? "doesn't" : "don't"} say Instagram or Facebook, so ${unnamed.length === 1 ? 'it was' : 'they were'} read as ${SRC_NAME(batch)}, like the other files.`
     : `${unnamed.join(', ')} ${unnamed.length === 1 ? "doesn't" : "don't"} say Instagram or Facebook, so ${unnamed.length === 1 ? 'it was' : 'they were'} read as ${SRC_NAME(fallback)}, the choice above.`);
-  return { months: out.months, reach, ads, files: results, notes: [...notes] };
+  return { months: out.months, reach, fromPosts: out.fromPosts(), ads, files: results, notes: [...notes] };
 }

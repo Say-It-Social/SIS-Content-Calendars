@@ -34,8 +34,12 @@ export default function MetaImport({ me, cid, clientName, data, onClose, onSaved
   const typedNum = (k: string) => { const n = parseFloat((typed[k] ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; };
   /** True when the number saved now is the daily viewers added up, which is too high, so saving clears it unless a number is typed. */
   const addedUp = (r: { month: string; field: string; dailySum: number }) => { const now = +(data.months[r.month]?.[r.field] ?? 0) || 0; return now > 0 && Math.abs(now - r.dailySum) < 1; };
+  /** Numbers added up from single posts stay out when the report already has the account's own total for them. */
+  const kept = (m: string, k: string) => !!res?.fromPosts.includes(`${m}|${k}`) && (+(data.months[m]?.[k] ?? 0) || 0) > 0;
   const toSave = () => {
-    const out: Record<string, Record<string, number>> = Object.fromEntries(Object.entries(res?.months ?? {}).map(([m, f]) => [m, { ...f }]));
+    const out: Record<string, Record<string, number>> = Object.fromEntries(Object.entries(res?.months ?? {})
+      .map(([m, f]) => [m, Object.fromEntries(Object.entries(f).filter(([k]) => !kept(m, k)))] as const)
+      .filter(([, f]) => Object.keys(f).length));
     for (const r of reach) {
       const k = `${r.month}|${r.field}`; const n = typedNum(k);
       if (n) (out[r.month] ??= {})[r.field] = n;
@@ -92,17 +96,21 @@ export default function MetaImport({ me, cid, clientName, data, onClose, onSaved
 
             {months.map((m) => {
               const had = data.months[m];
-              const keys = Object.keys(res.months[m]!).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+              const all = Object.keys(res.months[m]!);
+              const keys = all.filter((k) => !kept(m, k)).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+              const left = all.filter((k) => kept(m, k));
+              if (!keys.length && !left.length) return null;
               return (
                 <section key={m} className="imp-month">
                   <h3>{fmtMonth(m)} <span className="small muted">{had ? 'These numbers replace the ones there now. Other numbers stay.' : 'New month'}</span></h3>
-                  <table className="imp-table">
+                  {keys.length > 0 && <table className="imp-table">
                     <thead><tr><th>Number</th>{had && <th>Now</th>}<th>From the files</th></tr></thead>
                     <tbody>{keys.map((k) => {
                       const now = +(had?.[k] ?? 0) || 0; const next = res.months[m]![k]!;
                       return <tr key={k} className={had && now !== next ? 'changed' : ''}><td>{LABEL[k] ?? k}</td>{had && <td>{now ? now.toLocaleString('en-IN') : '—'}</td>}<td>{next.toLocaleString('en-IN')}</td></tr>;
                     })}</tbody>
-                  </table>
+                  </table>}
+                  {left.length > 0 && <p className="small muted" style={{ margin: 0 }}>{left.map((k) => LABEL[k] ?? k).join(', ')} added up from single posts {left.length === 1 ? 'was' : 'were'} left out, because the report already has the account's total.</p>}
                 </section>
               );
             })}
