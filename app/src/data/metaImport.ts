@@ -6,7 +6,11 @@ import type { Sheet } from './sheets';
 import type { AdsCampaign, AdsData } from './reports';
 
 export type Source = 'ig' | 'fb';
-export interface FileResult { file: string; sheet: string; kind: 'metric' | 'table' | 'posts' | 'ads' | 'reach' | 'skipped'; summary: string }
+/** An account in a per-post export, so the team can leave out accounts that aren't the client's. */
+export interface FileAccount { key: string; name: string; posts: number }
+export interface FileResult { file: string; sheet: string; kind: 'metric' | 'table' | 'posts' | 'ads' | 'reach' | 'skipped'; summary: string; accounts?: FileAccount[] }
+/** Formats are kept per platform as well (fmt_reels_ig, fmt_reels_fb), so importing one platform's posts doesn't wipe out the other's. */
+export const FORMATS = ['fmt_reels', 'fmt_carousels', 'fmt_statics', 'fmt_stories', 'fmt_videos'];
 /** A month's reach that the files can't give, because Meta's daily viewers can't be added up into a month. */
 export interface ReachNeeded { month: string; field: string; file: string; dailySum: number; bestDay: number }
 export interface ImportResult {
@@ -126,7 +130,7 @@ class Collector {
   }
 }
 
-export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: Source): ImportResult {
+export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: Source, leaveOut: Set<string> = new Set()): ImportResult {
   const out = new Collector(); const results: FileResult[] = []; const notes = new Set<string>();
   const reach: ReachNeeded[] = [];
   let ads: AdsData | null = null;
@@ -206,6 +210,8 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
     const cDay = perPost ? head.findIndex((h, i) => i !== cDate && isDateHead(h)) : -1;
     const cId = col('post id', 'media id', 'permalink', 'post link'), cLink = col('permalink', 'post link'), cShare = col('is share');
     const counted = new Set<string>(); let shares = 0;
+    const cAcct = col('account username', 'page name', 'account name'), cAcctName = col('account name', 'page name');
+    const accounts = new Map<string, FileAccount>();
     const src = pick(`${f.name} ${sh.name} ${head.join(' ')} ${cLink >= 0 ? body.slice(0, 3).map((x) => (x[cLink] ?? '').replace(/^https?:\/\/(www\.)?([^/]+).*$/, '$2')).join(' ') : ''}`, label);
     const sum: Record<string, Record<string, number>> = {};
     // Rows per month: with more than one (daily rows), reach can't be added up.
@@ -219,6 +225,14 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
     const hasInter = head.some((h) => fieldFor(h, src)?.endsWith('_interactions'));
     for (const row of body) {
       const m = dr.read(row[cDate] ?? ''); if (!m) continue;
+      const acct = perPost && cAcct >= 0 ? row[cAcct] ?? '' : '';
+      if (acct) {
+        const a = accounts.get(acct) ?? { key: acct, name: cAcctName >= 0 && cAcctName !== cAcct ? row[cAcctName] ?? acct : acct, posts: 0 };
+        const pid = cId >= 0 ? row[cId] ?? '' : '';
+        if (!pid || !counted.has(pid)) a.posts++;
+        accounts.set(acct, a);
+        if (leaveOut.has(acct)) { if (pid) counted.add(pid); continue; }
+      }
       let parts = 0;
       head.forEach((h, i) => {
         if (i === cDate || i === cDay) return;
@@ -236,18 +250,22 @@ export function readMeta(files: { name: string; sheets: Sheet[] }[], fallback: S
         addTo(m, `posts_${src}`, 1);
         const t = `${norm(row[cType] ?? '')} ${cLink >= 0 && /\/reels?\//.test(row[cLink] ?? '') ? 'reel' : ''}`;
         const fmt = /reel/.test(t) ? 'fmt_reels' : /carousel|album/.test(t) ? 'fmt_carousels' : /stor/.test(t) ? 'fmt_stories' : /video/.test(t) ? 'fmt_videos' : /image|photo|static/.test(t) ? 'fmt_statics' : null;
-        if (fmt) addTo(m, fmt, 1);
+        if (fmt) addTo(m, `${fmt}_${src}`, 1);
       }
     }
     if (reachLeft) for (const m of Object.keys(perMonth)) if (!reach.some((x) => x.month === m && x.field === `${src}_reach`)) {
       const vals = body.filter((row) => dr.read(row[cDate] ?? '') === m).map((row) => { const i = head.findIndex((h) => fieldFor(h, src) === `${src}_reach`); return toNum(row[i]); });
       reach.push({ month: m, field: `${src}_reach`, file: label, dailySum: vals.reduce((a, b) => a + b, 0), bestDay: Math.max(0, ...vals) });
     }
+    const accts = [...accounts.values()];
+    const withAccounts = () => { if (accts.length > 1) results[results.length - 1]!.accounts = accts; };
+    if (!found.size && accts.length > 1) { res('posts', 'Every account in it is left out'); withAccounts(); continue; }
     if (!found.size) { res(reachLeft ? 'reach' : 'skipped', reachLeft ? "Daily reach only. Days can't be added up into a month's reach, so type the month's number below." : "None of its columns are numbers the report keeps"); continue; }
     out.add(sum, perPost ? 1 : 2);
     const n = Object.keys(sum).length;
     if (shares) notes.add(`${label}: ${shares} share${shares === 1 ? '' : 's'} of other posts ${shares === 1 ? "wasn't" : "weren't"} counted as published.`);
-    res(perPost ? 'posts' : 'table', `${perPost ? `${counted.size || body.length} posts` : 'Daily numbers'} (${SRC_NAME(src)}), ${n} month${n === 1 ? '' : 's'}${perPost && head.includes('reach') ? '. Reach was left out, because post reach can’t be added up.' : reachLeft ? ". Reach was left out, because days can't be added up into a month." : ''}`);
+    res(perPost ? 'posts' : 'table', `${perPost ? `${Object.values(sum).reduce((t, x) => t + (x[`posts_${src}`] ?? 0), 0)} posts` : 'Daily numbers'} (${SRC_NAME(src)}), ${n} month${n === 1 ? '' : 's'}${perPost && head.includes('reach') ? '. Reach was left out, because post reach can’t be added up.' : reachLeft ? ". Reach was left out, because days can't be added up into a month." : ''}`);
+    withAccounts();
   }
   if (unnamed.length) notes.add(batch
     ? `${unnamed.join(', ')} ${unnamed.length === 1 ? "doesn't" : "don't"} say Instagram or Facebook, so ${unnamed.length === 1 ? 'it was' : 'they were'} read as ${SRC_NAME(batch)}, like the other files.`
