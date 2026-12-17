@@ -118,3 +118,9 @@
 .tn-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
 .tn-grid .input { width: 100%; }
 @media (max-width: 640px) { .tn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Month by month: the chart fills the rest of its card (as tall as the card beside it) and is drawn at real size. */
+.rp-trend-card .rp-chart { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.rp-plot { position: relative; flex: 1; min-height: 300px; }
+.rp-plot > svg { position: absolute; inset: 0; display: block; overflow: visible; }
+@media (max-width: 640px) { .rp-plot { min-height: 260px; } }
+@media print { .rp-plot { min-height: 260px; } }

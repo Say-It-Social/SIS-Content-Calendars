@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   both, change, engagementRate, fmtMonth, fmtNum, num, postsTotal, PLATFORM_TABS,
   type MonthData, type Platform, type ReportData,
@@ -45,11 +45,35 @@ const TREND: Record<Platform, { a: [string, string]; b: [string, string] }> = {
 };
 const val = (p: Platform, d: MonthData, k: string) => (p === 'all' ? both(d, k) : num(d, k));
 
+const monthShort = (k: string) => new Date(`${k}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short' });
+
+/** Width and height of a box, kept up to date as the page resizes. */
+function useBoxSize(fallback: { w: number; h: number }, on: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(fallback);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) setSize((s) => (Math.round(r.width) === s.w && Math.round(r.height) === s.h ? s : { w: Math.round(r.width), h: Math.round(r.height) }));
+    };
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [on]);
+  return [ref, size] as const;
+}
+
 function TrendChart({ p, months, keys, cur, onPick }: { p: Platform; months: Record<string, MonthData>; keys: string[]; cur: string; onPick: (k: string) => void }) {
   const t = TREND[p];
   const [hover, setHover] = useState<number | null>(null);
   const rows = keys.map((k) => ({ k, a: val(p, months[k]!, t.a[0]), b: val(p, months[k]!, t.b[0]) }));
-  const W = 640, H = 220, L = 10, R = 10, T = 16, B = 28;
+  const [box, size] = useBoxSize({ w: 640, h: 300 }, rows.length >= 2);
+  // The chart is drawn at the card's real size, so lines, dots and labels stay the same size on any screen.
+  const W = size.w, H = size.h, L = 16, R = 16, T = 18, B = 46;
   const max = (s: 'a' | 'b') => Math.max(1, ...rows.map((r) => r[s]));
   const x = (i: number) => L + (rows.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (rows.length - 1));
   const y = (v: number, s: 'a' | 'b') => T + (H - T - B) * (1 - v / max(s));
@@ -59,6 +83,12 @@ function TrendChart({ p, months, keys, cur, onPick }: { p: Platform; months: Rec
   const hi = hover ?? keys.indexOf(cur);
   const h = rows[hi];
   const step = (W - L - R) / (rows.length - 1);
+  // Month names need about 38px each; on narrow cards show every second or third month, always the last and the picked one.
+  const every = Math.max(1, Math.ceil(38 / step));
+  const shown = rows.map((_, i) => (rows.length - 1 - i) % every === 0);
+  if (hi >= 0 && !shown[hi]) { shown[hi] = true; for (let j = hi - every + 1; j < hi + every; j++) if (j !== hi && j >= 0 && j < rows.length) shown[j] = false; }
+  const firstShown = shown.indexOf(true);
+  const yearOn = (i: number) => i === firstShown || rows[i]!.k.endsWith('-01');
   return (
     <figure className="rp-chart" style={{ margin: 0 }} onMouseLeave={() => setHover(null)}>
       <div className="row small" style={{ gap: 14 }}>
@@ -67,28 +97,35 @@ function TrendChart({ p, months, keys, cur, onPick }: { p: Platform; months: Rec
         <span className="muted">Each line uses its own scale. Tap a month to see it.</span>
       </div>
       {h && <div className="rp-readout" aria-live="polite"><b>{fmtMonth(h.k)}</b><span><i style={{ background: 'var(--teal)' }} />{t.a[1]} {fmtNum(h.a)}</span><span><i style={{ background: '#F15A40' }} />{t.b[1]} {fmtNum(h.b)}</span></div>}
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${t.a[1]} and ${t.b[1]} by month`} style={{ width: '100%', height: 'auto', touchAction: 'pan-y' }}>
-        <defs>
-          <linearGradient id="rp-ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#14A3A0" stopOpacity=".25" /><stop offset="1" stopColor="#14A3A0" stopOpacity="0" /></linearGradient>
-          <linearGradient id="rp-gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#F15A40" stopOpacity=".18" /><stop offset="1" stopColor="#F15A40" stopOpacity="0" /></linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={L} x2={W - R} y1={T + (H - T - B) * g} y2={T + (H - T - B) * g} stroke="#eef2f2" />)}
-        <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="#d5dddd" />
-        <path d={area('a')} fill="url(#rp-ga)" className="rp-fade" />
-        <path d={area('b')} fill="url(#rp-gb)" className="rp-fade" />
-        {h && <line x1={x(hi)} x2={x(hi)} y1={T - 6} y2={H - B} stroke="#9fb3b3" strokeDasharray="3 4" />}
-        <path d={line('a')} fill="none" stroke="var(--teal)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="rp-draw" />
-        <path d={line('b')} fill="none" stroke="#F15A40" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="rp-draw" style={{ animationDelay: '.15s' }} />
-        {rows.map((r, i) => (
-          <g key={r.k}>
-            <circle cx={x(i)} cy={y(r.a, 'a')} r={i === hi ? 6 : 4} fill="#fff" stroke="var(--teal)" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.5 + i * 0.06}s` }} />
-            <circle cx={x(i)} cy={y(r.b, 'b')} r={i === hi ? 6 : 4} fill="#fff" stroke="#F15A40" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.6 + i * 0.06}s` }} />
-            <text x={x(i)} y={H - 9} textAnchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'} fontSize={11} fill={i === hi ? '#0D1B3D' : '#5b6b7a'} fontWeight={i === hi ? 700 : 400}>{fmtMonth(r.k)}</text>
-            <rect x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent" style={{ cursor: 'pointer' }}
-              onMouseEnter={() => setHover(i)} onClick={() => { setHover(i); onPick(r.k); }}><title>{`${fmtMonth(r.k)}: ${t.a[1]} ${fmtNum(r.a)}, ${t.b[1]} ${fmtNum(r.b)}`}</title></rect>
-          </g>
-        ))}
-      </svg>
+      <div className="rp-plot" ref={box}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${t.a[1]} and ${t.b[1]} by month`} style={{ touchAction: 'pan-y' }}>
+          <defs>
+            <linearGradient id="rp-ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#14A3A0" stopOpacity=".25" /><stop offset="1" stopColor="#14A3A0" stopOpacity="0" /></linearGradient>
+            <linearGradient id="rp-gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#F15A40" stopOpacity=".18" /><stop offset="1" stopColor="#F15A40" stopOpacity="0" /></linearGradient>
+          </defs>
+          {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={L} x2={W - R} y1={T + (H - T - B) * g} y2={T + (H - T - B) * g} stroke="#eef2f2" />)}
+          <line x1={L} x2={W - R} y1={H - B} y2={H - B} stroke="#d5dddd" />
+          <path d={area('a')} fill="url(#rp-ga)" className="rp-fade" />
+          <path d={area('b')} fill="url(#rp-gb)" className="rp-fade" />
+          {h && <line x1={x(hi)} x2={x(hi)} y1={T - 6} y2={H - B} stroke="#9fb3b3" strokeDasharray="3 4" />}
+          <path d={line('a')} fill="none" stroke="var(--teal)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="rp-draw" />
+          <path d={line('b')} fill="none" stroke="#F15A40" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="rp-draw" style={{ animationDelay: '.15s' }} />
+          {rows.map((r, i) => {
+            const anchor = i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle';
+            const lx = i === 0 ? x(i) - 8 : i === rows.length - 1 ? x(i) + 8 : x(i);
+            return (
+              <g key={r.k}>
+                <circle cx={x(i)} cy={y(r.a, 'a')} r={i === hi ? 6 : 4} fill="#fff" stroke="var(--teal)" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.5 + i * 0.06}s` }} />
+                <circle cx={x(i)} cy={y(r.b, 'b')} r={i === hi ? 6 : 4} fill="#fff" stroke="#F15A40" strokeWidth={2.5} className="rp-pop" style={{ animationDelay: `${0.6 + i * 0.06}s` }} />
+                {shown[i] && <text x={lx} y={H - B + 20} textAnchor={anchor} fontSize={13} fill={i === hi ? '#0D1B3D' : '#5b6b7a'} fontWeight={i === hi ? 700 : 400}>{monthShort(r.k)}</text>}
+                {shown[i] && yearOn(i) && <text x={lx} y={H - B + 37} textAnchor={anchor} fontSize={11} fill="#8a98a6">{r.k.slice(0, 4)}</text>}
+                <rect x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent" style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHover(i)} onClick={() => { setHover(i); onPick(r.k); }}><title>{`${fmtMonth(r.k)}: ${t.a[1]} ${fmtNum(r.a)}, ${t.b[1]} ${fmtNum(r.b)}`}</title></rect>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
     </figure>
   );
 }
@@ -155,7 +192,7 @@ export default function ReportView({ data, actions }: { data: ReportData; action
       {d.notes && <div className="card stack" style={{ gap: 6 }}><h2 style={{ fontSize: 18 }}>Notes for {fmtMonth(cur)}</h2><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{String(d.notes)}</p></div>}
 
       <div className="grid-2">
-        <section className="card stack"><h2 style={{ fontSize: 18 }}>Month by month</h2><TrendChart p={plat} months={data.months} keys={keys} cur={cur} onPick={setActive} /></section>
+        <section className="card stack rp-trend-card"><h2 style={{ fontSize: 18 }}>Month by month</h2><TrendChart p={plat} months={data.months} keys={keys} cur={cur} onPick={setActive} /></section>
         {plat === 'all' ? (
           <section className="card stack">
             <h2 style={{ fontSize: 18 }}>Instagram and Facebook in {fmtMonth(cur)}</h2>
