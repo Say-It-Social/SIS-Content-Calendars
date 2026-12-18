@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Modal from './Modal';
 import type { Shoot } from '../data/calendars';
 
@@ -27,7 +28,7 @@ export default function ShootDays({ shoots, onPick, title = 'Shoot days: when th
   );
 }
 
-export function ShootPopup({ shoot: s, onClose }: { shoot: Shoot; onClose: () => void }) {
+export function ShootPopup({ shoot: s, onClose, children }: { shoot: Shoot; onClose: () => void; children?: ReactNode }) {
   return (
     <Modal title={s.title} onClose={onClose}>
       <div className="row between" style={{ marginBottom: 12 }}>
@@ -36,6 +37,7 @@ export function ShootPopup({ shoot: s, onClose }: { shoot: Shoot; onClose: () =>
       </div>
       <div className="sec-label">What to shoot</div>
       <div className="prose">{s.what}</div>
+      {children && <div className="stack" style={{ marginTop: 16 }}>{children}</div>}
     </Modal>
   );
 }

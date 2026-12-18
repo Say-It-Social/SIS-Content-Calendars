@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import {
   addItems, blankItem, createClientLink, deleteItem, restoreItem, type DeletedPost, FORMATS, formatLabel, platformLabel, PLATFORMS, publishCalendar,
   saveItem, STATUSES, unpublishCalendar, type Item, type Status, type ViewItem,
 } from '../data/calendars';
-import { useCalendar, useClient, useMembers } from '../data/useCalendar';
+import { useCalendar, useClient, useClients, useMembers } from '../data/useCalendar';
 import StatusPill from '../components/StatusPill';
 import { PostBody, whenLabel } from '../components/PostDetails';
 import PostEditor from '../components/PostEditor';
@@ -21,6 +21,10 @@ import ExtraPostForm from '../components/ExtraPostForm';
 import { PhotoGrid } from '../components/Photos';
 import { watchPhotos, type Photo } from '../data/photos';
 import { approvals, feedbackTime, watchFeedback, type Feedback } from '../data/feedback';
+import TaskForm from '../components/TaskForm';
+import LinkedTasks from '../components/LinkedTasks';
+import { addProspect, clientOptions, createTask, todayStr, watchProspects, watchTasksForCalendar, type Prospect, type Task, type TaskInput } from '../data/tasks';
+import { fmtDay } from '../data/people';
 import './calendar.css';
 import ClientReport from '../components/ClientReport';
 import './work.css';
@@ -57,6 +61,25 @@ export default function CalendarPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [briefs, setBriefs] = useState<Brief[]>([]);
   useEffect(() => watchBriefsForCalendar(cid, setBriefs), [cid]);
+  const [calTasks, setCalTasks] = useState<Task[]>([]);
+  useEffect(() => watchTasksForCalendar(cid, setCalTasks), [cid]);
+  const { clients: allClients } = useClients();
+  const [prospects, setProspects] = useState<Prospect[]>([]);
+  useEffect(() => (canEdit ? watchProspects(setProspects, () => setProspects([])) : undefined), [canEdit]);
+  const taskOpts = useMemo(() => clientOptions(allClients ?? [], prospects), [allClients, prospects]);
+  const taskPeople = useMemo(() => members.map((m) => ({ email: m.email, name: m.name || m.email })), [members]);
+  /** The task form opened from a post, Story or shoot day, already filled in. */
+  const [newTask, setNewTask] = useState<TaskInput | null>(null);
+  const [taskNote, setTaskNote] = useState('');
+  useEffect(() => { if (!taskNote) return; const t = setTimeout(() => setTaskNote(''), 4000); return () => clearTimeout(t); }, [taskNote]);
+  // Opened from a task: ?post=<id> shows that post's pop-up.
+  const [params, setParams] = useSearchParams();
+  const askedPost = params.get('post');
+  useEffect(() => {
+    if (!askedPost || !items) return;
+    if (items.some((i) => i.id === askedPost)) { setSelected(askedPost); setEditing(false); }
+    const next = new URLSearchParams(params); next.delete('post'); setParams(next, { replace: true });
+  }, [askedPost, items, params, setParams]);
   useEffect(() => (selected ? watchPhotos(cid, selected, setSelPhotos) : (setSelPhotos([]), undefined)), [cid, selected]);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [confirmOff, setConfirmOff] = useState(false);
@@ -109,6 +132,54 @@ export default function CalendarPage() {
     const [id] = await addItems(me, cid, [blankItem(items.length + 1, { date: date ?? campaign.start ?? null })]);
     setSelected(id!); setEditing(true);
   });
+  // A post that already went out gets today as its due date, so the new task doesn't start overdue.
+  const dueFrom = (d?: string | null) => (!d ? '' : d < todayStr() ? todayStr() : d);
+  const taskFromPost = (it: ViewItem): TaskInput => ({
+    title: it.title, client: client?.id ?? slug,
+    assignees: it.assignee ? [it.assignee] : me ? [me] : [],
+    due: dueFrom(it.date), priority: 'medium', status: 'todo',
+    desc: [`${formatLabel(it.format)}${it.platforms.length ? ` for ${it.platforms.map(platformLabel).join(', ')}` : ''}`, it.date ? `goes out ${fmtDay(it.date)}` : it.when ? `goes out ${it.when}` : ''].filter(Boolean).join(', ') + '.',
+    recurring: false, postCid: cid, postId: it.id, postTitle: it.title,
+  });
+  const taskFromShoot = (sh: Shoot): TaskInput => ({
+    title: `Shoot: ${sh.title}`, client: client?.id ?? slug, assignees: me ? [me] : [],
+    due: dueFrom(sh.date), priority: sh.priority === 'essential' ? 'high' : 'medium', status: 'todo',
+    desc: sh.what || '', recurring: false, postCid: cid, postTitle: sh.title, shootDate: sh.date,
+  });
+  const saveNewTask = async (input: TaskInput) => {
+    setErr('');
+    try {
+      await createTask(me, input);
+      setTaskNote(`Task added${input.assignees.length ? ` for ${input.assignees.map((e) => members.find((m) => m.email === e)?.name || e).join(', ')}` : ''}. It's on the Tasks page too.`);
+      setNewTask(null);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+  };
+  /** The form opens at its top, even when the post was scrolled down to its Tasks part. */
+  const toTop = (el: HTMLElement | null) => {
+    let n = el?.parentElement ?? null;
+    while (n && !n.matches('[role=dialog]') && !(n.scrollHeight > n.clientHeight && getComputedStyle(n).overflowY !== 'visible')) n = n.parentElement;
+    if (n) n.scrollTop = 0;
+  };
+  const taskForm = (input: TaskInput, onCancel: () => void) => (
+    <TaskForm key={`${input.postId ?? input.shootDate}`} initial={input} opts={taskOpts} people={taskPeople} onCancel={onCancel} onSave={saveNewTask}
+      onAddClient={(name) => addProspect(me, name, taskOpts.flatMap((o) => [o.id, o.name]))} />
+  );
+  const shootModal = (sh: Shoot, close: () => void) => {
+    const done = () => { close(); setNewTask(null); };
+    if (!canEdit) return <ShootPopup shoot={sh} onClose={done} />;
+    return newTask?.shootDate === sh.date ? (
+      <Modal title="New task" onClose={done}>
+        {err && <div className="error" role="alert" style={{ marginBottom: 8 }}>{err}</div>}
+        <div ref={toTop} style={{ marginBottom: 8 }}><button className="btn-link small" onClick={() => setNewTask(null)}>Back to the shoot day</button></div>
+        <div className="post-pop">{taskForm(newTask, () => setNewTask(null))}</div>
+      </Modal>
+    ) : (
+      <ShootPopup shoot={sh} onClose={done}>
+        {taskNote && <div className="notice" role="status">{taskNote}</div>}
+        <LinkedTasks tasks={calTasks.filter((t) => t.shootDate === sh.date)} members={members} canEdit={canEdit} onMake={() => setNewTask(taskFromShoot(sh))} />
+      </ShootPopup>
+    );
+  };
   const moveTo = (id: string, date: string) => {
     const it = items.find((i) => i.id === id); if (!it) return;
     setMoved({ id, title: it.title, from: it.date, to: date });
@@ -182,7 +253,7 @@ export default function CalendarPage() {
       {feedback.length > 0 && <ClientFeedbackBar feedback={feedback} items={items} approvedIds={approved} onPick={(id) => { setSelected(id); setEditing(false); }} />}
       <div className="no-print"><PlanOverview blocks={campaign.overview} /></div>
       <ShootDays shoots={campaign.shoots} onPick={setShoot} title={`Shoot days: when the team has to be there${campaign.shoots?.length ? (campaign.shootsOnClientLink ? ' (the client sees these too)' : ' (team only)') : ''}`} />
-      {shoot && <ShootPopup shoot={shoot} onClose={() => setShoot(null)} />}
+      {shoot && shootModal(shoot, () => setShoot(null))}
 
       <div className="stack" style={{ gap: 10 }}>
         <div className="progress" role="img" aria-label={counts.map((c) => `${c.n} ${c.label}`).join(', ')}>
@@ -239,13 +310,13 @@ export default function CalendarPage() {
           {shownView === 'report' && <ClientReport slug={slug} name={client?.name ?? campaign.title} canEdit={canEdit} />}
           {shownView !== 'report' && filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
           {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra, kind: i.kind }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} onMove={canEdit ? moveTo : undefined}
-            onAddOn={canEdit ? (date, extra) => (extra ? setAddingExtra({ date }) : void addOne(date)) : undefined} />}
+            onAddOn={canEdit ? (date, extra) => (extra ? setAddingExtra({ date }) : void addOne(date)) : undefined} renderShoot={shootModal} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>
         {sel && (
-        <Modal title={editing && canEdit ? 'Edit post' : sel.title} wide onClose={() => { setSelected(null); setEditing(false); setAskDelete(null); }}
-          footer={!editing && canEdit ? (askDelete === sel.id ? (
+        <Modal title={newTask?.postId === sel.id ? 'New task' : editing && canEdit ? 'Edit post' : sel.title} wide onClose={() => { setSelected(null); setEditing(false); setAskDelete(null); setNewTask(null); }}
+          footer={!editing && canEdit && newTask?.postId !== sel.id ? (askDelete === sel.id ? (
             <>
               <span className="small post-del-q">Delete this post? It comes off the calendar, with its photos. You can undo it straight after.</span>
               <button className="btn btn-danger" disabled={busy === 'delete'} onClick={() => void removePost(sel.id)}>{busy === 'delete' ? 'Deleting…' : 'Delete'}</button>
@@ -262,7 +333,13 @@ export default function CalendarPage() {
               <button className="btn-link small post-delete" onClick={() => setAskDelete(sel.id)}>Delete post</button>
             </>
           )) : undefined}>
-          {editing && canEdit ? (
+          {newTask?.postId === sel.id && canEdit ? (
+            <div className="stack post-pop">
+              {err && <div className="error" role="alert">{err}</div>}
+              <div ref={toTop}><button className="btn-link small" onClick={() => setNewTask(null)}>Back to the post</button></div>
+              {taskForm(newTask, () => setNewTask(null))}
+            </div>
+          ) : editing && canEdit ? (
             <div className="stack post-pop">
               <div><button className="btn-link small" onClick={() => setEditing(false)}>Back to the post</button></div>
               <PostEditor key={sel.id} it={sel} members={members} cid={cid} me={me}
@@ -293,6 +370,8 @@ export default function CalendarPage() {
                   )}
                 </div>
               )}
+              {taskNote && <div className="notice" role="status">{taskNote}</div>}
+              <LinkedTasks tasks={calTasks.filter((t) => t.postId === sel.id)} members={members} canEdit={canEdit && !!client} onMake={() => setNewTask(taskFromPost(sel))} />
             </div>
           )}
         </Modal>

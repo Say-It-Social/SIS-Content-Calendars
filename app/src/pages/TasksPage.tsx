@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import { useClients, useMembers } from '../data/useCalendar';
 import {
@@ -7,9 +7,10 @@ import {
   isDueThisWeek, isDueToday, isOverdue, PRIORITIES, priorityLabel, priorityRank, TASK_STATUSES, taskStatusLabel, todayStr, updateTask,
   watchProspects, watchTasks, type Prospect, type Task, type TaskInput, type TaskStatus,
 } from '../data/tasks';
-import { fmtDay, fmtWhen, initials, isNarrow, personName, sameEmail, textOn } from '../data/people';
+import { fmtDay, fmtWhen, initials, personName, sameEmail, textOn } from '../data/people';
 import type { Member } from '../data/members';
 import Modal from '../components/Modal';
+import TaskForm from '../components/TaskForm';
 import './calendar.css';
 import './work.css';
 
@@ -41,6 +42,14 @@ export default function TasksPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [mode, setMode] = useState<'view' | 'edit' | 'new'>('view');
+
+  // Opened from a calendar post: /tasks?task=<id> shows that task straight away.
+  const askedTask = params.get('task');
+  useEffect(() => {
+    if (!askedTask || !tasks) return;
+    if (tasks.some((t) => t.id === askedTask)) { setSelected(askedTask); setMode('view'); }
+    const next = new URLSearchParams(params); next.delete('task'); setParams(next, { replace: true });
+  }, [askedTask, tasks, params, setParams]);
 
   const cl = clients ?? [];
   const opts = useMemo(() => clientOptions(cl, prospects), [cl, prospects]);
@@ -98,6 +107,7 @@ export default function TasksPage() {
           {c && <span className="tag">{c.name}</span>}
           {pr && t.priority !== 'medium' && <span className="row" style={{ gap: 4 }}><i className="dot" style={{ background: pr.color }} />{pr.label}</span>}
           {t.recurring && <span className="tag">Repeats daily</span>}
+          {t.postCid && <span className="tag">{t.shootDate ? 'Shoot day' : 'Calendar post'}</span>}
         </span>
         <span className="row between" style={{ width: '100%' }}>
           <span className={`due${late ? ' late' : ''}`}>{t.due ? `${late ? 'Was due' : 'Due'} ${fmtDay(t.due)}` : 'No due date'}</span>
@@ -210,12 +220,13 @@ export default function TasksPage() {
               onSave={async (input) => { const ok = await run(() => createTask(myEmail, input), (d) => `Task added.${nextNote(d)}`); if (ok) close(); }} />
           ) : sel ? (
             mode === 'edit' ? (
-              <TaskForm initial={{ title: sel.title, client: sel.client, assignees: assigneesOf(sel), due: sel.due, priority: sel.priority, status: sel.status, desc: sel.desc ?? '', recurring: !!sel.recurring }}
+              <TaskForm initial={{ title: sel.title, client: sel.client, assignees: assigneesOf(sel), due: sel.due, priority: sel.priority, status: sel.status, desc: sel.desc ?? '', recurring: !!sel.recurring,
+                postCid: sel.postCid, postId: sel.postId, postTitle: sel.postTitle, shootDate: sel.shootDate }}
                 opts={opts} people={people} onCancel={() => setMode('view')}
                 onAddClient={(name) => addProspect(myEmail, name, opts.flatMap((o) => [o.id, o.name]))}
                 onSave={async (input) => { const ok = await run(() => updateTask(myEmail, sel, input), (d) => `Saved.${nextNote(d)}`); if (ok) setMode('view'); }} />
             ) : (
-              <TaskView task={sel} canEdit={canEdit} members={members} clientName={clientOf(sel.client, cl, prospects)?.name}
+              <TaskView task={sel} canEdit={canEdit} members={members} clientName={clientOf(sel.client, cl, prospects)?.name} clientSlug={clientOf(sel.client, cl, prospects)?.key}
                 onEdit={() => setMode('edit')} onMove={(s) => move(sel, s)}
                 onNote={(text) => run(() => addNote(myEmail, sel.id, text))}
                 onDelete={async () => { const ok = await run(() => deleteTask(sel.id), () => 'Task deleted.'); if (ok) close(); }} />
@@ -234,8 +245,8 @@ function Who({ emails, members }: { emails: string[]; members: Member[] }) {
   return <span className="who" title={names.join(', ')} aria-label={names.join(', ')}>{names.slice(0, 3).map((n, i) => <span key={i} className="av">{initials(n)}</span>)}{names.length > 3 && <span className="av">+{names.length - 3}</span>}</span>;
 }
 
-function TaskView({ task, canEdit, members, clientName, onEdit, onMove, onNote, onDelete }: {
-  task: Task; canEdit: boolean; members: Member[]; clientName?: string; onEdit: () => void;
+function TaskView({ task, canEdit, members, clientName, clientSlug, onEdit, onMove, onNote, onDelete }: {
+  task: Task; canEdit: boolean; members: Member[]; clientName?: string; clientSlug?: string; onEdit: () => void;
   onMove: (s: TaskStatus) => void; onNote: (text: string) => Promise<boolean>; onDelete: () => void;
 }) {
   const [note, setNote] = useState('');
@@ -259,6 +270,15 @@ function TaskView({ task, canEdit, members, clientName, onEdit, onMove, onNote, 
         <div><dt className="sec-label">Priority</dt><dd style={{ margin: 0 }}>{priorityLabel(task.priority)}</dd></div>
         <div><dt className="sec-label">Who</dt><dd style={{ margin: 0 }}>{assigneesOf(task).map((e) => personName(e, members)).join(', ') || 'No one yet'}</dd></div>
       </dl>
+      {task.postCid && (
+        <div className="small">
+          {clientSlug ? (
+            <Link className="tag tag-link" to={`/clients/${clientSlug}/${task.postCid}${task.postId ? `?post=${task.postId}` : ''}`}>
+              {task.shootDate ? `From the shoot day on ${fmtDay(task.shootDate)}` : 'From the calendar post'}{task.postTitle ? `: ${task.postTitle}` : ''}
+            </Link>
+          ) : <span className="tag">{task.shootDate ? 'From a shoot day' : 'From a calendar post'}{task.postTitle ? `: ${task.postTitle}` : ''}</span>}
+        </div>
+      )}
       {task.recurring && <p className="small" style={{ margin: 0 }}>Repeats daily. Marking it done adds the next day's copy.</p>}
       {canEdit ? (
         <label className="field"><span>Status</span>
@@ -288,65 +308,6 @@ function TaskView({ task, canEdit, members, clientName, onEdit, onMove, onNote, 
         </div>
       )}
     </div>
-  );
-}
-
-function TaskForm({ initial, opts, people, onSave, onCancel, onAddClient }: {
-  initial: TaskInput; opts: ReturnType<typeof clientOptions>; people: { email: string; name: string }[];
-  onSave: (t: TaskInput) => Promise<void>; onCancel: () => void; onAddClient: (name: string) => Promise<string>;
-}) {
-  const [t, setT] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [newClient, setNewClient] = useState<string | null>(null);
-  const [clientErr, setClientErr] = useState('');
-  const [titleErr, setTitleErr] = useState(false);
-  const known = new Set(people.map((p) => p.email.toLowerCase()));
-  const shownPeople = [...people, ...t.assignees.filter((e) => !known.has(e.toLowerCase())).map((e) => ({ email: e, name: e }))];
-  const toggle = (email: string) => setT({ ...t, assignees: t.assignees.some((e) => sameEmail(e, email)) ? t.assignees.filter((e) => !sameEmail(e, email)) : [...t.assignees, email] });
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!t.title.trim()) { setTitleErr(true); return; }
-    setBusy(true); await onSave(t); setBusy(false);
-  };
-  const addClient = async () => {
-    setClientErr('');
-    try { const id = await onAddClient(newClient ?? ''); setT({ ...t, client: id }); setNewClient(null); } catch (e) { setClientErr(e instanceof Error ? e.message : String(e)); }
-  };
-  return (
-    <form className="panel" onSubmit={(e) => void submit(e)}>
-      <label className="field"><span>What needs doing</span><input className="input" value={t.title} onChange={(e) => { setT({ ...t, title: e.target.value }); setTitleErr(false); }} aria-invalid={titleErr} autoFocus={!isNarrow()} />{titleErr && <span className="small" style={{ color: 'var(--warn-text)' }}>Add a title first.</span>}</label>
-      <label className="field"><span>Client</span>
-        <select className="input" value={t.client} onChange={(e) => { if (e.target.value === '__new') setNewClient(''); else setT({ ...t, client: e.target.value }); }}>
-          <option value="">None</option><option value={GENERAL}>Agency</option>
-          {opts.map((o) => <option key={o.id} value={o.id}>{o.name}{o.prospect ? ' (new)' : ''}</option>)}
-          {!opts.some((o) => o.id === t.client) && t.client && t.client !== GENERAL && <option value={t.client}>{t.client}</option>}
-          <option value="__new">Add a new client…</option>
-        </select>
-      </label>
-      {newClient !== null && (
-        <div className="stack" style={{ gap: 8, background: 'var(--cloud)', padding: 12, borderRadius: 12 }}>
-          <label className="field"><span>New client's name</span><input className="input" value={newClient} onChange={(e) => setNewClient(e.target.value)} /></label>
-          <span className="small muted">For a client without a calendar yet. It shows on the old Tasks page too.</span>
-          {clientErr && <span className="small" style={{ color: 'var(--warn-text)' }}>{clientErr}</span>}
-          <div className="row"><button type="button" className="btn" onClick={() => void addClient()}>Add client</button><button type="button" className="btn-link small" onClick={() => setNewClient(null)}>Cancel</button></div>
-        </div>
-      )}
-      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Who's on it</legend>
-        <div className="people-pick">
-          {shownPeople.map((p) => <label key={p.email}><input type="checkbox" checked={t.assignees.some((e) => sameEmail(e, p.email))} onChange={() => toggle(p.email)} />{p.name}</label>)}
-          {!shownPeople.length && <span className="small muted">Add people under Team and access.</span>}
-        </div>
-      </fieldset>
-      <div className="form-grid">
-        <label className="field"><span>Due</span><input className="input" type="date" value={t.due} onChange={(e) => setT({ ...t, due: e.target.value })} /></label>
-        <label className="field"><span>Priority</span><select className="input" value={t.priority} onChange={(e) => setT({ ...t, priority: e.target.value as TaskInput['priority'] })}>{PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></label>
-        <label className="field"><span>Status</span><select className="input" value={t.status} onChange={(e) => setT({ ...t, status: e.target.value as TaskStatus })}>{TASK_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
-      </div>
-      <label className="field"><span>Details</span><textarea className="input" value={t.desc} onChange={(e) => setT({ ...t, desc: e.target.value })} /></label>
-      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={t.recurring} onChange={(e) => setT({ ...t, recurring: e.target.checked })} />Repeats daily</label>
-      <div className="row"><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save task'}</button><button type="button" className="btn" onClick={onCancel}>Cancel</button></div>
-    </form>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { formatLabel, statusInfo, type Shoot, type Status } from '../data/calendars';
 import { priorityLabel, shootDate, ShootPopup } from './ShootDays';
 import Modal from './Modal';
@@ -21,12 +21,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const chipLabel = (i: MonthItem) => (i.extra ? `Extra · ${formatLabel(i.format)}` : formatLabel(i.format));
 
 /** A month grid with arrows between months, and the posts with no date listed under it. */
-export default function MonthCalendar({ items, selected, onPick, label = (s) => statusInfo(s).label, shoots = [], onMove, onAddOn }: {
+export default function MonthCalendar({ items, selected, onPick, label = (s) => statusInfo(s).label, shoots = [], onMove, onAddOn, renderShoot }: {
   items: MonthItem[]; selected: string | null; onPick: (id: string) => void; label?: (s: Status) => string; shoots?: Shoot[];
   /** When given, the team can drag a post onto another day to move it there. */
   onMove?: (id: string, date: string) => void;
   /** When given, the day view offers to add a post, or an extra post, on that day. */
   onAddOn?: (date: string, extra: boolean) => void;
+  /** When given, draws the shoot day's pop-up in place of the plain one (the team's has tasks). */
+  renderShoot?: (s: Shoot, close: () => void) => ReactNode;
 }) {
   const months = [...new Set([...items.filter((i) => i.date).map((i) => i.date!.slice(0, 7)), ...shoots.map((s) => s.date.slice(0, 7))])].sort();
   const [idx, setIdx] = useState(0);
@@ -70,7 +72,7 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
           <strong>{chipLabel(drag.dragging.item)}</strong>{drag.dragging.item.title}
         </div>
       )}
-      {shoot && <ShootPopup shoot={shoot} onClose={() => setShoot(null)} />}
+      {shoot && (renderShoot ? renderShoot(shoot, () => setShoot(null)) : <ShootPopup shoot={shoot} onClose={() => setShoot(null)} />)}
       {day && <DayView date={day} items={items.filter((i) => i.date === day)} shoots={shoots.filter((s) => s.date === day)} label={label}
         onClose={() => setDay(null)}
         onPick={(id) => { backTo.current = day; setDay(null); onPick(id); }}

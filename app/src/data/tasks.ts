@@ -1,4 +1,4 @@
-import { addDoc, arrayUnion, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, type Timestamp } from 'firebase/firestore';
+import { addDoc, arrayUnion, collection, deleteDoc, deleteField, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Client } from './clients';
 import { slugify } from './calendars';
@@ -46,9 +46,18 @@ export interface Task {
   completedAt?: string;
   recurringParentId?: string;
   _spawnedFor?: string;
+  /** Set when the task was made from a calendar post or Story: the calendar, the post and its title then. */
+  postCid?: string;
+  postId?: string;
+  postTitle?: string;
+  /** Set when the task was made from a shoot day on a calendar (postCid is that calendar). */
+  shootDate?: string;
 }
 
-export type TaskInput = Pick<Task, 'title' | 'client' | 'due' | 'priority' | 'status' | 'desc' | 'recurring'> & { assignees: string[] };
+export type TaskLink = Pick<Task, 'postCid' | 'postId' | 'postTitle' | 'shootDate'>;
+const LINK_KEYS = ['postCid', 'postId', 'postTitle', 'shootDate'] as const;
+
+export type TaskInput = Pick<Task, 'title' | 'client' | 'due' | 'priority' | 'status' | 'desc' | 'recurring'> & { assignees: string[] } & TaskLink;
 
 export const GENERAL = '__general';
 
@@ -67,6 +76,11 @@ const assigneeFields = (people: string[]) => {
 
 const tasksCol = collection(db, 'tasks');
 const prospectsCol = collection(db, 'prospect_clients');
+
+/** Tasks made from posts, Stories or shoot days on one calendar. */
+export function watchTasksForCalendar(cid: string, onChange: (t: Task[]) => void) {
+  return onSnapshot(query(tasksCol, where('postCid', '==', cid)), (snap) => onChange(snap.docs.map((d) => ({ ...(d.data() as Omit<Task, 'id'>), id: d.id }))), () => onChange([]));
+}
 
 export function watchTasks(onChange: (t: Task[]) => void, onError: (e: Error) => void) {
   return onSnapshot(tasksCol, (snap) => onChange(snap.docs.map((d) => ({ ...(d.data() as Omit<Task, 'id'>), id: d.id }))), onError);
@@ -155,6 +169,7 @@ async function spawnNext(by: string, t: Task) {
 
 export async function createTask(by: string, input: TaskInput) {
   const { assignees, ...rest } = input;
+  for (const k of LINK_KEYS) if (!rest[k]) delete rest[k];
   const data: Record<string, unknown> = { ...rest, title: rest.title.trim(), desc: rest.desc.trim(), ...assigneeFields(assignees), notes: [], createdBy: by, createdAt: serverTimestamp() };
   if (input.status === 'done') data.completedAt = new Date().toISOString();
   const ref = await addDoc(tasksCol, data);
@@ -166,6 +181,9 @@ export async function createTask(by: string, input: TaskInput) {
 export async function updateTask(by: string, before: Task, patch: Partial<TaskInput>) {
   const { assignees, ...rest } = patch;
   const data: Record<string, unknown> = { ...rest };
+  // A link the form took off is removed; a task that never had one is left alone.
+  for (const k of LINK_KEYS) if (k in patch && !patch[k]) data[k] = before[k] ? deleteField() : undefined;
+  for (const k of Object.keys(data)) if (data[k] === undefined) delete data[k];
   if (assignees) Object.assign(data, assigneeFields(assignees));
   if (typeof data.title === 'string') data.title = data.title.trim();
   if (typeof data.desc === 'string') data.desc = data.desc.trim();

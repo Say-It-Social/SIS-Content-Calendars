@@ -218,3 +218,9 @@ body.dragging-post, body.dragging-post * { cursor: grabbing !important; -webkit-
 .post-delete { margin-left: auto; color: var(--danger); }
 .post-del-q { flex: 1 1 220px; }
 @media (max-width: 640px) { .post-del-q { flex-basis: 100%; } }
+
+/* Tasks made from a post, Story or shoot day */
+.linked-task { margin: 2px 0; }
+.tag-link { display: inline-block; color: inherit; text-decoration: none; }
+.tag-link:hover, .tag-link:focus-visible { background: var(--mint); }
+.post-pop > .panel { padding: 0; }
