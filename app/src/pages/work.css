@@ -187,3 +187,12 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .lead-panel .lead-facts { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 16px; }
 @media (max-width: 820px) { .board.six.lead-board { grid-template-columns: repeat(6, 80vw); } }
 .lead-stats .stat span.row { flex-wrap: nowrap; min-width: 0; }
+/* WhatsApp and Email buttons on a lead */
+.reach { display: flex; flex-direction: column; gap: 8px; background: var(--soft); border-radius: 12px; padding: 12px; }
+.reach-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.reach-btns .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.reach-wa:not(:disabled) { background: #1fa855; border-color: #1fa855; color: #fff; }
+.reach-wa:not(:disabled):hover { background: #188c46; border-color: #188c46; }
+.reach-btns .btn:disabled { opacity: .5; cursor: not-allowed; }
+.reach-msg summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.reach-msg p { margin: 6px 0 0; font-size: 14px; line-height: 20px; white-space: pre-wrap; }

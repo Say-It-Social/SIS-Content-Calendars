@@ -40,6 +40,9 @@ export interface LeadFields {
   research: string;
   next_followup: string;
   source: string;
+  wa_message: string;
+  email_subject: string;
+  email_message: string;
   /** Longer research notes kept under their own column names from the imported sheet (pitch, caveat, opening angle…). */
   notes: LeadNote[];
 }
@@ -63,11 +66,14 @@ export const LEAD_FIELDS: { key: TextKey; label: string; long?: boolean; type?: 
   { key: 'ig_reach', label: 'Instagram reach' },
   { key: 'web_reach', label: 'Website reach' },
   { key: 'source', label: 'Source' },
+  { key: 'wa_message', label: 'WhatsApp message', long: true },
+  { key: 'email_subject', label: 'Email subject' },
+  { key: 'email_message', label: 'Email message', long: true },
   { key: 'remarks', label: 'Remarks', long: true },
   { key: 'comments', label: 'Comments', long: true },
 ];
 
-export const blankLead = (): LeadFields => ({ brand: '', sector: '', ig_reach: '', web_reach: '', social: '', website: '', mail: '', contact: '', poc: '', status: 'prospect', mode: '', last_followup: '', remarks: '', comments: '', area: '', priority: '', research: '', next_followup: '', source: '', notes: [] });
+export const blankLead = (): LeadFields => ({ brand: '', sector: '', ig_reach: '', web_reach: '', social: '', website: '', mail: '', contact: '', poc: '', status: 'prospect', mode: '', last_followup: '', remarks: '', comments: '', area: '', priority: '', research: '', next_followup: '', source: '', wa_message: '', email_subject: '', email_message: '', notes: [] });
 
 const leadsCol = collection(db, 'leads');
 
@@ -120,6 +126,9 @@ const COLS: [Target, string[]][] = [
   ['last_followup', ['last follow up date', 'last follow up da', 'last follow up', 'last followup', 'last contacted']],
   ['next_followup', ['next follow up', 'next follow up date', 'next followup']],
   ['source', ['source url', 'source']],
+  ['wa_message', ['whatsapp message', 'whatsapp pitch', 'whatsapp text', 'wa message', 'whatsapp curated pitch', 'curated whatsapp pitch', 'whatsapp curated message']],
+  ['email_subject', ['email subject', 'mail subject', 'subject']],
+  ['email_message', ['email message', 'email body', 'email pitch', 'mail message', 'mail body', 'email text']],
   ['remarks', ['remarks', 'remark']],
   ['comments', ['comments', 'comment', 'internal notes']],
 ];
@@ -231,3 +240,30 @@ export async function importLeads(rows: CsvLead[], count: number, onProgress?: (
     onProgress?.(Math.min(rows.length, start + 400));
   }
 }
+
+// ── WhatsApp and email links. Nothing is sent from the hub: the link opens WhatsApp or the mail app with the
+// message filled in, and the person presses Send there. ──
+
+/** Phone numbers in a cell such as "+91 98765 43210 / 079 2345 6789", as digits with the country code (91 for 10-digit Indian numbers). */
+export function leadPhones(cell?: string): { label: string; digits: string }[] {
+  if (!cell) return [];
+  const out: { label: string; digits: string }[] = [];
+  for (const part of cell.split(/\s*(?:[/,;|]|\bor\b|\n)\s*/i)) {
+    const label = part.trim();
+    let d = label.replace(/\D/g, '');
+    if (d.length < 8) continue;
+    if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+    if (d.length === 10) d = `91${d}`;
+    else if (d.length === 12 && d.startsWith('0091')) d = d.slice(2);
+    else if (d.startsWith('00')) d = d.slice(2);
+    if (d.length < 10 || d.length > 15) continue;
+    if (!out.some((p) => p.digits === d)) out.push({ label, digits: d });
+  }
+  return out;
+}
+export const leadEmails = (cell?: string) => (cell ?? '').split(/[\s,;/]+/).map((e) => e.trim()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+export const waLink = (digits: string, text?: string) => `https://wa.me/${digits}${text?.trim() ? `?text=${encodeURIComponent(text.trim())}` : ''}`;
+export const mailLink = (to: string, subject?: string, body?: string) => {
+  const q = [subject?.trim() && `subject=${encodeURIComponent(subject.trim())}`, body?.trim() && `body=${encodeURIComponent(body.trim())}`].filter(Boolean).join('&');
+  return `mailto:${to}${q ? `?${q}` : ''}`;
+};

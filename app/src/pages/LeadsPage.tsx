@@ -3,7 +3,7 @@ import Icon from '../components/Icon';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, blankLead, deleteLead, importLeads, LEAD_FIELDS, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  addLead, blankLead, deleteLead, importLeads, LEAD_FIELDS, leadEmails, leadPhones, mailLink, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
   updateLead, watchLeads, type Lead, type LeadFields, type LeadStatus, type ParsedLeads,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
@@ -292,8 +292,9 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
         <span className="pill" style={{ background: LEAD_STATUSES.find((x) => x.value === lead.status)?.color, color: textOn(LEAD_STATUSES.find((x) => x.value === lead.status)?.color ?? '#E6E6E6') }}>{leadStatusLabel(lead.status)}</span>
         {canEdit && <button className="btn-link small" onClick={onCycle}>Move to {leadStatusLabel(nextLeadStatus(lead.status))}</button>}
       </div>
+      <ReachOut lead={lead} canEdit={canEdit} onEdit={onEdit} />
       <dl className="form-grid lead-facts" style={{ margin: 0 }}>
-        {LEAD_FIELDS.filter((x) => x.key !== 'brand' && lead[x.key]).map((x) => (
+        {LEAD_FIELDS.filter((x) => !['brand', 'wa_message', 'email_subject', 'email_message'].includes(x.key) && lead[x.key]).map((x) => (
           <div key={x.key} style={x.long || ['mail', 'website', 'social', 'source', 'brand'].includes(x.key) ? { gridColumn: '1 / -1' } : undefined}>
             <dt className="sec-label">{x.label}</dt>
             <dd style={{ margin: 0 }} className={x.long ? 'prose' : ''}>{x.key === 'website' || x.key === 'social' || x.key === 'source' ? link(lead[x.key] as string) : x.type === 'date' ? day(String(lead[x.key])) : String(lead[x.key])}</dd>
@@ -322,6 +323,56 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * WhatsApp and Email buttons. They open WhatsApp (to the lead's number) or the mail app (to the lead's email) with
+ * the message from the sheet already typed in. The hub sends nothing: you press Send there.
+ */
+function ReachOut({ lead, canEdit, onEdit }: { lead: Lead; canEdit: boolean; onEdit: () => void }) {
+  const phones = leadPhones(lead.contact);
+  const emails = leadEmails(lead.mail);
+  const [phone, setPhone] = useState(0);
+  const [email, setEmail] = useState(0);
+  useEffect(() => { setPhone(0); setEmail(0); }, [lead.id]);
+  const p = phones[Math.min(phone, phones.length - 1)];
+  const m = emails[Math.min(email, emails.length - 1)];
+  const hasMsg = !!(lead.wa_message || lead.email_message || lead.email_subject);
+  return (
+    <section className="reach" aria-label="Reach out">
+      <div className="reach-btns">
+        {p ? (
+          <a className="btn reach-wa" href={waLink(p.digits, lead.wa_message)} target="_blank" rel="noreferrer noopener" title={`Opens WhatsApp to ${p.label}${lead.wa_message ? ' with the message typed in' : ''}`}>
+            <Icon name="whatsapp" size={18} /> WhatsApp
+          </a>
+        ) : <button className="btn reach-wa" disabled title="No phone number on this lead"><Icon name="whatsapp" size={18} /> WhatsApp</button>}
+        {m ? (
+          <a className="btn reach-mail" href={mailLink(m, lead.email_subject, lead.email_message)} title={`Opens your mail app to ${m}${lead.email_message ? ' with the message typed in' : ''}`}>
+            <Icon name="mail" size={18} /> Email
+          </a>
+        ) : <button className="btn reach-mail" disabled title="No email on this lead"><Icon name="mail" size={18} /> Email</button>}
+      </div>
+      {phones.length > 1 && (
+        <label className="row small" style={{ gap: 8 }}>WhatsApp to
+          <select className="input" style={{ height: 34, flex: 1, minWidth: 0 }} value={phone} onChange={(e) => setPhone(Number(e.target.value))}>{phones.map((x, i) => <option key={x.digits} value={i}>{x.label}</option>)}</select>
+        </label>
+      )}
+      {emails.length > 1 && (
+        <label className="row small" style={{ gap: 8 }}>Email to
+          <select className="input" style={{ height: 34, flex: 1, minWidth: 0 }} value={email} onChange={(e) => setEmail(Number(e.target.value))}>{emails.map((x, i) => <option key={x} value={i}>{x}</option>)}</select>
+        </label>
+      )}
+      {(!p || !m) && <p className="small muted" style={{ margin: 0 }}>{!p && !m ? 'Add a phone number or email to reach out from here.' : !p ? 'No phone number on this lead, so WhatsApp is off.' : 'No email on this lead, so Email is off.'}</p>}
+      {lead.wa_message && <details className="reach-msg"><summary>WhatsApp message</summary><p className="prose">{lead.wa_message}</p></details>}
+      {(lead.email_subject || lead.email_message) && (
+        <details className="reach-msg"><summary>Email message</summary>
+          {lead.email_subject && <p className="small" style={{ margin: '6px 0 0' }}><b>Subject:</b> {lead.email_subject}</p>}
+          {lead.email_message && <p className="prose">{lead.email_message}</p>}
+        </details>
+      )}
+      {!hasMsg && canEdit && <p className="small muted" style={{ margin: 0 }}>No message yet. The buttons open an empty chat or mail. <button className="btn-link small" onClick={onEdit}>Write one</button></p>}
+    </section>
   );
 }
 
