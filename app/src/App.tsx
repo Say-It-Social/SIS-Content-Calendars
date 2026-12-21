@@ -31,7 +31,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<HubPage />} />
+        <Route index element={<TodayPage />} />
+        <Route path="clients" element={<HubPage />} />
         <Route path="clients/:slug" element={<ClientPage />} />
         <Route path="clients/:slug/:cid" element={<CalendarPage />} />
         <Route path="tasks" element={<TasksPage />} />
@@ -39,7 +40,7 @@ export default function App() {
         <Route path="briefs" element={<BriefsPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="reports/:slug" element={<ReportsPage />} />
-        <Route path="today" element={<TodayPage />} />
+        <Route path="today" element={<Navigate to="/" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="settings/team" element={<TeamPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

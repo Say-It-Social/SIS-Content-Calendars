@@ -36,8 +36,8 @@ export default function Layout() {
         </div>
         <div className="side-body" id="side-body">
         <div className="side-links">
-          <NavLink to="/today" className="side-link" title="Today"><Icon name="calendar" /><span className="side-label">Today</span></NavLink>
-          <NavLink to="/" end className="side-link" title="Clients"><Icon name="home" /><span className="side-label">Clients</span></NavLink>
+          <NavLink to="/" end className="side-link" title="Today"><Icon name="calendar" /><span className="side-label">Today</span></NavLink>
+          <NavLink to="/clients" className="side-link" title="Clients"><Icon name="home" /><span className="side-label">Clients</span></NavLink>
           <NavLink to="/tasks" className="side-link" title="Tasks"><Icon name="tasks" /><span className="side-label">Tasks</span></NavLink>
           {(member.role === 'admin' || member.leads) && <NavLink to="/leads" className="side-link" title="Leads"><Icon name="leads" /><span className="side-label">Leads</span></NavLink>}
           <NavLink to="/briefs" className="side-link" title="Briefs"><Icon name="briefs" /><span className="side-label">Briefs</span></NavLink>

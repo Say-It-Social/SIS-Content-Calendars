@@ -1,4 +1,4 @@
-/* The day's work across every client: the Today page and the block at the top of the Dashboard. */
+/* The day's work across every client: the Today page, where the hub opens. */
 .td-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .td-day { display: flex; align-items: center; gap: 6px; }
 .td-arrow { width: 44px; height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--field-line); background: var(--white); color: var(--navy); font-size: 22px; line-height: 1; cursor: pointer; }
@@ -65,8 +65,6 @@
 .td-task.p-low { --pc: var(--p-low); }
 .td-task:hover { color: var(--navy); background: var(--hover); }
 
-.td-dash { padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
-.td-dash-title { display: flex; align-items: center; gap: 8px; font-size: 22px; margin: 0; }
 
 @media (max-width: 1180px) {
   .td-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }

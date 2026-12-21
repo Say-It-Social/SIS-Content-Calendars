@@ -39,7 +39,7 @@ export default function ClientPage() {
   const isAdmin = member.role === 'admin';
   if (clientErr) return <div className="error" role="alert">{clientErr}</div>;
   if (client === undefined || cals === null) return <p className="muted">Loading…</p>;
-  if (client === null) return <div className="card stack"><h2>This client isn't here</h2><p style={{ margin: 0 }}><Link to="/">Back to clients</Link></p></div>;
+  if (client === null) return <div className="card stack"><h2>This client isn't here</h2><p style={{ margin: 0 }}><Link to="/clients">Back to clients</Link></p></div>;
 
   const moved = new Set(cals.map((c) => c.legacyUrl).filter(Boolean));
   const oldOnly = client.legacyCalendars.filter((l) => !moved.has(l.url));
@@ -60,7 +60,7 @@ export default function ClientPage() {
 
   return (
     <>
-      <div className="crumbs"><Link to="/">Clients</Link> / {client.name}</div>
+      <div className="crumbs"><Link to="/clients">Clients</Link> / {client.name}</div>
       <div className="cal-head">
         <div className="cal-id">
           <ClientMark name={client.name} color={client.color} logo={client.logo} />
@@ -87,7 +87,7 @@ export default function ClientPage() {
               <div className="stack" style={{ gap: 8 }}>
                 <span className="small">{cals.length ? `${client.name} still has ${cals.length} calendar${cals.length === 1 ? '' : 's'}. Delete those first, or archive the client instead.` : `This removes ${client.name} for good${client.linkId ? ', and its client link stops working' : ''}. It can't be undone.`}</span>
                 <div className="row">
-                  {!cals.length && <button className="btn btn-danger" disabled={!!busy} onClick={() => void run('delete', async () => { await deleteClient(me, slug); nav('/'); })}>{busy === 'delete' ? 'Deleting…' : `Delete ${client.name}`}</button>}
+                  {!cals.length && <button className="btn btn-danger" disabled={!!busy} onClick={() => void run('delete', async () => { await deleteClient(me, slug); nav('/clients'); })}>{busy === 'delete' ? 'Deleting…' : `Delete ${client.name}`}</button>}
                   <button className="btn-link small" onClick={() => setConfirmDel(false)}>Cancel</button>
                 </div>
               </div>

@@ -8,7 +8,6 @@ import { fmtDay, initials, personName } from '../data/people';
 import type { Member } from '../data/members';
 import StatusPill from './StatusPill';
 import ClientMark from './ClientMark';
-import Icon from './Icon';
 import { DueChip, PriorityBadge, StagePill, taskTone } from './TaskBadges';
 import '../pages/work.css';
 import '../pages/today.css';
@@ -102,9 +101,9 @@ function ShootRow({ s, today }: { s: DayShoot; today: string }) {
 
 /**
  * Every client's work for one day in one place: what goes out, what's coming up and still has
- * to be made, shoot days and tasks. "page" is the full Today page, "dashboard" the block at the top of the Dashboard.
+ * to be made, shoot days and tasks. It is the page the hub opens on.
  */
-export default function TodayView({ mode }: { mode: 'page' | 'dashboard' }) {
+export default function TodayView() {
   const realToday = todayStr();
   const [day, setDay] = useState(realToday);
   const [ahead, setAhead] = useState(3);
@@ -228,19 +227,6 @@ export default function TodayView({ mode }: { mode: 'page' | 'dashboard' }) {
     </div>
   );
 
-  if (mode === 'dashboard') {
-    return (
-      <section className="td-dash stack">
-        <div className="work-head">
-          <div><h2 className="td-dash-title"><Icon name="calendar" /> {rel || 'Day'}: {longDay(day)}</h2><p className="small muted" style={{ margin: '2px 0 0' }}>What every client has going out, still to make, shoots and tasks.</p></div>
-          {controls}
-        </div>
-        {plan.err && <div className="error" role="alert">{plan.err}</div>}
-        {stats}
-        {body}
-      </section>
-    );
-  }
   return (
     <>
       <div className="work-head">

@@ -205,7 +205,7 @@ export default function CalendarPage() {
 
   return (
     <>
-      <div className="crumbs no-print"><Link to="/">Clients</Link> / <Link to={`/clients/${slug}`}>{client?.name ?? slug}</Link></div>
+      <div className="crumbs no-print"><Link to="/clients">Clients</Link> / <Link to={`/clients/${slug}`}>{client?.name ?? slug}</Link></div>
       <div className="cal-head">
         <div className="cal-id">
           <ClientMark name={client?.name ?? slug} color={color} logo={client?.logo} />
