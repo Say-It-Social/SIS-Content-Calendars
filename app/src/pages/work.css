@@ -128,3 +128,62 @@ button.stat { cursor: pointer; }
 }
 /* Titles in the task list read in ink, so red stays for urgency. */
 .list-table tr.task-row td:first-child .btn-link { color: var(--navy); }
+
+/* ── Leads: the list uses the full width; the details panel opens on the right only when a lead is picked. ── */
+.lead-stats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.lead-stats .stat { min-width: 0; }
+.lead-stats .stat span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lead-filters input[type='search'] { min-width: 240px; }
+.lead-body { display: flex; gap: 20px; align-items: flex-start; }
+.lead-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.lead-board .board-col { min-height: 132px; box-shadow: inset 0 3px 0 var(--stage, transparent); }
+.lead-board .board-card:hover { border-color: var(--mint); }
+.lead-board .board-card[aria-pressed='true'] { border-color: var(--navy); }
+.lead-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 40px 24px; max-width: 640px; margin: 8px auto; gap: 12px; }
+.lead-empty h2 { font-size: 20px; line-height: 26px; }
+.lead-empty .btn { display: inline-flex; align-items: center; gap: 6px; }
+.lead-panel { position: sticky; top: 16px; flex: 0 0 var(--lead-panel, 420px); width: var(--lead-panel, 420px); max-height: calc(100vh - 32px); display: flex; flex-direction: column; background: var(--white); border-radius: 16px; box-shadow: 0 6px 24px rgba(13, 27, 61, .08); }
+.lead-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 16px 12px 20px; border-bottom: 1px solid var(--line); }
+.lead-panel-head h2 { font-size: 20px; line-height: 28px; overflow-wrap: anywhere; margin: 6px 0 0; }
+.lead-panel-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.lead-panel-body > .panel { background: none; border-radius: 0; }
+.lead-x { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--cloud); color: var(--navy); cursor: pointer; }
+.lead-x:hover { background: var(--line); }
+.lead-x:focus-visible, .lead-grip:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+/* The left edge can be dragged to resize. A thin bar shows on hover. */
+.lead-grip { position: absolute; left: -12px; top: 0; bottom: 0; width: 14px; cursor: col-resize; touch-action: none; z-index: 2; }
+.lead-grip::after { content: ''; position: absolute; left: 5px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 4px; background: var(--silver); opacity: 0; transition: opacity .15s; }
+.lead-panel:hover .lead-grip::after, .lead-grip:focus-visible::after, body.resizing-panel .lead-grip::after { opacity: 1; background: var(--teal); }
+body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select: none; }
+/* Folded: a thin strip with the lead's initials. Pressing it opens the panel again. */
+.lead-panel.is-folded { flex: 0 0 64px; width: 64px; align-items: center; gap: 12px; padding: 12px 0 16px; }
+.lead-rail-av { border: 0; cursor: pointer; color: #0d1b3d; }
+.lead-rail-name { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; font-size: 14px; max-height: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--navy); }
+@media (max-width: 1100px) and (min-width: 821px) {
+  .lead-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 820px) {
+  .lead-stats { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+  .lead-filters input[type='search'] { min-width: 0; grid-column: 1 / -1; }
+  .lead-body { display: block; }
+  .lead-panel { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; z-index: 31; max-height: 82vh; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(13, 27, 61, .2); }
+  .lead-panel-body > .panel { padding-bottom: 28px; }
+}
+@media print { .lead-panel, .sheet-backdrop { display: none !important; } }
+@media (max-width: 820px) {
+  .lead-panel.is-folded { flex-direction: row; width: auto; padding: 12px 16px; }
+  .lead-rail-name { writing-mode: horizontal-tb; transform: none; }
+}
+.prio { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--cloud); color: var(--navy); font-size: 12px; font-weight: 600; line-height: 18px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.lead-notes { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.lead-notes h3 { margin: 0 0 2px; }
+.lead-notes details { background: var(--soft); border-radius: 10px; padding: 8px 12px; }
+.lead-notes summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.lead-notes p { margin: 6px 0 2px; font-size: 14px; line-height: 20px; white-space: pre-wrap; }
+.notice.warn-box { background: var(--note-bg); color: var(--navy); }
+/* Lead cards don't carry the task priority stripe; the column's top bar shows the stage. */
+.lead-board .task-card { box-shadow: none; padding-left: 12px; }
+.board.six.lead-board { grid-template-columns: repeat(6, minmax(168px, 1fr)); }
+.lead-panel .lead-facts { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 16px; }
+@media (max-width: 820px) { .board.six.lead-board { grid-template-columns: repeat(6, 80vw); } }
+.lead-stats .stat span.row { flex-wrap: nowrap; min-width: 0; }

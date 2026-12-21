@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore';
 import { db } from '../firebase';
+import { parseCsv, readSheets } from './sheets';
 
 // Leads keep the fields that team.html reads and writes, so both pages work on the same list until switch-over.
 
@@ -34,25 +35,39 @@ export interface LeadFields {
   last_followup: string;
   remarks: string;
   comments: string;
+  area: string;
+  priority: string;
+  research: string;
+  next_followup: string;
+  source: string;
+  /** Longer research notes kept under their own column names from the imported sheet (pitch, caveat, opening angle…). */
+  notes: LeadNote[];
 }
+export interface LeadNote { label: string; text: string }
 export interface Lead extends Partial<LeadFields> { id: string; brand: string; status: LeadStatus; sr?: number; assignee?: string; createdAt?: Timestamp | null }
 
-export const LEAD_FIELDS: { key: keyof LeadFields; label: string; long?: boolean; type?: string }[] = [
-  { key: 'brand', label: 'Brand' },
-  { key: 'sector', label: 'Sector' },
+type TextKey = Exclude<keyof LeadFields, 'notes' | 'status'>;
+export const LEAD_FIELDS: { key: TextKey; label: string; long?: boolean; type?: string }[] = [
+  { key: 'brand', label: 'Business name' },
+  { key: 'sector', label: 'Sector or specialty' },
+  { key: 'area', label: 'Area' },
   { key: 'poc', label: 'Contact person' },
-  { key: 'mail', label: 'Email', type: 'email' },
   { key: 'contact', label: 'Phone' },
+  { key: 'mail', label: 'Email', type: 'email' },
   { key: 'website', label: 'Website' },
   { key: 'social', label: 'Social media' },
+  { key: 'priority', label: 'Priority' },
+  { key: 'research', label: 'Research status' },
+  { key: 'last_followup', label: 'Last follow-up', type: 'date' },
+  { key: 'next_followup', label: 'Next follow-up', type: 'date' },
   { key: 'ig_reach', label: 'Instagram reach' },
   { key: 'web_reach', label: 'Website reach' },
-  { key: 'last_followup', label: 'Last follow-up', type: 'date' },
+  { key: 'source', label: 'Source' },
   { key: 'remarks', label: 'Remarks', long: true },
   { key: 'comments', label: 'Comments', long: true },
 ];
 
-export const blankLead = (): LeadFields => ({ brand: '', sector: '', ig_reach: '', web_reach: '', social: '', website: '', mail: '', contact: '', poc: '', status: 'prospect', mode: '', last_followup: '', remarks: '', comments: '' });
+export const blankLead = (): LeadFields => ({ brand: '', sector: '', ig_reach: '', web_reach: '', social: '', website: '', mail: '', contact: '', poc: '', status: 'prospect', mode: '', last_followup: '', remarks: '', comments: '', area: '', priority: '', research: '', next_followup: '', source: '', notes: [] });
 
 const leadsCol = collection(db, 'leads');
 
@@ -64,7 +79,10 @@ export function watchLeads(onChange: (l: Lead[]) => void, onError: (e: Error) =>
   }, onError);
 }
 
-const trimAll = (f: LeadFields) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as unknown as LeadFields;
+const trimAll = (f: LeadFields) => ({
+  ...(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as unknown as LeadFields),
+  notes: (f.notes ?? []).map((n) => ({ label: n.label.trim(), text: n.text.trim() })).filter((n) => n.text),
+});
 
 export async function addLead(fields: LeadFields, count: number) {
   if (!fields.brand.trim()) throw new Error('Enter the brand.');
@@ -72,57 +90,135 @@ export async function addLead(fields: LeadFields, count: number) {
 }
 export async function updateLead(id: string, patch: Partial<LeadFields> & { assignee?: string }) {
   if (patch.brand !== undefined && !patch.brand.trim()) throw new Error('Enter the brand.');
-  await updateDoc(doc(leadsCol, id), patch);
+  await updateDoc(doc(leadsCol, id), patch.notes ? { ...patch, notes: patch.notes.map((n) => ({ label: n.label.trim(), text: n.text.trim() })).filter((n) => n.text) } : patch);
 }
 export const deleteLead = (id: string) => deleteDoc(doc(leadsCol, id));
 
-// ── CSV import, with the same column names and status words as the old page ──
+// ── Import from a CSV or Excel sheet ──
+// Column names are matched loosely (case, spaces and punctuation don't matter), so the old leads sheet and the
+// newer prospect trackers both work. A column that isn't a field is kept as a research note under its own name,
+// so nothing in the sheet is dropped.
 
-const COL_MAP: Record<string, keyof LeadFields | 'sr'> = {
-  'sr. no': 'sr', 'sr.no': 'sr', 'sr no': 'sr', 'brand name': 'brand', brand: 'brand', sector: 'sector', 'social media': 'social', social: 'social',
-  website: 'website', 'website reach': 'web_reach', 'web reach': 'web_reach', 'ig reach': 'ig_reach', ig: 'ig_reach', remarks: 'remarks', status: 'status',
-  'last follow up date': 'last_followup', 'last follow up da': 'last_followup', 'last follow-up': 'last_followup', 'last followup': 'last_followup',
-  mode: 'mode', comments: 'comments', 'mail id': 'mail', mail: 'mail', email: 'mail', 'contact  no': 'contact', 'contact no': 'contact', contact: 'contact', poc: 'poc',
-};
+const norm = (h: string) => h.toLowerCase().replace(/[–—]/g, '-').replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+type Target = TextKey | 'status' | 'sr';
+const COLS: [Target, string[]][] = [
+  ['sr', ['sr no', 'sr', 's no', 'no', 'sl no', 'serial no']],
+  ['brand', ['brand name', 'brand', 'business name', 'business', 'hospital centre', 'hospital', 'clinic', 'clinic name', 'centre', 'center', 'company', 'company name', 'name']],
+  ['sector', ['sector', 'specialty', 'speciality', 'specialities', 'specialties', 'category', 'industry']],
+  ['area', ['area', 'location', 'locality', 'city']],
+  ['poc', ['poc', 'doctor contact person', 'decision maker contact', 'decision maker', 'contact person', 'doctor', 'owner name']],
+  ['contact', ['contact no', 'public phone', 'phone', 'phone no', 'mobile', 'mobile no', 'contact number', 'whatsapp', 'contact']],
+  ['mail', ['mail id', 'public email', 'email', 'email id', 'mail']],
+  ['website', ['website', 'web', 'site']],
+  ['social', ['social media', 'social', 'instagram']],
+  ['ig_reach', ['ig reach', 'ig', 'instagram reach']],
+  ['web_reach', ['website reach', 'web reach']],
+  ['priority', ['priority']],
+  ['research', ['research status', 'next research action']],
+  ['status', ['outreach status', 'status', 'stage', 'pipeline stage']],
+  ['mode', ['mode', 'how', 'channel']],
+  ['last_followup', ['last follow up date', 'last follow up da', 'last follow up', 'last followup', 'last contacted']],
+  ['next_followup', ['next follow up', 'next follow up date', 'next followup']],
+  ['source', ['source url', 'source']],
+  ['remarks', ['remarks', 'remark']],
+  ['comments', ['comments', 'comment', 'internal notes']],
+];
+const COL_MAP = new Map<string, Target>(COLS.flatMap(([t, names]) => names.map((n) => [n, t] as [string, Target])));
+
 const STATUS_NORM: Record<string, LeadStatus> = {
-  prospect: 'prospect', '': 'prospect', contacted: 'contacted', contact: 'contacted', 'follow-up': 'followup', 'follow up': 'followup', followup: 'followup', follow: 'followup',
-  'proposal sent': 'proposal', proposal: 'proposal', won: 'won', 'closed won': 'won', client: 'won', lost: 'lost', 'closed lost': 'lost', no: 'lost',
+  prospect: 'prospect', '': 'prospect', new: 'prospect', 'not contacted': 'prospect', 'to contact': 'prospect', 'not started': 'prospect',
+  contacted: 'contacted', contact: 'contacted', 'reached out': 'contacted', 'message sent': 'contacted', replied: 'contacted',
+  'follow up': 'followup', followup: 'followup', follow: 'followup', 'follow up due': 'followup', 'meeting booked': 'followup', 'meeting scheduled': 'followup',
+  'proposal sent': 'proposal', proposal: 'proposal', won: 'won', 'closed won': 'won', client: 'won', lost: 'lost', 'closed lost': 'lost', no: 'lost', 'not interested': 'lost',
 };
-
-function parseLine(line: string) {
-  const out: string[] = [];
-  let cur = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (quoted && line[i + 1] === '"') { cur += '"'; i++; } else quoted = !quoted;
-    } else if (ch === ',' && !quoted) { out.push(cur); cur = ''; } else cur += ch;
-  }
-  out.push(cur);
-  return out;
-}
 
 export type CsvLead = Partial<LeadFields> & { brand: string; status: LeadStatus; sr?: number };
+/** A row that looks out of line with its headers (cells moved one column over, a phone where a name should be…). */
+export interface OddRow { row: number; brand: string; why: string[]; lead: CsvLead }
+export interface ParsedLeads { rows: CsvLead[]; odd: OddRow[]; fields: string[]; asNotes: string[]; unknownStatus: string[]; sheets: string[] }
 
-/** Reads a CSV with a header row. Rows without a brand are skipped, as on the old page. */
-export function parseLeadsCsv(text: string): { rows: CsvLead[]; unknownColumns: string[] } {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim());
-  if (lines.length < 2) return { rows: [], unknownColumns: [] };
-  const headers = parseLine(lines[0]!).map((h) => h.trim().toLowerCase());
-  const fields = headers.map((h) => COL_MAP[h] ?? null);
-  const rows: CsvLead[] = [];
-  lines.slice(1).forEach((line, i) => {
-    const vals = parseLine(line);
-    if (vals.every((v) => !v.trim())) return;
-    const row: Record<string, unknown> = {};
-    fields.forEach((f, idx) => { if (f) row[f] = (vals[idx] ?? '').trim(); });
-    row.status = STATUS_NORM[String(row.status ?? '').toLowerCase().trim()] ?? 'prospect';
-    if (row.sr) row.sr = parseInt(String(row.sr), 10) || i + 1;
-    else delete row.sr;
-    if (row.brand) rows.push(row as CsvLead);
+const looksUrl = (v: string) => /^(https?:\/\/|www\.)\S+$/i.test(v) || /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(v);
+const looksPhone = (v: string) => (v.match(/\d/g) ?? []).length >= 7 && !/[a-z]{3,}/i.test(v.replace(/ext|extn|or/gi, ''));
+
+function oddness(r: Record<string, string>, rawStatus: string): string[] {
+  const why: string[] = [];
+  if (r.website && !looksUrl(r.website.split(/\s*[,|]\s*|\s+\/\s+|\s+/)[0]!.trim())) why.push('the website cell is not a web address');
+  if (r.mail && !/@/.test(r.mail)) why.push('the email cell has no @');
+  if (r.contact && !looksPhone(r.contact)) why.push('the phone cell has no phone number');
+  if (r.poc && looksPhone(r.poc) && !/[a-z]{3,}/i.test(r.poc)) why.push('the contact person cell holds a phone number');
+  if (rawStatus && (looksUrl(rawStatus) || rawStatus.length > 40)) why.push('the status cell holds a link or long text');
+  if (r.priority && r.priority.length > 30) why.push('the priority cell holds long text');
+  return why;
+}
+
+const isHeader = (row: string[]) => row.some((h) => COL_MAP.get(norm(h)) === 'brand');
+
+/** Reads rows with a header row (the first of the top ten rows that has a business or brand name column). Rows without a name are skipped. */
+export function parseLeadRows(table: string[][]): Omit<ParsedLeads, 'sheets'> {
+  const empty = { rows: [], odd: [], fields: [], asNotes: [], unknownStatus: [] };
+  const at = table.slice(0, 10).findIndex(isHeader);
+  if (at < 0) return empty;
+  const headers = table[at]!.map((h) => String(h ?? '').trim());
+  const used = new Set<Target>();
+  const targets = headers.map((h) => {
+    const t = h ? COL_MAP.get(norm(h)) : undefined;
+    if (!t || used.has(t)) return null; // a second column for the same field becomes a note
+    used.add(t); return t;
   });
-  return { rows, unknownColumns: headers.filter((h, i) => h && !fields[i]) };
+  const rows: CsvLead[] = []; const odd: OddRow[] = []; const unknownStatus = new Set<string>();
+  table.slice(at + 1).forEach((vals, i) => {
+    if (vals.every((v) => !String(v ?? '').trim())) return;
+    const r: Record<string, string> = {}; const notes: LeadNote[] = [];
+    headers.forEach((h, idx) => {
+      const v = String(vals[idx] ?? '').trim(); if (!v) return;
+      const t = targets[idx];
+      if (t) r[t] = v; else if (h) notes.push({ label: h, text: v });
+    });
+    if (!r.brand) return;
+    const rawStatus = r.status ?? '';
+    const status = STATUS_NORM[norm(rawStatus)];
+    if (rawStatus && !status && !looksUrl(rawStatus) && rawStatus.length <= 40) unknownStatus.add(rawStatus);
+    if (rawStatus && !status) notes.unshift({ label: 'Status in the sheet', text: rawStatus });
+    const lead: CsvLead = { ...(r as Partial<LeadFields>), brand: r.brand, status: status ?? 'prospect', notes };
+    const sr = parseInt(r.sr ?? '', 10);
+    if (sr) lead.sr = sr; else delete lead.sr;
+    const why = oddness(r, rawStatus);
+    if (why.length) odd.push({ row: at + i + 2, brand: r.brand, why, lead }); else rows.push(lead);
+  });
+  const fieldLabel = (t: Target) => t === 'status' ? 'Stage' : t === 'sr' ? 'Number' : LEAD_FIELDS.find((x) => x.key === t)?.label ?? t;
+  return {
+    rows, odd, unknownStatus: [...unknownStatus],
+    fields: headers.flatMap((h, i) => targets[i] ? [`${h} → ${fieldLabel(targets[i]!)}`] : []),
+    asNotes: headers.filter((h, i) => h && !targets[i]),
+  };
+}
+
+/** A CSV as text. */
+export const parseLeadsCsv = (text: string) => parseLeadRows(parseCsv(text));
+
+/** A CSV or Excel (.xlsx) file. Every sheet with a name column is read, one after another. */
+export async function readLeadsFile(file: File): Promise<ParsedLeads> {
+  let sheets = await readSheets(file);
+  // A sheet saved as text can hold several tabs, each starting with a "## Sheet: Name" line.
+  if (sheets.length === 1 && sheets[0]!.rows.some((r) => /^## sheet:/i.test(r[0] ?? ''))) {
+    const split: typeof sheets = [];
+    for (const r of sheets[0]!.rows) {
+      const m = /^## sheet:\s*(.*)$/i.exec(r[0] ?? '');
+      if (m) split.push({ name: m[1]!.trim() || `Sheet ${split.length + 1}`, rows: [] });
+      else (split[split.length - 1] ?? (split.push({ name: sheets[0]!.name, rows: [] }), split[0]!)).rows.push(r);
+    }
+    sheets = split;
+  }
+  const out: ParsedLeads = { rows: [], odd: [], fields: [], asNotes: [], unknownStatus: [], sheets: [] };
+  const add = (into: string[], from: string[]) => from.forEach((c) => { if (!into.includes(c)) into.push(c); });
+  for (const sh of sheets) {
+    const p = parseLeadRows(sh.rows);
+    if (!p.rows.length && !p.odd.length) continue;
+    out.rows.push(...p.rows); out.odd.push(...p.odd.map((o) => ({ ...o, brand: sheets.length > 1 ? `${o.brand} (${sh.name}, row ${o.row})` : `${o.brand} (row ${o.row})` })));
+    out.sheets.push(sh.name);
+    add(out.fields, p.fields); add(out.asNotes, p.asNotes); add(out.unknownStatus, p.unknownStatus);
+  }
+  return out;
 }
 
 export async function importLeads(rows: CsvLead[], count: number, onProgress?: (done: number) => void) {
