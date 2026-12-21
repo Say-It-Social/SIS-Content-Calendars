@@ -123,6 +123,11 @@ describe('client links', () => {
     await assertFails(deleteDoc(doc(as(MEMBER), 'client_links/LINK123')));
     await assertSucceeds(deleteDoc(doc(as(ADMIN), 'client_links/LINK123')));
   });
+  it('take a new name, colour or logo from a team member editing the client, and nothing else', async () => {
+    await assertSucceeds(updateDoc(doc(as(MEMBER), 'client_links/LINK123'), { clientName: 'BSFC Bopal', color: '#123456', logo: null }));
+    await assertFails(updateDoc(doc(as(MEMBER), 'client_links/LINK123'), { client: 'vcsl' }));
+    await assertFails(updateDoc(doc(anon(), 'client_links/LINK123'), { clientName: 'x' }));
+  });
   it('take an approval or a remark from anyone holding the link', async () => {
     const db = anon();
     const note = (extra: Record<string, unknown> = {}) => ({ cid: 'c1', postId: 'p1', kind: 'comment', text: 'Please change the date', name: 'Asha', at: serverTimestamp(), ...extra });

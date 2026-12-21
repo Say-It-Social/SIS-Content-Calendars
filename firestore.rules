@@ -95,6 +95,9 @@ service cloud.firestore {
       allow get: if true;
       allow list: if isMember();
       allow create, update, delete: if isAdmin();
+      // Team members who edit a client also update the name, colour and logo shown on its link.
+      allow update: if canWrite()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientName', 'color', 'logo']);
       // Client feedback: anyone with the link can add a note, but nobody can change or delete one
       // without signing in to the team.
       match /feedback/{id} {
