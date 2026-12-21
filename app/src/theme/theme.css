@@ -55,6 +55,15 @@
   --drop-bg-on: #eef7f6;
   --navy-fill: #0d1b3d;     /* navy as a fill: Posted, Done, shoot days, the picked month */
   --on-navy-fill: #ffffff;
+  /* Task priority (warm, louder with urgency) and task stage (cool). Each has a strong colour, a tint and an ink for words on the tint. */
+  --p-urgent: #d92d20; --p-urgent-tint: #fde7e4; --p-urgent-ink: #a8200f; --on-p-urgent: #ffffff;
+  --p-high: #f08c00; --p-high-tint: #ffefd2; --p-high-ink: #8a4700;
+  --p-medium: #00b8b5; --p-medium-tint: #e3f1ef; --p-medium-ink: #145c59;
+  --p-low: #a3adbd; --p-low-tint: #eef1f5; --p-low-ink: #4f5d72;
+  --s-todo: #8a93a6; --s-todo-tint: #eef1f5; --s-todo-ink: #44506a;
+  --s-progress: #2f6fed; --s-progress-tint: #e5eefe; --s-progress-ink: #1d4fb8;
+  --s-review: #7a5af8; --s-review-tint: #efeaff; --s-review-ink: #5130d0;
+  --s-done: #1c9a5a; --s-done-tint: #e2f4ea; --s-done-ink: #146b3f;
   color-scheme: light;
 
   --font-head: 'Montserrat', system-ui, sans-serif;
@@ -118,6 +127,14 @@
     --drop-bg-on: #18343f;
     --navy-fill: #8fa3d9;
     --on-navy-fill: #0c1529;
+    --p-urgent: #ff5a4d; --p-urgent-tint: #4a1c24; --p-urgent-ink: #ffb4ab; --on-p-urgent: #1a0606;
+    --p-high: #ffa940; --p-high-tint: #45321a; --p-high-ink: #ffd08a;
+    --p-medium: #2fd1cd; --p-medium-tint: #133b3d; --p-medium-ink: #7fe3df;
+    --p-low: #7c8aa3; --p-low-tint: #222f4d; --p-low-ink: #b6c1d4;
+    --s-todo: #8a98b3; --s-todo-tint: #222f4d; --s-todo-ink: #c3ccdc;
+    --s-progress: #6b9bff; --s-progress-tint: #1b2c55; --s-progress-ink: #b3cbff;
+    --s-review: #a58cff; --s-review-tint: #2c2452; --s-review-ink: #d2c6ff;
+    --s-done: #4fd18a; --s-done-tint: #163a2a; --s-done-ink: #8fe6b5;
     color-scheme: dark;
   }
   /* Navy fills (Posted, Done, a navy client colour) get a faint ring so they don't vanish into the page. */

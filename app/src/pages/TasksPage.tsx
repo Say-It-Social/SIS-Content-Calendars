@@ -4,10 +4,11 @@ import { useMember } from '../auth';
 import { useClients, useMembers } from '../data/useCalendar';
 import {
   addNote, addProspect, assigneesOf, clientKey, clientOf, clientOptions, createdMonth, createTask, deleteTask, GENERAL, isDoneInMonth,
-  isDueThisWeek, isDueToday, isOverdue, PRIORITIES, priorityLabel, priorityRank, TASK_STATUSES, taskStatusLabel, todayStr, updateTask,
+  isDueThisWeek, isDueToday, isOverdue, PRIORITIES, priorityRank, TASK_STATUSES, taskStatusLabel, todayStr, updateTask,
   watchProspects, watchTasks, type Prospect, type Task, type TaskInput, type TaskStatus,
 } from '../data/tasks';
-import { fmtDay, fmtWhen, initials, personName, sameEmail, textOn } from '../data/people';
+import { fmtDay, fmtWhen, initials, personName, sameEmail } from '../data/people';
+import { DueChip, PriorityBadge, StagePill, taskTone } from '../components/TaskBadges';
 import type { Member } from '../data/members';
 import Modal from '../components/Modal';
 import TaskForm from '../components/TaskForm';
@@ -97,20 +98,19 @@ export default function TasksPage() {
 
   const card = (t: Task, draggable: boolean) => {
     const c = clientOf(t.client, cl, prospects);
-    const late = isOverdue(t, today);
-    const pr = PRIORITIES.find((p) => p.value === t.priority);
+    const done = t.status === 'done';
     return (
-      <button key={t.id} className="board-card task-card" aria-pressed={selected === t.id} onClick={() => open(t.id)}
+      <button key={t.id} className={`board-card task-card ${taskTone(t, today)}`} aria-pressed={selected === t.id} onClick={() => open(t.id)}
         draggable={draggable && canEdit} onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; }}>
+        <span className="row" style={{ gap: 6 }}><PriorityBadge priority={t.priority} quiet={done} /></span>
         <span className="t">{t.title || 'Untitled task'}</span>
         <span className="row small" style={{ flexWrap: 'wrap' }}>
           {c && <span className="tag">{c.name}</span>}
-          {pr && t.priority !== 'medium' && <span className="row" style={{ gap: 4 }}><i className="dot" style={{ background: pr.color }} />{pr.label}</span>}
           {t.recurring && <span className="tag">Repeats daily</span>}
           {t.postCid && <span className="tag">{t.shootDate ? 'Shoot day' : 'Calendar post'}</span>}
         </span>
         <span className="row between" style={{ width: '100%' }}>
-          <span className={`due${late ? ' late' : ''}`}>{t.due ? `${late ? 'Was due' : 'Due'} ${fmtDay(t.due)}` : 'No due date'}</span>
+          {done ? <span className="due">{t.due ? `Was due ${fmtDay(t.due)}` : 'No due date'}</span> : <DueChip task={t} today={today} />}
           <Who emails={assigneesOf(t)} members={members} />
         </span>
       </button>
@@ -167,11 +167,11 @@ export default function TasksPage() {
                 const col = sorted.filter((t) => t.status === s.value || (s.value === 'todo' && !TASK_STATUSES.some((x) => x.value === t.status)));
                 const list = s.value === 'done' && quick === 'open' ? col.filter((t) => isDoneInMonth(t, ym)) : col;
                 return (
-                  <section key={s.value} className="board-col" aria-label={s.label}
+                  <section key={s.value} className={`board-col task-col col-${s.value}`} aria-label={s.label}
                     onDragOver={(e: DragEvent) => { e.preventDefault(); e.currentTarget.classList.add('drop'); }}
                     onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
                     onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const t = tasks.find((x) => x.id === e.dataTransfer.getData('text/plain')); if (t) move(t, s.value); }}>
-                    <h3><span className="row" style={{ gap: 6 }}><i className="dot" style={{ background: s.color, outline: '1px solid var(--dot-ring)' }} />{s.label}</span><span className="muted">{list.length}</span></h3>
+                    <h3><span className="row" style={{ gap: 6 }}><i className="dot" style={{ background: s.color }} />{s.label}</span><span className="col-count">{list.length}</span></h3>
                     {s.value === 'done' && quick === 'open' && <div className="small muted" style={{ padding: '0 6px' }}>Done this month</div>}
                     {list.map((t) => card(t, true))}
                     {!list.length && <div className="empty-col">Nothing here</div>}
@@ -188,16 +188,14 @@ export default function TasksPage() {
                   <thead><tr><th>Task</th><th>Client</th><th>Who</th><th>Due</th><th>Priority</th><th>Status</th></tr></thead>
                   <tbody>
                     {sorted.map((t) => {
-                      const st = TASK_STATUSES.find((s) => s.value === t.status) ?? TASK_STATUSES[0]!;
-                      const late = isOverdue(t, today);
                       return (
-                        <tr key={t.id} className="pick" aria-selected={selected === t.id} onClick={() => open(t.id)}>
+                        <tr key={t.id} className={`pick task-row ${taskTone(t, today)}`} aria-selected={selected === t.id} onClick={() => open(t.id)}>
                           <td style={{ fontWeight: 600 }}><button className="btn-link" style={{ fontWeight: 600, textAlign: 'left' }} onClick={(e) => { e.stopPropagation(); open(t.id); }}>{t.title || 'Untitled task'}</button>{t.recurring && <span className="small muted"> · repeats</span>}</td>
                           <td data-label="Client">{clientOf(t.client, cl, prospects)?.name ?? '—'}</td>
                           <td data-label="Who">{assigneesOf(t).map((e) => personName(e, members)).join(', ') || '—'}</td>
-                          <td data-label="Due"><span className={`due${late ? ' late' : ''}`}>{t.due ? fmtDay(t.due) : '—'}</span></td>
-                          <td data-label="Priority">{priorityLabel(t.priority)}</td>
-                          <td data-label="Status"><span className="pill" style={{ background: st.color, color: textOn(st.color) }}>{st.label}</span></td>
+                          <td data-label="Due">{t.status === 'done' ? <span className="due">{t.due ? fmtDay(t.due) : '—'}</span> : <DueChip task={t} today={today} short />}</td>
+                          <td data-label="Priority"><PriorityBadge priority={t.priority} quiet={t.status === 'done'} /></td>
+                          <td data-label="Status"><StagePill status={t.status} /></td>
                         </tr>
                       );
                     })}
@@ -253,7 +251,6 @@ function TaskView({ task, canEdit, members, clientName, clientSlug, onEdit, onMo
   const [confirm, setConfirm] = useState(false);
   const [sending, setSending] = useState(false);
   useEffect(() => { setNote(''); setConfirm(false); }, [task.id]);
-  const late = isOverdue(task);
   const notes = [...(task.notes ?? [])].sort((a, b) => (a.ts || '').localeCompare(b.ts || ''));
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -266,8 +263,8 @@ function TaskView({ task, canEdit, members, clientName, clientSlug, onEdit, onMo
     <div className="panel">
       <dl className="form-grid" style={{ margin: 0 }}>
         <div><dt className="sec-label">Client</dt><dd style={{ margin: 0 }}>{clientName ?? 'None'}</dd></div>
-        <div><dt className="sec-label">Due</dt><dd style={{ margin: 0 }} className={late ? 'due late' : ''}>{task.due ? fmtDay(task.due) : 'No date'}{late ? ', overdue' : ''}</dd></div>
-        <div><dt className="sec-label">Priority</dt><dd style={{ margin: 0 }}>{priorityLabel(task.priority)}</dd></div>
+        <div><dt className="sec-label">Due</dt><dd style={{ margin: 0 }}>{task.status === 'done' ? (task.due ? fmtDay(task.due) : 'No date') : <DueChip task={task} />}</dd></div>
+        <div><dt className="sec-label">Priority</dt><dd style={{ margin: 0 }}><PriorityBadge priority={task.priority} /></dd></div>
         <div><dt className="sec-label">Who</dt><dd style={{ margin: 0 }}>{assigneesOf(task).map((e) => personName(e, members)).join(', ') || 'No one yet'}</dd></div>
       </dl>
       {task.postCid && (
@@ -281,10 +278,10 @@ function TaskView({ task, canEdit, members, clientName, clientSlug, onEdit, onMo
       )}
       {task.recurring && <p className="small" style={{ margin: 0 }}>Repeats daily. Marking it done adds the next day's copy.</p>}
       {canEdit ? (
-        <label className="field"><span>Status</span>
+        <label className="field"><span className="row" style={{ gap: 8 }}>Status <StagePill status={task.status} /></span>
           <select className="input" value={task.status} onChange={(e) => onMove(e.target.value as TaskStatus)}>{TASK_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
         </label>
-      ) : <div><div className="sec-label">Status</div>{taskStatusLabel(task.status)}</div>}
+      ) : <div><div className="sec-label">Status</div><StagePill status={task.status} /></div>}
       {task.desc && <div><div className="sec-label">Details</div><div className="prose">{task.desc}</div></div>}
       <div>
         <div className="sec-label">Notes</div>

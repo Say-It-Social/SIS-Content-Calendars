@@ -6,21 +6,26 @@ import { slugify } from './calendars';
 // Tasks keep the fields and formats that tasks.html reads and writes, so both pages work on the same list until switch-over.
 
 export type TaskStatus = 'todo' | 'progress' | 'review' | 'done';
+// Each stage has its own cool colour (grey, blue, purple, green) so it never reads as a priority. The colours live in theme.css.
 export const TASK_STATUSES: { value: TaskStatus; label: string; color: string }[] = [
-  { value: 'todo', label: 'To do', color: '#E6E6E6' },
-  { value: 'progress', label: 'In progress', color: '#FFC107' },
-  { value: 'review', label: 'Review', color: '#00B8B5' },
-  { value: 'done', label: 'Done', color: 'var(--navy-fill)' },
+  { value: 'todo', label: 'To do', color: 'var(--s-todo)' },
+  { value: 'progress', label: 'In progress', color: 'var(--s-progress)' },
+  { value: 'review', label: 'Review', color: 'var(--s-review)' },
+  { value: 'done', label: 'Done', color: 'var(--s-done)' },
 ];
 export const taskStatusLabel = (s: string) => TASK_STATUSES.find((x) => x.value === s)?.label ?? s;
 
 export type Priority = 'urgent' | 'high' | 'medium' | 'low';
+// Priorities use warm colours that get louder with urgency: red, orange, then calm teal and grey.
 export const PRIORITIES: { value: Priority; label: string; color: string }[] = [
-  { value: 'urgent', label: 'Urgent', color: '#F15A40' },
-  { value: 'high', label: 'High', color: '#FFC107' },
-  { value: 'medium', label: 'Medium', color: '#00B8B5' },
-  { value: 'low', label: 'Low', color: '#8A93A6' },
+  { value: 'urgent', label: 'Urgent', color: 'var(--p-urgent)' },
+  { value: 'high', label: 'High', color: 'var(--p-high)' },
+  { value: 'medium', label: 'Medium', color: 'var(--p-medium)' },
+  { value: 'low', label: 'Low', color: 'var(--p-low)' },
 ];
+/** A priority the old page saved in another form, or none, counts as medium. */
+export const priorityOf = (p: string): Priority => (PRIORITIES.some((x) => x.value === p) ? (p as Priority) : 'medium');
+export const statusOf = (s: string): TaskStatus => (TASK_STATUSES.some((x) => x.value === s) ? (s as TaskStatus) : 'todo');
 export const priorityRank = (p: string) => { const i = PRIORITIES.findIndex((x) => x.value === p); return i < 0 ? 2 : i; };
 export const priorityLabel = (p: string) => PRIORITIES.find((x) => x.value === p)?.label ?? 'Medium';
 

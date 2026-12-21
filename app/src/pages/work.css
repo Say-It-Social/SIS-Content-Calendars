@@ -76,3 +76,55 @@ button.stat { cursor: pointer; }
   .heat .d b { font-size: 12px; }
   .lb-row { grid-template-columns: 18px 1fr 1fr 24px; font-size: 13px; }
 }
+
+/* Task colours. Priority shows as the card's left edge and a badge (red Urgent and orange High stand out, Medium and Low stay calm).
+   Stage shows as the column's top band and the status pill. Overdue and due today show on the date. Colours are in theme.css. */
+.task-card, .task-row { --pc: var(--p-medium); }
+:is(.task-card, .task-row).p-urgent { --pc: var(--p-urgent); } :is(.task-card, .task-row).p-high { --pc: var(--p-high); } :is(.task-card, .task-row).p-low { --pc: var(--p-low); }
+.task-card { box-shadow: inset 5px 0 0 var(--pc); padding-left: 16px; }
+.task-card.p-urgent { background: var(--p-urgent-tint); }
+.task-card.p-urgent .tag { background: var(--white); }
+.task-card.p-high { background: linear-gradient(90deg, var(--p-high-tint), var(--white) 70%); }
+.task-card.st-done { box-shadow: inset 5px 0 0 var(--s-done); background: var(--white); opacity: .78; }
+.task-card.st-done .t { text-decoration: line-through; text-decoration-color: var(--muted); }
+
+.prio { display: inline-flex; align-items: center; gap: 4px; font: 700 11px/16px var(--font-head); letter-spacing: .04em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.prio > span { font-size: 12px; }
+.prio-urgent { background: var(--p-urgent); color: var(--on-p-urgent); }
+.prio-high { background: var(--p-high-tint); color: var(--p-high-ink); box-shadow: inset 0 0 0 1.5px var(--p-high); }
+.prio-medium { background: var(--p-medium-tint); color: var(--p-medium-ink); }
+.prio-low { background: var(--p-low-tint); color: var(--p-low-ink); }
+.prio.quiet { background: var(--soft-2); color: var(--muted); box-shadow: none; }
+.prio.quiet > span { display: none; }
+
+.stage { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.stage i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.stage-todo { background: var(--s-todo-tint); color: var(--s-todo-ink); }
+.stage-progress { background: var(--s-progress-tint); color: var(--s-progress-ink); }
+.stage-review { background: var(--s-review-tint); color: var(--s-review-ink); }
+.stage-done { background: var(--s-done-tint); color: var(--s-done-ink); }
+.stage-todo i { background: var(--s-todo); } .stage-progress i { background: var(--s-progress); } .stage-review i { background: var(--s-review); } .stage-done i { background: var(--s-done); }
+
+.due-chip { display: inline-block; font-size: 12px; line-height: 18px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.due-chip.late { background: var(--p-urgent); color: var(--on-p-urgent); }
+.due-chip.today { background: var(--p-high-tint); color: var(--p-high-ink); }
+
+.task-col { border-top: 4px solid var(--sc); --sc: var(--s-todo); }
+.task-col.col-progress { --sc: var(--s-progress); } .task-col.col-review { --sc: var(--s-review); } .task-col.col-done { --sc: var(--s-done); }
+.task-col h3 .dot { background: var(--sc) !important; }
+.task-col .col-count { min-width: 24px; padding: 0 8px; border-radius: 999px; text-align: center; font-size: 12px; background: color-mix(in srgb, var(--sc) 18%, transparent); color: var(--navy); }
+
+.list-table tr.task-row td:first-child { box-shadow: inset 5px 0 0 var(--pc); padding-left: 16px; }
+.list-table tr.task-row.p-urgent td { background: var(--p-urgent-tint); }
+.list-table tr.task-row.p-urgent:hover td { background: color-mix(in srgb, var(--p-urgent-tint) 80%, var(--p-urgent) 20%); }
+.list-table tr.task-row.st-done td:first-child { box-shadow: inset 5px 0 0 var(--s-done); }
+.list-table tr.task-row.st-done td { background: transparent; color: var(--muted); }
+@media (max-width: 820px) {
+  .list-table tr.task-row { box-shadow: inset 5px 0 0 var(--pc); padding-left: 14px; padding-right: 8px; border-radius: 0 10px 10px 0; margin-bottom: 6px; }
+  .list-table tr.task-row td:first-child { box-shadow: none; padding-left: 0; }
+  .list-table tr.task-row.p-urgent { background: var(--p-urgent-tint); }
+  .list-table tr.task-row.p-urgent td { background: transparent; }
+  .list-table tr.task-row.st-done { box-shadow: inset 5px 0 0 var(--s-done); }
+}
+/* Titles in the task list read in ink, so red stays for urgency. */
+.list-table tr.task-row td:first-child .btn-link { color: var(--navy); }

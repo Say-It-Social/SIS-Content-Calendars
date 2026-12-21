@@ -8,8 +8,8 @@ import ClientMark from '../components/ClientMark';
 import ClientForm from '../components/ClientForm';
 import { useClient } from '../data/useCalendar';
 import Icon from '../components/Icon';
-import { isOverdue, priorityRank, watchTasks, type Task } from '../data/tasks';
-import { fmtDay } from '../data/people';
+import { priorityRank, watchTasks, type Task } from '../data/tasks';
+import { DueChip, PriorityBadge } from '../components/TaskBadges';
 import './calendar.css';
 
 const monthName = (iso?: string | null) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'No dates');
@@ -162,7 +162,7 @@ export default function ClientPage() {
       <section className="card stack">
         <div className="row between"><h2 style={{ fontSize: 18 }}>Open tasks</h2><Link className="small" to={`/tasks?client=${slug}`}>All tasks for {client.name}</Link></div>
         {openTasks.length ? openTasks.slice(0, 5).map((t) => (
-          <div key={t.id} className="row between" style={{ gap: 12 }}><span>{t.title}</span><span className={`small${isOverdue(t) ? ' due late' : ' muted'}`}>{t.due ? fmtDay(t.due) : ''}</span></div>
+          <div key={t.id} className="row between" style={{ gap: 12 }}><span className="row" style={{ gap: 8 }}>{(t.priority === 'urgent' || t.priority === 'high') && <PriorityBadge priority={t.priority} />}{t.title}</span>{t.due && <DueChip task={t} short />}</div>
         )) : <p className="small muted" style={{ margin: 0 }}>No open tasks for {client.name}.</p>}
         {openTasks.length > 5 && <p className="small muted" style={{ margin: 0 }}>and {openTasks.length - 5} more</p>}
       </section>
