@@ -1,6 +1,7 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { parseCsv, readSheets } from './sheets';
+import { PRIORITIES, type Priority } from './tasks';
 
 // Leads keep the fields that team.html reads and writes, so both pages work on the same list until switch-over.
 
@@ -100,6 +101,33 @@ export async function updateLead(id: string, patch: Partial<LeadFields> & { assi
 }
 export const deleteLead = (id: string) => deleteDoc(doc(leadsCol, id));
 
+// ── One priority scale for every lead: the hub's Urgent, High, Medium and Low, as on Tasks ──
+
+export const LEAD_PRIORITIES = PRIORITIES;
+export const leadPriorityLabel = (p?: string) => LEAD_PRIORITIES.find((x) => x.value === p)?.label ?? '';
+/**
+ * Turns a sheet's priority into the hub's scale: A, High and Medium–High are High; B, Medium and Low–Medium are
+ * Medium; C and Low are Low; Urgent only when the sheet says so. Wording beyond the level, such as "verify first"
+ * or "Medium–High", comes back as a note so it isn't lost. Anything else is left blank and kept as a note.
+ */
+export function toLeadPriority(raw?: string): { value: Priority | ''; note?: string } {
+  const t = (raw ?? '').trim();
+  if (!t) return { value: '' };
+  if (LEAD_PRIORITIES.some((x) => x.value === t)) return { value: t as Priority };
+  const n = t.toLowerCase().replace(/[–—-]/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const words = n.split(' ');
+  let value: Priority | '' = '';
+  if (words.includes('urgent')) value = 'urgent';
+  else if (n === 'a' || n === 'p1' || n === '1') value = 'high';
+  else if (n === 'b' || n === 'p2' || n === '2') value = 'medium';
+  else if (n === 'c' || n === 'p3' || n === '3') value = 'low';
+  else if (words.includes('high')) value = 'high';
+  else if (words.includes('medium') || words.includes('med')) value = 'medium';
+  else if (words.includes('low')) value = 'low';
+  const plain = value && (n === value || /^[abc123]$|^p[123]$/.test(n));
+  return { value, note: plain ? undefined : t };
+}
+
 // ── Import from a CSV or Excel sheet ──
 // Column names are matched loosely (case, spaces and punctuation don't matter), so the old leads sheet and the
 // newer prospect trackers both work. A column that isn't a field is kept as a research note under its own name,
@@ -190,6 +218,7 @@ export function parseLeadRows(table: string[][]): Omit<ParsedLeads, 'sheets' | '
     if (rawStatus && !status) notes.unshift({ label: 'Status in the sheet', text: rawStatus });
     // Sheets saved without line breaks show paragraphs as double spaces; turn those back into blank lines.
     for (const k of ['wa_message', 'email_message']) if (r[k] && !r[k].includes('\n')) r[k] = r[k].replace(/ {2,}/g, '\n\n');
+    if (r.priority) { const pr = toLeadPriority(r.priority); if (pr.note) notes.push({ label: 'Priority in the sheet', text: pr.note }); r.priority = pr.value; if (!r.priority) delete r.priority; }
     const lead: CsvLead = { ...(r as Partial<LeadFields>), brand: r.brand, status: status ?? 'prospect', notes };
     const sr = parseInt(r.sr ?? '', 10);
     if (sr) lead.sr = sr; else delete lead.sr;

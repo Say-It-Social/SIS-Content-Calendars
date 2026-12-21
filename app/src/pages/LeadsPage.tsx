@@ -3,7 +3,7 @@ import Icon from '../components/Icon';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, applyImport, blankLead, deleteLead, sameBusiness, updateFromRow, LEAD_FIELDS, fillName, leadEmails, leadPhones, mailLink, placeholders, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  addLead, applyImport, blankLead, deleteLead, sameBusiness, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, leadPriorityLabel, leadEmails, leadPhones, mailLink, placeholders, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
   updateLead, watchLeads, type CsvLead, type Lead, type LeadFields, type LeadStatus, type ParsedLeads,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
@@ -60,7 +60,7 @@ function Leads() {
   const all = leads ?? [];
   const sectors = useMemo(() => [...new Set(all.map((l) => l.sector).filter(Boolean) as string[])].sort(), [all]);
   const areas = useMemo(() => [...new Set(all.map((l) => l.area).filter(Boolean) as string[])].sort(), [all]);
-  const priorities = useMemo(() => [...new Set(all.map((l) => l.priority).filter(Boolean) as string[])].sort(), [all]);
+  const priorities = useMemo(() => LEAD_PRIORITIES.filter((p) => all.some((l) => l.priority === p.value)), [all]);
   const owners = useMemo(() => [...new Set([...members.map((m) => m.name).filter(Boolean), ...all.map((l) => l.assignee).filter(Boolean) as string[]])].sort(), [members, all]);
   const shown = all.filter((l) => (!f.status || l.status === f.status) && (!f.sector || l.sector === f.sector) && (!f.area || l.area === f.area) && (!f.priority || l.priority === f.priority) &&
     (!f.q || [l.brand, l.sector, l.area, l.poc].filter(Boolean).join(' ').toLowerCase().includes(f.q.toLowerCase())));
@@ -136,7 +136,7 @@ function Leads() {
         <div className={`filters lead-filters${showFilters ? ' open' : ''}`}>
           <select className="input" aria-label="Sector" value={f.sector} onChange={(e) => setF({ ...f, sector: e.target.value })}><option value="">All sectors</option>{sectors.map((s) => <option key={s}>{s}</option>)}</select>
           {areas.length > 0 && <select className="input" aria-label="Area" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })}><option value="">All areas</option>{areas.map((s) => <option key={s}>{s}</option>)}</select>}
-          {priorities.length > 0 && <select className="input" aria-label="Priority" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}><option value="">Any priority</option>{priorities.map((s) => <option key={s}>{s}</option>)}</select>}
+          {priorities.length > 0 && <select className="input" aria-label="Priority" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}><option value="">Any priority</option>{priorities.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>}
           <input className="input" type="search" placeholder="Search name, area or contact" aria-label="Search leads" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         </div>
       </div>
@@ -165,7 +165,7 @@ function Leads() {
                         <td data-label="#" className="muted">{l.sr ?? ''}</td>
                         <td style={{ fontWeight: 600 }}><button className="btn-link" style={{ fontWeight: 600, textAlign: 'left' }} onClick={(e) => { e.stopPropagation(); open(l.id); }}>{l.brand}</button>{l.area && <div className="small muted" style={{ fontWeight: 400 }}>{l.area}</div>}</td>
                         <td data-label="Sector">{l.sector || '—'}</td>
-                        <td data-label="Priority">{l.priority ? <span className="prio">{l.priority}</span> : '—'}</td>
+                        <td data-label="Priority">{l.priority ? <Prio p={l.priority} /> : '—'}</td>
                         <td data-label="Stage">{statusBtn(l)}</td>
                         <td data-label="Last follow-up">{day(l.last_followup)}</td>
                         <td data-label="Next follow-up">{day(l.next_followup)}</td>
@@ -200,7 +200,7 @@ function Leads() {
                         {l.poc && <span className="small">{l.poc}</span>}
                         {(l.priority || l.assignee || l.next_followup) && (
                           <span className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
-                            {l.priority && <span className="prio">{l.priority}</span>}
+                            {l.priority && <Prio p={l.priority} />}
                             {l.next_followup && <span className="muted">Next {day(l.next_followup)}</span>}
                             {l.assignee && <span className="muted">{l.next_followup ? '· ' : ''}{l.assignee}</span>}
                           </span>
@@ -234,6 +234,12 @@ function Leads() {
       </div>
     </>
   );
+}
+
+/** A lead's priority as a coloured chip, in the same colours as on Tasks. A value from before the one scale shows as it is. */
+function Prio({ p }: { p: string }) {
+  const label = leadPriorityLabel(p);
+  return <span className={`prio${label ? ` prio-${p}` : ''}`}>{label || p}</span>;
 }
 
 /**
@@ -298,7 +304,7 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
         {LEAD_FIELDS.filter((x) => !['brand', 'wa_message', 'email_subject', 'email_message'].includes(x.key) && lead[x.key]).map((x) => (
           <div key={x.key} style={x.long || ['mail', 'website', 'social', 'source', 'brand'].includes(x.key) ? { gridColumn: '1 / -1' } : undefined}>
             <dt className="sec-label">{x.label}</dt>
-            <dd style={{ margin: 0 }} className={x.long ? 'prose' : ''}>{x.key === 'website' || x.key === 'social' || x.key === 'source' ? link(lead[x.key] as string) : x.type === 'date' ? day(String(lead[x.key])) : String(lead[x.key])}</dd>
+            <dd style={{ margin: 0 }} className={x.long ? 'prose' : ''}>{x.key === 'website' || x.key === 'social' || x.key === 'source' ? link(lead[x.key] as string) : x.type === 'date' ? day(String(lead[x.key])) : x.key === 'priority' ? <Prio p={String(lead.priority)} /> : String(lead[x.key])}</dd>
           </div>
         ))}
         {lead.mode && <div><dt className="sec-label">How you reached them</dt><dd style={{ margin: 0 }}>{lead.mode}</dd></div>}
@@ -403,7 +409,13 @@ function LeadForm({ initial, onSave, onCancel }: { initial: LeadFields; onSave: 
   return (
     <form className="panel" onSubmit={(e) => void submit(e)}>
       <div className="form-grid">
-        {LEAD_FIELDS.filter((x) => !x.long).map((x) => (
+        {LEAD_FIELDS.filter((x) => !x.long).map((x) => x.key === 'priority' ? (
+          <label key={x.key} className="field"><span>{x.label}</span>
+            <select className="input" value={LEAD_PRIORITIES.some((p) => p.value === f.priority) ? f.priority : ''} onChange={(e) => setF({ ...f, priority: e.target.value })}>
+              <option value="">Not set</option>{LEAD_PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </label>
+        ) : (
           <label key={x.key} className="field"><span>{x.label}</span>
             <input className="input" type={x.type === 'date' && /^\d{4}-\d{2}-\d{2}$|^$/.test(String(f[x.key] ?? '')) ? 'date' : x.type === 'email' ? 'email' : 'text'} value={(f[x.key] as string) ?? ''}
               aria-invalid={x.key === 'brand' && brandErr} onChange={(e) => { setF({ ...f, [x.key]: e.target.value }); if (x.key === 'brand') setBrandErr(false); }} />
@@ -531,7 +543,7 @@ function ImportPreview({ csv, existing, onImport, onCancel }: {
           <table className="list">
             <thead><tr><th>New</th><th>Sector</th><th>Area</th><th>Priority</th><th>Stage</th></tr></thead>
             <tbody>
-              {plan.add.slice(0, 5).map((r, i) => <tr key={i}><td>{r.brand}</td><td>{r.sector || '—'}</td><td>{r.area || '—'}</td><td>{r.priority || '—'}</td><td>{leadStatusLabel(r.status)}</td></tr>)}
+              {plan.add.slice(0, 5).map((r, i) => <tr key={i}><td>{r.brand}</td><td>{r.sector || '—'}</td><td>{r.area || '—'}</td><td>{r.priority ? <Prio p={r.priority} /> : '—'}</td><td>{leadStatusLabel(r.status)}</td></tr>)}
               {plan.add.length > 5 && <tr><td colSpan={5} className="muted">and {plan.add.length - 5} more</td></tr>}
             </tbody>
           </table>
