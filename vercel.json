@@ -30,6 +30,226 @@
       "source": "/index.html",
       "destination": "/app/",
       "permanent": false
+    },
+    {
+      "source": "/atharva-radiology/sep-2026.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/atharva-radiology/sep-2026",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/briefs.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/briefs",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/bsfc-bopal/july-2025.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/bsfc-bopal/july-2025",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/bsfc-bopal/may-calendar.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/bsfc-bopal/may-calendar",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/bsfc-thaltej/july-2025.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/bsfc-thaltej/july-2025",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/bsfc-thaltej/may-vacation.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/bsfc-thaltej/may-vacation",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/dashboard.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/green-sapio/july-2025.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/green-sapio/july-2025",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/green-sapio/may-calendar.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/green-sapio/may-calendar",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/leads.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/leads",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/maison-mini/august-2026.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/maison-mini/august-2026",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/rcsl/jashgor.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/rcsl/jashgor",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/rcsl/month1.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/rcsl/month1",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/rcsl/omgor.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/rcsl/omgor",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/reports.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/reports",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/sayitsocial/may-calendar.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/sayitsocial/may-calendar",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/sciro-nutrition/launch-month.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/sciro-nutrition/launch-month",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/shiva-optics/july-2025.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/shiva-optics/july-2025",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/shiva-optics/june-2026.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/shiva-optics/june-2026",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/tasks.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/tasks",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/team.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/team",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/vcsl/month1.html",
+      "destination": "/app/",
+      "permanent": false
+    },
+    {
+      "source": "/vcsl/month1",
+      "destination": "/app/",
+      "permanent": false
     }
   ]
 }
