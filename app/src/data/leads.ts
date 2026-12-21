@@ -53,7 +53,7 @@ export interface Lead extends Partial<LeadFields> { id: string; brand: string; s
 type TextKey = Exclude<keyof LeadFields, 'notes' | 'status'>;
 export const LEAD_FIELDS: { key: TextKey; label: string; long?: boolean; type?: string }[] = [
   { key: 'brand', label: 'Business name' },
-  { key: 'sector', label: 'Sector or specialty' },
+  { key: 'sector', label: 'Sector' },
   { key: 'area', label: 'Area' },
   { key: 'poc', label: 'Contact person' },
   { key: 'contact', label: 'Phone' },
@@ -126,6 +126,23 @@ export function toLeadPriority(raw?: string): { value: Priority | ''; note?: str
   else if (words.includes('low')) value = 'low';
   const plain = value && (n === value || /^[abc123]$|^p[123]$/.test(n));
   return { value, note: plain ? undefined : t };
+}
+
+// ── A short, fixed list of sectors. The detailed wording from a sheet ("Dental / Implants") is kept as a note. ──
+
+export const LEAD_SECTORS = ['Healthcare', 'Real Estate Developers', 'Other'] as const;
+export type LeadSector = (typeof LEAD_SECTORS)[number];
+const HEALTH = /hospital|clinic|health|medic|care|dental|ortho|physio|rehab|derma|skin|hair|eye|gastro|liver|hepat|nephro|urolog|dialysis|vascular|cardi|ivf|maternity|nicu|paediatric|pediatric|diabetes|diagnostic|endoscop|surgery|icu|multispeciality|multispecialty|speciality|specialty|pharma|\blab\b|ayur|wellness|nutrition|doctor/;
+const REALTY = /real ?estate|realty|property|properties|developer|builder|construction|infrastructure|housing|plot|township|buildcon/;
+/** Turns a sheet's sector into one of the short list. Wording beyond the list's own names comes back as a note. */
+export function toLeadSector(raw?: string): { value: LeadSector | ''; note?: string } {
+  const t = (raw ?? '').trim();
+  if (!t) return { value: '' };
+  const exact = LEAD_SECTORS.find((x) => x.toLowerCase() === t.toLowerCase());
+  if (exact) return { value: exact };
+  const n = t.toLowerCase();
+  const value: LeadSector = REALTY.test(n) ? 'Real Estate Developers' : HEALTH.test(n) ? 'Healthcare' : 'Other';
+  return { value, note: t };
 }
 
 // ── Import from a CSV or Excel sheet ──
@@ -218,6 +235,7 @@ export function parseLeadRows(table: string[][]): Omit<ParsedLeads, 'sheets' | '
     if (rawStatus && !status) notes.unshift({ label: 'Status in the sheet', text: rawStatus });
     // Sheets saved without line breaks show paragraphs as double spaces; turn those back into blank lines.
     for (const k of ['wa_message', 'email_message']) if (r[k] && !r[k].includes('\n')) r[k] = r[k].replace(/ {2,}/g, '\n\n');
+    if (r.sector) { const se = toLeadSector(r.sector); if (se.note) notes.push({ label: 'Sector in the sheet', text: se.note }); r.sector = se.value; }
     if (r.priority) { const pr = toLeadPriority(r.priority); if (pr.note) notes.push({ label: 'Priority in the sheet', text: pr.note }); r.priority = pr.value; if (!r.priority) delete r.priority; }
     const lead: CsvLead = { ...(r as Partial<LeadFields>), brand: r.brand, status: status ?? 'prospect', notes };
     const sr = parseInt(r.sr ?? '', 10);

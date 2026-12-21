@@ -3,7 +3,7 @@ import Icon from '../components/Icon';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, applyImport, blankLead, deleteLead, sameBusiness, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, leadPriorityLabel, leadEmails, leadPhones, mailLink, placeholders, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  addLead, applyImport, blankLead, deleteLead, sameBusiness, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, mailLink, placeholders, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
   updateLead, watchLeads, type CsvLead, type Lead, type LeadFields, type LeadStatus, type ParsedLeads,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
@@ -58,7 +58,7 @@ function Leads() {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3500); return () => clearTimeout(t); }, [toast]);
 
   const all = leads ?? [];
-  const sectors = useMemo(() => [...new Set(all.map((l) => l.sector).filter(Boolean) as string[])].sort(), [all]);
+  const sectors = useMemo(() => { const have = new Set(all.map((l) => l.sector).filter(Boolean) as string[]); return [...LEAD_SECTORS.filter((s) => have.has(s)), ...[...have].filter((s) => !(LEAD_SECTORS as readonly string[]).includes(s)).sort()]; }, [all]);
   const areas = useMemo(() => [...new Set(all.map((l) => l.area).filter(Boolean) as string[])].sort(), [all]);
   const priorities = useMemo(() => LEAD_PRIORITIES.filter((p) => all.some((l) => l.priority === p.value)), [all]);
   const owners = useMemo(() => [...new Set([...members.map((m) => m.name).filter(Boolean), ...all.map((l) => l.assignee).filter(Boolean) as string[]])].sort(), [members, all]);
@@ -413,6 +413,13 @@ function LeadForm({ initial, onSave, onCancel }: { initial: LeadFields; onSave: 
           <label key={x.key} className="field"><span>{x.label}</span>
             <select className="input" value={LEAD_PRIORITIES.some((p) => p.value === f.priority) ? f.priority : ''} onChange={(e) => setF({ ...f, priority: e.target.value })}>
               <option value="">Not set</option>{LEAD_PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </label>
+        ) : x.key === 'sector' ? (
+          <label key={x.key} className="field"><span>{x.label}</span>
+            <select className="input" value={f.sector ?? ''} onChange={(e) => setF({ ...f, sector: e.target.value })}>
+              <option value="">Not set</option>{LEAD_SECTORS.map((s) => <option key={s}>{s}</option>)}
+              {f.sector && !(LEAD_SECTORS as readonly string[]).includes(f.sector) && <option value={f.sector}>{f.sector}</option>}
             </select>
           </label>
         ) : (
