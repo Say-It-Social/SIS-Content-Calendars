@@ -13,6 +13,7 @@ import LeadsPage from './pages/LeadsPage';
 import BriefsPage from './pages/BriefsPage';
 import ReportsPage from './pages/ReportsPage';
 import DashboardPage from './pages/DashboardPage';
+import TodayPage from './pages/TodayPage';
 
 const ClientLinkPage = lazy(() => import('./pages/ClientLinkPage'));
 const loading = <div className="muted" style={{ padding: 40 }}>Loading…</div>;
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="briefs" element={<BriefsPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="reports/:slug" element={<ReportsPage />} />
+        <Route path="today" element={<TodayPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="settings/team" element={<TeamPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

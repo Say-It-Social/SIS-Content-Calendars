@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useClients } from '../data/useCalendar';
 import { change, fmtMonth, fmtNum, loadReport, num, type MonthData } from '../data/reports';
 import { ChangeBadge, CountUp, Spark } from '../components/viz';
+import TodayView from '../components/TodayView';
 import '../components/report.css';
 import './work.css';
 
@@ -79,9 +80,11 @@ export default function DashboardPage() {
 
   return (
     <>
+      <h1>Dashboard</h1>
+      <TodayView mode="dashboard" />
       <div className="work-head">
         <div>
-          <h1>Dashboard</h1>
+          <h2>Client numbers</h2>
           <p className="muted" style={{ margin: '4px 0 0' }}>How every client did, from the numbers on Reports.</p>
         </div>
         <div className="row" style={{ gap: 10 }}>
