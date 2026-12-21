@@ -273,6 +273,53 @@ export async function importLeads(rows: CsvLead[], count: number, onProgress?: (
   }
 }
 
+// ── Repeats: a row that is already in the hub, or appears twice in the file ──
+
+export const nameKey = (n?: string) => (n ?? '').toLowerCase().replace(/[–—-]/g, ' ').replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim();
+type Matchable = Partial<LeadFields> & { brand: string };
+/** Why two leads look like the same business: same name, a shared phone number or a shared email. */
+export function sameBusiness(a: Matchable, b: Matchable): string | null {
+  if (nameKey(a.brand) && nameKey(a.brand) === nameKey(b.brand)) return 'same name';
+  const pa = leadPhones(a.contact).map((p) => p.digits), pb = new Set(leadPhones(b.contact).map((p) => p.digits));
+  if (pa.some((d) => pb.has(d))) return 'same phone number';
+  const ea = leadEmails(a.mail).map((e) => e.toLowerCase()), eb = new Set(leadEmails(b.mail).map((e) => e.toLowerCase()));
+  if (ea.some((e) => eb.has(e))) return 'same email';
+  return null;
+}
+
+const MESSAGE_KEYS = ['wa_message', 'email_subject', 'email_message'] as const;
+/**
+ * What an imported row adds to a lead already in the hub. Messages from the sheet replace the old ones; other
+ * boxes are filled only where the lead has nothing yet. The stage, owner and anything typed in the hub stay.
+ * New research notes are added; notes the lead already has are not repeated.
+ */
+export function updateFromRow(lead: Partial<LeadFields> & { notes?: LeadNote[] }, row: CsvLead): Partial<LeadFields> {
+  const patch: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (['brand', 'status', 'notes', 'sr'].includes(k) || typeof v !== 'string' || !v.trim()) continue;
+    const cur = (lead as Record<string, unknown>)[k];
+    if ((MESSAGE_KEYS as readonly string[]).includes(k) ? cur !== v : !cur) patch[k] = v;
+  }
+  const have = new Set((lead.notes ?? []).map((n) => `${n.label}\u0000${n.text}`));
+  const extra = (row.notes ?? []).filter((n) => !have.has(`${n.label}\u0000${n.text}`));
+  if (extra.length) patch.notes = [...(lead.notes ?? []), ...extra];
+  return patch as Partial<LeadFields>;
+}
+
+/** Adds new leads and updates matched ones, in batches. */
+export async function applyImport(add: CsvLead[], update: { id: string; patch: Partial<LeadFields> }[], count: number, onProgress?: (done: number) => void) {
+  const jobs: ((b: ReturnType<typeof writeBatch>) => void)[] = [
+    ...add.map((r, i) => (b: ReturnType<typeof writeBatch>) => b.set(doc(leadsCol), { ...r, sr: count + i + 1, createdAt: serverTimestamp() })),
+    ...update.filter((u) => Object.keys(u.patch).length).map((u) => (b: ReturnType<typeof writeBatch>) => b.update(doc(leadsCol, u.id), u.patch)),
+  ];
+  for (let start = 0; start < jobs.length; start += 400) {
+    const batch = writeBatch(db);
+    jobs.slice(start, start + 400).forEach((j) => j(batch));
+    await batch.commit();
+    onProgress?.(Math.min(jobs.length, start + 400));
+  }
+}
+
 // ── WhatsApp and email links. Nothing is sent from the hub: the link opens WhatsApp or the mail app with the
 // message filled in, and the person presses Send there. ──
 

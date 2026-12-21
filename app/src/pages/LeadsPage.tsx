@@ -3,8 +3,8 @@ import Icon from '../components/Icon';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, blankLead, deleteLead, importLeads, LEAD_FIELDS, fillName, leadEmails, leadPhones, mailLink, placeholders, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
-  updateLead, watchLeads, type Lead, type LeadFields, type LeadStatus, type ParsedLeads,
+  addLead, applyImport, blankLead, deleteLead, sameBusiness, updateFromRow, LEAD_FIELDS, fillName, leadEmails, leadPhones, mailLink, placeholders, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  updateLead, watchLeads, type CsvLead, type Lead, type LeadFields, type LeadStatus, type ParsedLeads,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
 import './calendar.css';
@@ -111,8 +111,9 @@ function Leads() {
       {err && <div className="error" role="alert">{err}</div>}
       {toast && <div className="notice" role="status">{toast}</div>}
 
-      {csv && <ImportPreview csv={csv} onCancel={() => setCsv(null)} onImport={async (rows, progress) => {
-        const ok = await run(() => importLeads(rows, all.length, progress), `Imported ${rows.length} leads.`);
+      {csv && <ImportPreview csv={csv} existing={all} onCancel={() => setCsv(null)} onImport={async (add, update, progress) => {
+        const done = [add.length && `added ${add.length} new ${add.length === 1 ? 'lead' : 'leads'}`, update.length && `updated ${update.length}`].filter(Boolean).join(' and ');
+        const ok = await run(() => applyImport(add, update, all.length, progress), done ? `Import done: ${done}.` : 'Nothing to import.');
         if (ok) setCsv(null);
       }} />}
 
@@ -426,31 +427,123 @@ function LeadForm({ initial, onSave, onCancel }: { initial: LeadFields; onSave: 
   );
 }
 
-function ImportPreview({ csv, onImport, onCancel }: { csv: ParsedLeads & { name: string }; onImport: (rows: ParsedLeads['rows'], progress: (n: number) => void) => Promise<void>; onCancel: () => void }) {
+type Choice = 'update' | 'skip' | 'new' | 'combine';
+interface Plan { row: CsvLead; lead?: Lead; earlier?: number; why: string }
+
+function ImportPreview({ csv, existing, onImport, onCancel }: {
+  csv: ParsedLeads & { name: string }; existing: Lead[];
+  onImport: (add: CsvLead[], update: { id: string; patch: Partial<LeadFields> }[], progress: (n: number) => void) => Promise<void>; onCancel: () => void;
+}) {
   const [done, setDone] = useState<number | null>(null);
   const [withOdd, setWithOdd] = useState(false);
-  const rows = withOdd ? [...csv.rows, ...csv.odd.map((o) => o.lead)] : csv.rows;
+  const rows = useMemo(() => (withOdd ? [...csv.rows, ...csv.odd.map((o) => o.lead)] : csv.rows), [csv, withOdd]);
+  // Each row is checked against the leads already in the hub, then against the rows above it in the file.
+  const plans: Plan[] = useMemo(() => rows.map((row, i) => {
+    // A lead with the same name wins over one that only shares a phone number or email.
+    const named = existing.find((l) => sameBusiness(row, l) === 'same name');
+    if (named) return { row, lead: named, why: 'same name' };
+    const earlierNamed = rows.slice(0, i).findIndex((r) => sameBusiness(row, r) === 'same name');
+    if (earlierNamed >= 0) return { row, earlier: earlierNamed, why: 'same name' };
+    for (const lead of existing) { const why = sameBusiness(row, lead); if (why) return { row, lead, why }; }
+    for (let j = 0; j < i; j++) { const why = sameBusiness(row, rows[j]!); if (why) return { row, earlier: j, why }; }
+    return { row, why: '' };
+  }), [rows, existing]);
+  const [choice, setChoice] = useState<Record<number, Choice>>({});
+  // Same name: update the lead. Only a shared phone or email: it may be another branch, so it is added unless you say otherwise.
+  const pick = (i: number): Choice => choice[i] ?? (plans[i]!.lead ? (plans[i]!.why === 'same name' ? 'update' : 'new') : plans[i]!.earlier !== undefined ? (plans[i]!.why === 'same name' ? 'combine' : 'new') : 'new');
+  const inHub = plans.map((p, i) => [p, i] as const).filter(([p]) => p.lead);
+  const inFile = plans.map((p, i) => [p, i] as const).filter(([p]) => !p.lead && p.earlier !== undefined);
+  const setAll = (list: typeof inHub, c: Choice) => setChoice((x) => ({ ...x, ...Object.fromEntries(list.map(([, i]) => [i, c])) }));
+
+  const build = () => {
+    const add: CsvLead[] = []; const addAt = new Map<number, number>();
+    const updates = new Map<string, Partial<LeadFields>>();
+    plans.forEach((p, i) => {
+      const c = pick(i);
+      if (c === 'skip') return;
+      if (c === 'update' && p.lead) {
+        const base = { ...p.lead, ...(updates.get(p.lead.id) ?? {}) } as Lead;
+        updates.set(p.lead.id, { ...(updates.get(p.lead.id) ?? {}), ...updateFromRow(base, p.row) });
+        return;
+      }
+      if (c === 'combine' && p.earlier !== undefined) {
+        // Fold this row into the row it repeats, wherever that row ended up.
+        let j = p.earlier; while (pick(j) === 'combine' && plans[j]!.earlier !== undefined) j = plans[j]!.earlier!;
+        const target = plans[j]!;
+        if (pick(j) === 'update' && target.lead) { const base = { ...target.lead, ...(updates.get(target.lead.id) ?? {}) } as Lead; updates.set(target.lead.id, { ...(updates.get(target.lead.id) ?? {}), ...updateFromRow(base, p.row) }); }
+        else if (addAt.has(j)) { const k = addAt.get(j)!; add[k] = { ...add[k]!, ...updateFromRow(add[k]!, p.row) } as CsvLead; }
+        return;
+      }
+      addAt.set(i, add.length); add.push(p.row);
+    });
+    return { add, update: [...updates].map(([id, patch]) => ({ id, patch })).filter((u) => Object.keys(u.patch).length) };
+  };
+  const plan = build();
+  const unchanged = inHub.filter(([p, i]) => pick(i) === 'update' && !plan.update.some((u) => u.id === p.lead!.id)).length;
   const total = csv.rows.length + csv.odd.length;
+  const what = [plan.add.length && `Add ${plan.add.length} new`, plan.update.length && `update ${plan.update.length}`].filter(Boolean).join(' and ') || 'Nothing to import';
+
+  const choose = (i: number, opts: [Choice, string][]) => (
+    <select className="input" style={{ height: 34, minWidth: 0 }} aria-label={`What to do with ${plans[i]!.row.brand}`} value={pick(i)} disabled={done !== null}
+      onChange={(e) => setChoice((x) => ({ ...x, [i]: e.target.value as Choice }))}>
+      {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    </select>
+  );
   return (
     <section className="card stack">
       <h2 style={{ fontSize: 18 }}>Import {total} {total === 1 ? 'lead' : 'leads'} from {csv.name}</h2>
       {csv.sheets.length > 1 && <p className="small" style={{ margin: 0 }}>Read from {csv.sheets.length} sheets: {csv.sheets.join(', ')}.{csv.merged.length ? ` ${csv.merged.map((x) => `${x.sheet} lists ${x.count} of the same businesses, so its details are added to those leads as notes`).join('. ')}.` : ''}</p>}
-      <div className="table-wrap">
-        <table className="list">
-          <thead><tr><th>#</th><th>Business</th><th>Sector</th><th>Area</th><th>Priority</th><th>Stage</th></tr></thead>
-          <tbody>
-            {csv.rows.slice(0, 5).map((r, i) => <tr key={i}><td>{r.sr ?? '—'}</td><td>{r.brand}</td><td>{r.sector || '—'}</td><td>{r.area || '—'}</td><td>{r.priority || '—'}</td><td>{leadStatusLabel(r.status)}</td></tr>)}
-            {csv.rows.length > 5 && <tr><td colSpan={6} className="muted">and {csv.rows.length - 5} more</td></tr>}
-          </tbody>
-        </table>
-      </div>
+
+      {inHub.length > 0 && (
+        <div className="dupes">
+          <div className="row between" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <b>{inHub.length === 1 ? '1 is already in the hub' : `${inHub.length} are already in the hub`}</b>
+            <span className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>For all of them:
+              <button className="btn-link small" disabled={done !== null} onClick={() => setAll(inHub, 'update')}>Update</button>·
+              <button className="btn-link small" disabled={done !== null} onClick={() => setAll(inHub, 'skip')}>Skip</button>·
+              <button className="btn-link small" disabled={done !== null} onClick={() => setAll(inHub, 'new')}>Add as new</button>
+            </span>
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>Update adds the sheet's WhatsApp and email messages, fills boxes that are empty and adds new notes. The stage, owner and anything you typed in the hub stay as they are. A lead that only shares a phone number or email may be another branch, so it starts as Add as new.</p>
+          <ul className="dupe-list">
+            {inHub.map(([p, i]) => (
+              <li key={i}><span><b>{p.row.brand}</b><span className="small muted"> · {p.why === 'same name' ? 'same name' : `${p.why} as ${p.lead!.brand}`} · {leadStatusLabel(p.lead!.status)} in the hub</span></span>
+                {choose(i, [['update', 'Update the lead'], ['skip', 'Skip'], ['new', 'Add as new']])}</li>
+            ))}
+          </ul>
+          {unchanged > 0 && <p className="small muted" style={{ margin: 0 }}>{unchanged === 1 ? '1 of these has' : `${unchanged} of these have`} nothing new, so {unchanged === 1 ? 'it stays' : 'they stay'} as {unchanged === 1 ? 'it is' : 'they are'}.</p>}
+        </div>
+      )}
+      {inFile.length > 0 && (
+        <div className="dupes">
+          <b>{inFile.length === 1 ? '1 row repeats a row above it in this file' : `${inFile.length} rows repeat rows above them in this file`}</b>
+          <ul className="dupe-list">
+            {inFile.map(([p, i]) => (
+              <li key={i}><span><b>{p.row.brand}</b><span className="small muted"> · {p.why} as {plans[p.earlier!]!.row.brand}</span></span>
+                {choose(i, [['combine', 'Combine with it'], ['skip', 'Skip'], ['new', 'Add as new']])}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {plan.add.length > 0 && (
+        <div className="table-wrap">
+          <table className="list">
+            <thead><tr><th>New</th><th>Sector</th><th>Area</th><th>Priority</th><th>Stage</th></tr></thead>
+            <tbody>
+              {plan.add.slice(0, 5).map((r, i) => <tr key={i}><td>{r.brand}</td><td>{r.sector || '—'}</td><td>{r.area || '—'}</td><td>{r.priority || '—'}</td><td>{leadStatusLabel(r.status)}</td></tr>)}
+              {plan.add.length > 5 && <tr><td colSpan={5} className="muted">and {plan.add.length - 5} more</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
       {csv.odd.length > 0 && (
         <div className="notice warn-box" role="status">
           <b>{csv.odd.length === 1 ? '1 row looks out of line' : `${csv.odd.length} rows look out of line`} with its headers, so I left {csv.odd.length === 1 ? 'it' : 'them'} out for now.</b>
           <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
             {csv.odd.map((o, i) => <li key={i}><b>{o.brand}</b>: {o.why.join(', ')}.</li>)}
           </ul>
-          <label className="row" style={{ gap: 8, marginTop: 8 }}><input type="checkbox" checked={withOdd} onChange={(e) => setWithOdd(e.target.checked)} disabled={done !== null} /> Import {csv.odd.length === 1 ? 'it' : 'them'} anyway, as {csv.odd.length === 1 ? 'it is' : 'they are'} in the file (you can fix the details after)</label>
+          <label className="row" style={{ gap: 8, marginTop: 8 }}><input type="checkbox" checked={withOdd} onChange={(e) => { setWithOdd(e.target.checked); setChoice({}); }} disabled={done !== null} /> Import {csv.odd.length === 1 ? 'it' : 'them'} anyway, as {csv.odd.length === 1 ? 'it is' : 'they are'} in the file (you can fix the details after)</label>
         </div>
       )}
       <details className="small">
@@ -458,10 +551,12 @@ function ImportPreview({ csv, onImport, onCancel }: { csv: ParsedLeads & { name:
         <p style={{ margin: '6px 0 0' }}><b>Fields:</b> {csv.fields.join('; ')}.</p>
         {csv.asNotes.length > 0 && <p style={{ margin: '6px 0 0' }}><b>Kept as research notes on each lead:</b> {csv.asNotes.join(', ')}.</p>}
         {csv.unknownStatus.length > 0 && <p style={{ margin: '6px 0 0' }}>These status words don't match a stage, so those leads start as Prospect and keep the word as a note: {csv.unknownStatus.join(', ')}.</p>}
+        {!csv.fields.some((f) => /→ Email (message|subject)/.test(f)) && <p style={{ margin: '6px 0 0' }}>No email message column was found, so the Email button will use the WhatsApp message. Name the columns Email Subject and Email Message to bring your own.</p>}
       </details>
-      <p className="small" style={{ margin: 0 }}>These are added as new leads, next to the ones already here. Nothing is replaced.</p>
-      <div className="row">
-        <button className="btn btn-primary" disabled={done !== null || !rows.length} onClick={() => { setDone(0); void onImport(rows, setDone); }}>{done === null ? `Import ${rows.length} ${rows.length === 1 ? 'lead' : 'leads'}` : `Importing ${done} of ${rows.length}…`}</button>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <button className="btn btn-primary" disabled={done !== null || (!plan.add.length && !plan.update.length)} onClick={() => { setDone(0); void onImport(plan.add, plan.update, setDone); }}>
+          {done === null ? what : `Working… ${done} of ${plan.add.length + plan.update.length}`}
+        </button>
         <button className="btn" disabled={done !== null} onClick={onCancel}>Cancel</button>
       </div>
     </section>

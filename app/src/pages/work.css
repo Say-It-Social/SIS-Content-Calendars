@@ -197,3 +197,7 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .reach-msg summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .reach-msg p { margin: 6px 0 0; font-size: 14px; line-height: 20px; white-space: pre-wrap; }
 .reach-warn { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--note-bg); color: var(--warn-text); font-weight: 600; }
+.dupes { display: flex; flex-direction: column; gap: 8px; background: var(--soft); border-radius: 12px; padding: 12px 14px; }
+.dupe-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.dupe-list li { display: grid; grid-template-columns: 1fr 190px; gap: 10px; align-items: center; background: var(--white); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+@media (max-width: 820px) { .dupe-list li { grid-template-columns: 1fr; } }
