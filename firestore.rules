@@ -1,7 +1,7 @@
 rules_version = '2';
 
-// Target rules for the new hub. NOT deployed yet: the old pages save without signing in,
-// so these go live only at switch-over (Phase 4). Tests: rules-tests/.
+// Rules for the hub since switch-over (21 Dec 2026). Publish in the Firebase console
+// (Firestore Database, Rules). Tests: rules-tests/.
 service cloud.firestore {
   match /databases/{database}/documents {
 
