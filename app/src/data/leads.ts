@@ -126,7 +126,7 @@ const COLS: [Target, string[]][] = [
   ['last_followup', ['last follow up date', 'last follow up da', 'last follow up', 'last followup', 'last contacted']],
   ['next_followup', ['next follow up', 'next follow up date', 'next followup']],
   ['source', ['source url', 'source']],
-  ['wa_message', ['whatsapp message', 'whatsapp pitch', 'whatsapp text', 'wa message', 'whatsapp curated pitch', 'curated whatsapp pitch', 'whatsapp curated message']],
+  ['wa_message', ['whatsapp message', 'curated whatsapp message', 'curated message', 'whatsapp curated message', 'whatsapp pitch', 'whatsapp text', 'wa message', 'whatsapp curated pitch', 'curated whatsapp pitch']],
   ['email_subject', ['email subject', 'mail subject', 'subject']],
   ['email_message', ['email message', 'email body', 'email pitch', 'mail message', 'mail body', 'email text']],
   ['remarks', ['remarks', 'remark']],
@@ -144,7 +144,7 @@ const STATUS_NORM: Record<string, LeadStatus> = {
 export type CsvLead = Partial<LeadFields> & { brand: string; status: LeadStatus; sr?: number };
 /** A row that looks out of line with its headers (cells moved one column over, a phone where a name should be…). */
 export interface OddRow { row: number; brand: string; why: string[]; lead: CsvLead }
-export interface ParsedLeads { rows: CsvLead[]; odd: OddRow[]; fields: string[]; asNotes: string[]; unknownStatus: string[]; sheets: string[] }
+export interface ParsedLeads { rows: CsvLead[]; odd: OddRow[]; fields: string[]; asNotes: string[]; unknownStatus: string[]; sheets: string[]; merged: { sheet: string; count: number }[] }
 
 const looksUrl = (v: string) => /^(https?:\/\/|www\.)\S+$/i.test(v) || /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(v);
 const looksPhone = (v: string) => (v.match(/\d/g) ?? []).length >= 7 && !/[a-z]{3,}/i.test(v.replace(/ext|extn|or/gi, ''));
@@ -163,7 +163,7 @@ function oddness(r: Record<string, string>, rawStatus: string): string[] {
 const isHeader = (row: string[]) => row.some((h) => COL_MAP.get(norm(h)) === 'brand');
 
 /** Reads rows with a header row (the first of the top ten rows that has a business or brand name column). Rows without a name are skipped. */
-export function parseLeadRows(table: string[][]): Omit<ParsedLeads, 'sheets'> {
+export function parseLeadRows(table: string[][]): Omit<ParsedLeads, 'sheets' | 'merged'> {
   const empty = { rows: [], odd: [], fields: [], asNotes: [], unknownStatus: [] };
   const at = table.slice(0, 10).findIndex(isHeader);
   if (at < 0) return empty;
@@ -188,6 +188,8 @@ export function parseLeadRows(table: string[][]): Omit<ParsedLeads, 'sheets'> {
     const status = STATUS_NORM[norm(rawStatus)];
     if (rawStatus && !status && !looksUrl(rawStatus) && rawStatus.length <= 40) unknownStatus.add(rawStatus);
     if (rawStatus && !status) notes.unshift({ label: 'Status in the sheet', text: rawStatus });
+    // Sheets saved without line breaks show paragraphs as double spaces; turn those back into blank lines.
+    for (const k of ['wa_message', 'email_message']) if (r[k] && !r[k].includes('\n')) r[k] = r[k].replace(/ {2,}/g, '\n\n');
     const lead: CsvLead = { ...(r as Partial<LeadFields>), brand: r.brand, status: status ?? 'prospect', notes };
     const sr = parseInt(r.sr ?? '', 10);
     if (sr) lead.sr = sr; else delete lead.sr;
@@ -218,12 +220,42 @@ export async function readLeadsFile(file: File): Promise<ParsedLeads> {
     }
     sheets = split;
   }
-  const out: ParsedLeads = { rows: [], odd: [], fields: [], asNotes: [], unknownStatus: [], sheets: [] };
+  const out: ParsedLeads = { rows: [], odd: [], fields: [], asNotes: [], unknownStatus: [], sheets: [], merged: [] };
   const add = (into: string[], from: string[]) => from.forEach((c) => { if (!into.includes(c)) into.push(c); });
+  const key = (n: string) => n.toLowerCase().replace(/[–—-]/g, ' ').replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim();
+  // A later sheet that lists the same businesses (call briefs, a call log) adds to those leads instead of repeating them.
+  const findLead = (name: string) => {
+    const k = key(name);
+    const all = [...out.rows, ...out.odd.map((o) => o.lead)];
+    const exact = all.filter((l) => key(l.brand) === k);
+    if (exact.length === 1) return exact[0];
+    const near = all.filter((l) => { const lk = key(l.brand); return lk.startsWith(`${k} `) || k.startsWith(`${lk} `); });
+    return near.length === 1 ? near[0] : undefined;
+  };
   for (const sh of sheets) {
     const p = parseLeadRows(sh.rows);
     if (!p.rows.length && !p.odd.length) continue;
-    out.rows.push(...p.rows); out.odd.push(...p.odd.map((o) => ({ ...o, brand: sheets.length > 1 ? `${o.brand} (${sh.name}, row ${o.row})` : `${o.brand} (row ${o.row})` })));
+    const label = (r: string) => (sheets.length > 1 ? `${sh.name}, row ${r}` : `row ${r}`);
+    if (!out.sheets.length) {
+      out.rows.push(...p.rows);
+      out.odd.push(...p.odd.map((o) => ({ ...o, brand: `${o.brand} (${label(String(o.row))})` })));
+    } else {
+      let merged = 0;
+      for (const [lead, odd] of [...p.rows.map((l) => [l, null] as const), ...p.odd.map((o) => [o.lead, o] as const)]) {
+        const into = findLead(lead.brand);
+        if (!into) { if (odd) out.odd.push({ ...odd, brand: `${odd.brand} (${label(String(odd.row))})` }); else out.rows.push(lead); continue; }
+        merged++;
+        const notes = (into.notes ??= []);
+        for (const [k, v] of Object.entries(lead)) {
+          if (['brand', 'status', 'notes', 'sr'].includes(k) || !v) continue;
+          const cur = (into as Record<string, unknown>)[k];
+          if (!cur) (into as Record<string, unknown>)[k] = v;
+          else if (cur !== v) notes.push({ label: `${sh.name}: ${LEAD_FIELDS.find((x) => x.key === k)?.label ?? k}`, text: String(v) });
+        }
+        for (const n of lead.notes ?? []) notes.push({ label: `${sh.name}: ${n.label}`, text: n.text });
+      }
+      if (merged) out.merged.push({ sheet: sh.name, count: merged });
+    }
     out.sheets.push(sh.name);
     add(out.fields, p.fields); add(out.asNotes, p.asNotes); add(out.unknownStatus, p.unknownStatus);
   }
@@ -267,3 +299,7 @@ export const mailLink = (to: string, subject?: string, body?: string) => {
   const q = [subject?.trim() && `subject=${encodeURIComponent(subject.trim())}`, body?.trim() && `body=${encodeURIComponent(body.trim())}`].filter(Boolean).join('&');
   return `mailto:${to}${q ? `?${q}` : ''}`;
 };
+
+/** Fills "[Your Name]" in a message with the name picked under Working as. Other [placeholders] are left as they are. */
+export const fillName = (text: string | undefined, name: string) => (text && name ? text.replace(/\[\s*your name\s*\]/gi, name) : text ?? '');
+export const placeholders = (text?: string) => [...new Set((text ?? '').match(/\[[^\]\n]{2,30}\]/g) ?? [])];

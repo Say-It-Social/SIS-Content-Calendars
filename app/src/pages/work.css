@@ -196,3 +196,4 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .reach-btns .btn:disabled { opacity: .5; cursor: not-allowed; }
 .reach-msg summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .reach-msg p { margin: 6px 0 0; font-size: 14px; line-height: 20px; white-space: pre-wrap; }
+.reach-warn { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--note-bg); color: var(--warn-text); font-weight: 600; }

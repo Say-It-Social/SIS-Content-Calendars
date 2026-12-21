@@ -3,7 +3,7 @@ import Icon from '../components/Icon';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, blankLead, deleteLead, importLeads, LEAD_FIELDS, leadEmails, leadPhones, mailLink, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  addLead, blankLead, deleteLead, importLeads, LEAD_FIELDS, fillName, leadEmails, leadPhones, mailLink, placeholders, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
   updateLead, watchLeads, type Lead, type LeadFields, type LeadStatus, type ParsedLeads,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
@@ -331,6 +331,14 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
  * the message from the sheet already typed in. The hub sends nothing: you press Send there.
  */
 function ReachOut({ lead, canEdit, onEdit }: { lead: Lead; canEdit: boolean; onEdit: () => void }) {
+  const { member } = useMember();
+  const me = member.name?.trim() ?? '';
+  const wa = fillName(lead.wa_message, me);
+  // No email message in the sheet: the email uses the WhatsApp message, with a plain subject.
+  const emailBody = lead.email_message ? fillName(lead.email_message, me) : wa;
+  const emailSubject = fillName(lead.email_subject, me) || (emailBody ? `Say It Social: an idea for ${lead.brand}` : '');
+  const left = placeholders(`${wa}\n${emailBody}\n${emailSubject}`);
+  const hadName = me && /\[\s*your name\s*\]/i.test(`${lead.wa_message ?? ''} ${lead.email_message ?? ''} ${lead.email_subject ?? ''}`);
   const phones = leadPhones(lead.contact);
   const emails = leadEmails(lead.mail);
   const [phone, setPhone] = useState(0);
@@ -343,12 +351,12 @@ function ReachOut({ lead, canEdit, onEdit }: { lead: Lead; canEdit: boolean; onE
     <section className="reach" aria-label="Reach out">
       <div className="reach-btns">
         {p ? (
-          <a className="btn reach-wa" href={waLink(p.digits, lead.wa_message)} target="_blank" rel="noreferrer noopener" title={`Opens WhatsApp to ${p.label}${lead.wa_message ? ' with the message typed in' : ''}`}>
+          <a className="btn reach-wa" href={waLink(p.digits, wa)} target="_blank" rel="noreferrer noopener" title={`Opens WhatsApp to ${p.label}${lead.wa_message ? ' with the message typed in' : ''}`}>
             <Icon name="whatsapp" size={18} /> WhatsApp
           </a>
         ) : <button className="btn reach-wa" disabled title="No phone number on this lead"><Icon name="whatsapp" size={18} /> WhatsApp</button>}
         {m ? (
-          <a className="btn reach-mail" href={mailLink(m, lead.email_subject, lead.email_message)} title={`Opens your mail app to ${m}${lead.email_message ? ' with the message typed in' : ''}`}>
+          <a className="btn reach-mail" href={mailLink(m, emailSubject, emailBody)} title={`Opens your mail app to ${m}${lead.email_message ? ' with the message typed in' : ''}`}>
             <Icon name="mail" size={18} /> Email
           </a>
         ) : <button className="btn reach-mail" disabled title="No email on this lead"><Icon name="mail" size={18} /> Email</button>}
@@ -364,11 +372,16 @@ function ReachOut({ lead, canEdit, onEdit }: { lead: Lead; canEdit: boolean; onE
         </label>
       )}
       {(!p || !m) && <p className="small muted" style={{ margin: 0 }}>{!p && !m ? 'Add a phone number or email to reach out from here.' : !p ? 'No phone number on this lead, so WhatsApp is off.' : 'No email on this lead, so Email is off.'}</p>}
-      {lead.wa_message && <details className="reach-msg"><summary>WhatsApp message</summary><p className="prose">{lead.wa_message}</p></details>}
-      {(lead.email_subject || lead.email_message) && (
+      {left.length > 0 && (
+        <p className="reach-warn small" role="note">The message still has {left.join(', ')} in it. {left.some((x) => /your name/i.test(x)) && !me ? 'Pick your name under Working as and it fills in by itself, or edit the message' : 'Edit the message'} before you press Send.</p>
+      )}
+      {hadName && <p className="small muted" style={{ margin: 0 }}>[Your Name] is filled in as {me}, from Working as.</p>}
+      {wa && <details className="reach-msg"><summary>WhatsApp message</summary><p className="prose">{wa}</p></details>}
+      {emailBody && m && (
         <details className="reach-msg"><summary>Email message</summary>
-          {lead.email_subject && <p className="small" style={{ margin: '6px 0 0' }}><b>Subject:</b> {lead.email_subject}</p>}
-          {lead.email_message && <p className="prose">{lead.email_message}</p>}
+          <p className="small" style={{ margin: '6px 0 0' }}><b>Subject:</b> {emailSubject}</p>
+          {!lead.email_message && <p className="small muted" style={{ margin: '4px 0 0' }}>This lead has no email message, so the email uses the WhatsApp message.</p>}
+          <p className="prose">{emailBody}</p>
         </details>
       )}
       {!hasMsg && canEdit && <p className="small muted" style={{ margin: 0 }}>No message yet. The buttons open an empty chat or mail. <button className="btn-link small" onClick={onEdit}>Write one</button></p>}
@@ -421,7 +434,7 @@ function ImportPreview({ csv, onImport, onCancel }: { csv: ParsedLeads & { name:
   return (
     <section className="card stack">
       <h2 style={{ fontSize: 18 }}>Import {total} {total === 1 ? 'lead' : 'leads'} from {csv.name}</h2>
-      {csv.sheets.length > 1 && <p className="small" style={{ margin: 0 }}>From {csv.sheets.length} sheets: {csv.sheets.join(', ')}.</p>}
+      {csv.sheets.length > 1 && <p className="small" style={{ margin: 0 }}>Read from {csv.sheets.length} sheets: {csv.sheets.join(', ')}.{csv.merged.length ? ` ${csv.merged.map((x) => `${x.sheet} lists ${x.count} of the same businesses, so its details are added to those leads as notes`).join('. ')}.` : ''}</p>}
       <div className="table-wrap">
         <table className="list">
           <thead><tr><th>#</th><th>Business</th><th>Sector</th><th>Area</th><th>Priority</th><th>Stage</th></tr></thead>
