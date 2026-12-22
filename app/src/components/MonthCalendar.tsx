@@ -26,7 +26,7 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
   /** When given, the team can drag a post onto another day to move it there. */
   onMove?: (id: string, date: string) => void;
   /** When given, the day view offers to add a post, or an extra post, on that day. */
-  onAddOn?: (date: string, extra: boolean) => void;
+  onAddOn?: (date: string, what: 'post' | 'extra' | 'shoot') => void;
   /** When given, draws the shoot day's pop-up in place of the plain one (the team's has tasks). */
   renderShoot?: (s: Shoot, close: () => void) => ReactNode;
 }) {
@@ -77,7 +77,7 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
         onClose={() => setDay(null)}
         onPick={(id) => { backTo.current = day; setDay(null); onPick(id); }}
         onShoot={(s) => { backTo.current = day; setDay(null); setShoot(s); }}
-        onAdd={onAddOn ? (extra) => { setDay(null); onAddOn(day, extra); } : undefined} />}
+        onAdd={onAddOn ? (what) => { setDay(null); onAddOn(day, what); } : undefined} />}
       {undated.length > 0 && (
         <div className="unscheduled">
           <h2 style={{ fontSize: 16 }}>No date yet ({undated.length})</h2>
@@ -140,7 +140,7 @@ function MonthGrid({ month, items, selected, onPickPost: onPick, label, shoots, 
 /** Everything on one day: the shoot, then posts, Reels and Stories, each opening its own details. */
 function DayView({ date, items, shoots, label, onClose, onPick, onShoot, onAdd }: {
   date: string; items: MonthItem[]; shoots: Shoot[]; label: (s: Status) => string; onClose: () => void;
-  onPick: (id: string) => void; onShoot: (s: Shoot) => void; onAdd?: (extra: boolean) => void;
+  onPick: (id: string) => void; onShoot: (s: Shoot) => void; onAdd?: (what: 'post' | 'extra' | 'shoot') => void;
 }) {
   const groups = [
     { name: 'Posts', one: 'post', many: 'posts', list: items.filter((i) => !isStory(i) && !isReel(i)) },
@@ -152,8 +152,9 @@ function DayView({ date, items, shoots, label, onClose, onPick, onShoot, onAdd }
     <Modal title={shootDate(date, true)} onClose={onClose}
       footer={onAdd ? (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={() => onAdd(true)}>Add an extra post on this day</button>
-          <button className="btn btn-primary" onClick={() => onAdd(false)}>Add post on this day</button>
+          <button className="btn" onClick={() => onAdd('shoot')}>Add a shoot day</button>
+          <button className="btn" onClick={() => onAdd('extra')}>Add an extra post on this day</button>
+          <button className="btn btn-primary" onClick={() => onAdd('post')}>Add post on this day</button>
         </div>
       ) : undefined}>
       <div className="stack day-view" style={{ gap: 14 }}>

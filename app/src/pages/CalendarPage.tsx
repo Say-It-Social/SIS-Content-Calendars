@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import {
-  addItems, blankItem, createClientLink, deleteItem, restoreItem, type DeletedPost, FORMATS, formatLabel, platformLabel, PLATFORMS, publishCalendar,
+  addItems, addShoot, blankItem, createClientLink, deleteItem, deleteShoot, type DeletedShoot, restoreItem, restoreShoot, sameShoot, updateShoot, type DeletedPost, FORMATS, formatLabel, platformLabel, PLATFORMS, publishCalendar,
   saveItem, STATUSES, unpublishCalendar, type Item, type Status, type ViewItem,
 } from '../data/calendars';
 import { useCalendar, useClient, useClients, useMembers } from '../data/useCalendar';
@@ -15,7 +15,7 @@ import Modal from '../components/Modal';
 import ClientMark from '../components/ClientMark';
 import PlanOverview from '../components/PlanOverview';
 import MonthCalendar from '../components/MonthCalendar';
-import ShootDays, { ShootPopup } from '../components/ShootDays';
+import ShootDays, { shootDate as shootDateText, ShootForm, ShootPopup } from '../components/ShootDays';
 import type { Shoot } from '../data/calendars';
 import ExtraPostForm from '../components/ExtraPostForm';
 import { PhotoGrid } from '../components/Photos';
@@ -23,7 +23,7 @@ import { watchPhotos, type Photo } from '../data/photos';
 import { approvals, feedbackTime, watchFeedback, type Feedback } from '../data/feedback';
 import TaskForm from '../components/TaskForm';
 import LinkedTasks from '../components/LinkedTasks';
-import { addProspect, clientOptions, createTask, todayStr, watchProspects, watchTasksForCalendar, type Prospect, type Task, type TaskInput } from '../data/tasks';
+import { addProspect, clientOptions, createTask, relinkShootTasks, todayStr, watchProspects, watchTasksForCalendar, type Prospect, type Task, type TaskInput } from '../data/tasks';
 import { fmtDay } from '../data/people';
 import './calendar.css';
 import ClientReport from '../components/ClientReport';
@@ -47,6 +47,11 @@ export default function CalendarPage() {
   const shownView: View = view ?? (!narrow && dated.length > (items?.length ?? 0) / 2 ? 'month' : 'list');
   const [selected, setSelected] = useState<string | null>(null);
   const [shoot, setShoot] = useState<Shoot | null>(null);
+  /** The add or edit form for a shoot day: an existing one to change, or a date to start a new one on. */
+  const [shootForm, setShootForm] = useState<null | { shoot?: Shoot; date?: string }>(null);
+  const [askDeleteShoot, setAskDeleteShoot] = useState(false);
+  const [deletedShoot, setDeletedShoot] = useState<DeletedShoot | null>(null);
+  const [shootNote, setShootNote] = useState('');
   const [addingExtra, setAddingExtra] = useState<false | { date?: string }>(false);
   const [extraNote, setExtraNote] = useState('');
   const [moved, setMoved] = useState<{ id: string; title: string; from: string | null; to: string } | null>(null);
@@ -102,6 +107,11 @@ export default function CalendarPage() {
   const stories = items.length - posts;
   const color = client?.color ?? '#BFE9E7';
 
+  /** A new shoot day starts on today if today is in this calendar's dates, otherwise on its first day. */
+  const defaultShootDate = () => {
+    const t = todayStr();
+    return campaign.start && t < campaign.start ? campaign.start : campaign.end && t > campaign.end ? (campaign.start ?? t) : t;
+  };
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(label); setErr('');
     try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(''); }
@@ -164,8 +174,28 @@ export default function CalendarPage() {
     <TaskForm key={`${input.postId ?? input.shootDate}`} initial={input} opts={taskOpts} people={taskPeople} onCancel={onCancel} onSave={saveNewTask}
       onAddClient={(name) => addProspect(me, name, taskOpts.flatMap((o) => [o.id, o.name]))} />
   );
+  const saveShoot = async (s: Shoot, onLink: boolean) => {
+    const before = shootForm?.shoot;
+    const saved = before ? await updateShoot(me, cid, before, s, onLink) : await addShoot(me, cid, s, onLink);
+    // Tasks made from the shoot day follow its new date or name. The shoot day is saved even if this part fails.
+    let followed = 0, relinkFailed = false;
+    if (before) { try { followed = await relinkShootTasks(cid, before, saved); } catch { relinkFailed = true; } }
+    setShootForm(null); setDeletedShoot(null);
+    setShootNote(`${before ? 'Saved the shoot day' : `Shoot day added for ${shootDateText(saved.date)}`}.${followed ? ` ${followed === 1 ? 'The task made from it now points' : `The ${followed} tasks made from it now point`} to the new ${before!.date !== saved.date ? 'date' : 'name'}.` : ''}${relinkFailed ? " The tasks made from it couldn't be updated just now, so they may show it as no longer on the calendar." : ''}${campaign?.publishedTo && onLink ? ' Press Update client link when you want the client to see it.' : ''}`);
+    if (before) setShoot(saved);
+  };
+  const removeShoot = (sh: Shoot, close: () => void) => run('delete-shoot', async () => {
+    const d = await deleteShoot(me, cid, sh);
+    close(); setShoot(null); setAskDeleteShoot(false); setShootNote('');
+    setDeletedShoot(d);
+  });
+  const undoDeleteShoot = () => {
+    if (!deletedShoot) return;
+    const back = deletedShoot; setDeletedShoot(null);
+    void run('delete-shoot', () => restoreShoot(me, cid, back));
+  };
   const shootModal = (sh: Shoot, close: () => void) => {
-    const done = () => { close(); setNewTask(null); };
+    const done = () => { close(); setNewTask(null); setAskDeleteShoot(false); };
     if (!canEdit) return <ShootPopup shoot={sh} onClose={done} />;
     return newTask?.shootDate === sh.date ? (
       <Modal title="New task" onClose={done}>
@@ -174,7 +204,19 @@ export default function CalendarPage() {
         <div className="post-pop">{taskForm(newTask, () => setNewTask(null))}</div>
       </Modal>
     ) : (
-      <ShootPopup shoot={sh} onClose={done}>
+      <ShootPopup shoot={sh} onClose={done} footer={askDeleteShoot ? (
+        <>
+          <span className="small post-del-q">Delete this shoot day? It comes off the calendar and the Today page. You can undo it straight after.</span>
+          <button className="btn btn-danger" disabled={busy === 'delete-shoot'} onClick={() => void removeShoot(sh, close)}>{busy === 'delete-shoot' ? 'Deleting…' : 'Delete'}</button>
+          <button className="btn" disabled={busy === 'delete-shoot'} onClick={() => setAskDeleteShoot(false)}>Keep it</button>
+        </>
+      ) : (
+        <>
+          <button className="btn" onClick={() => { close(); setNewTask(null); setShootForm({ shoot: sh }); }}>Edit shoot day</button>
+          <button className="btn-link small post-delete" onClick={() => setAskDeleteShoot(true)}>Delete shoot day</button>
+        </>
+      )}>
+        {err && <div className="error" role="alert">{err}</div>}
         {taskNote && <div className="notice" role="status">{taskNote}</div>}
         <LinkedTasks tasks={calTasks.filter((t) => t.shootDate === sh.date)} members={members} canEdit={canEdit} onMake={() => setNewTask(taskFromShoot(sh))} />
       </ShootPopup>
@@ -252,8 +294,21 @@ export default function CalendarPage() {
       {err && <div className="error" role="alert">{err}</div>}
       {feedback.length > 0 && <ClientFeedbackBar feedback={feedback} items={items} approvedIds={approved} onPick={(id) => { setSelected(id); setEditing(false); }} />}
       <div className="no-print"><PlanOverview blocks={campaign.overview} /></div>
-      <ShootDays shoots={campaign.shoots} onPick={setShoot} title={`Shoot days: when the team has to be there${campaign.shoots?.length ? (campaign.shootsOnClientLink ? ' (the client sees these too)' : ' (team only)') : ''}`} />
+      <ShootDays shoots={campaign.shoots} onPick={setShoot} onAdd={canEdit ? () => setShootForm({}) : undefined} title={`Shoot days: when the team has to be there${campaign.shoots?.length ? (campaign.shootsOnClientLink ? ' (the client sees these too)' : ' (team only)') : ''}`} />
       {shoot && shootModal(shoot, () => setShoot(null))}
+      {shootForm && <ShootForm key={shootForm.shoot ? shootForm.shoot.date + shootForm.shoot.title : 'new'} shoot={shootForm.shoot} date={shootForm.date ?? defaultShootDate()}
+        onClientLink={campaign.shoots?.length ? !!campaign.shootsOnClientLink : campaign.shootsOnClientLink ?? true} published={!!campaign.publishedTo}
+        onSave={saveShoot} onClose={() => { const back = shootForm.shoot; setShootForm(null); if (back && campaign.shoots?.some((x) => sameShoot(x, back))) setShoot(back); }} />}
+      {shootNote && <div className="notice row between no-print" role="status"><span className="small">{shootNote}</span><button className="btn-link small" onClick={() => setShootNote('')}>Hide</button></div>}
+      {deletedShoot && (
+        <div className="notice row between no-print" role="status">
+          <span className="small">Deleted the shoot day “{deletedShoot.shoot.title}” on {shootDateText(deletedShoot.shoot.date)}.{campaign.publishedTo && campaign.shootsOnClientLink ? ' The client still sees it until you press Update client link.' : ''}</span>
+          <span className="row" style={{ gap: 6 }}>
+            <button className="btn" disabled={busy === 'delete-shoot'} onClick={undoDeleteShoot}>Undo</button>
+            <button className="btn-link small" onClick={() => setDeletedShoot(null)}>Hide</button>
+          </span>
+        </div>
+      )}
 
       <div className="stack" style={{ gap: 10 }}>
         <div className="progress" role="img" aria-label={counts.map((c) => `${c.n} ${c.label}`).join(', ')}>
@@ -274,6 +329,7 @@ export default function CalendarPage() {
           <select className="input" aria-label="Status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
           {members.length > 0 && <select className="input" aria-label="Assigned to" value={f.assignee} onChange={(e) => setF({ ...f, assignee: e.target.value })}><option value="">Everyone</option>{members.map((m) => <option key={m.email} value={m.email}>{m.name || m.email}</option>)}</select>}
           {canEdit && <button className="btn" onClick={() => setBulk(true)}>Paste rows</button>}
+          {canEdit && <button className="btn" onClick={() => setShootForm({})}>Add a shoot day</button>}
           {canEdit && <button className="btn" disabled={!!busy} onClick={() => setAddingExtra({})}>Add an extra post</button>}
           {canEdit && <button className="btn btn-primary" disabled={!!busy} onClick={() => void addOne()}>Add post</button>}
         </div>
@@ -310,7 +366,7 @@ export default function CalendarPage() {
           {shownView === 'report' && <ClientReport slug={slug} name={client?.name ?? campaign.title} canEdit={canEdit} />}
           {shownView !== 'report' && filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
           {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra, kind: i.kind }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} onMove={canEdit ? moveTo : undefined}
-            onAddOn={canEdit ? (date, extra) => (extra ? setAddingExtra({ date }) : void addOne(date)) : undefined} renderShoot={shootModal} />}
+            onAddOn={canEdit ? (date, what) => (what === 'shoot' ? setShootForm({ date }) : what === 'extra' ? setAddingExtra({ date }) : void addOne(date)) : undefined} renderShoot={shootModal} />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>

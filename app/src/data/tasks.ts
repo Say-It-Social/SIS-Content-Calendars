@@ -1,4 +1,4 @@
-import { addDoc, arrayUnion, collection, deleteDoc, deleteField, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
+import { addDoc, arrayUnion, collection, deleteDoc, deleteField, doc, getDocs, onSnapshot, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Client } from './clients';
 import { slugify } from './calendars';
@@ -203,4 +203,16 @@ export const deleteTask = (id: string) => deleteDoc(doc(tasksCol, id));
 export async function addNote(by: string, id: string, text: string) {
   const note: Note = { author: by, text: text.trim(), ts: new Date().toISOString() };
   await updateDoc(doc(tasksCol, id), { notes: arrayUnion(note) });
+}
+
+/**
+ * After a shoot day's date or name changes, the tasks made from it follow, so they still open it.
+ * Only the link changes; each task keeps its own title, due date and details.
+ */
+export async function relinkShootTasks(cid: string, before: { date: string; title: string }, after: { date: string; title: string }) {
+  if (before.date === after.date && before.title === after.title) return 0;
+  const snap = await getDocs(query(tasksCol, where('postCid', '==', cid)));
+  const hit = snap.docs.filter((d) => { const t = d.data() as Partial<Task>; return t.shootDate === before.date && (!t.postTitle || t.postTitle === before.title); });
+  await Promise.all(hit.map((d) => updateDoc(d.ref, { shootDate: after.date, postTitle: after.title })));
+  return hit.length;
 }

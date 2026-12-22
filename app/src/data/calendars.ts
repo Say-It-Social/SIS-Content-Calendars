@@ -1,5 +1,5 @@
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
   type DocumentData, type Timestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -222,6 +222,81 @@ export async function createCampaign(by: string, input: { client: string; title:
 
 export async function updateCampaign(by: string, cid: string, patch: Partial<Campaign>) {
   await updateDoc(doc(campaignsCol, cid), { ...patch, updatedBy: by, updatedAt: serverTimestamp() });
+}
+
+export const sameShoot = (a: Shoot, b: Shoot) => a.date === b.date && a.title === b.title;
+
+function cleanShoot(s: Shoot): Shoot {
+  const date = (s.date || '').trim();
+  const title = (s.title || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Pick the date of the shoot.');
+  if (!title) throw new Error('Say what the shoot is for, like "Attend Open House".');
+  return { date, title, what: (s.what || '').trim(), priority: s.priority === 'essential' ? 'essential' : 'optional' };
+}
+
+/**
+ * Changes a calendar's shoot days in one go: reads the list as it is now, so a shoot day someone else added
+ * a moment ago isn't lost. `change` gets the current list and returns the new one.
+ */
+async function changeShoots(by: string, cid: string, change: (list: Shoot[], c: Campaign) => Shoot[], extra: Partial<Campaign> = {}) {
+  await runTransaction(db, async (tx) => {
+    const ref = doc(campaignsCol, cid);
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('This calendar is no longer here.');
+    const c = asCampaign(snap.id, snap.data());
+    const shoots = change([...(c.shoots ?? [])], c);
+    tx.update(ref, { ...extra, shoots, updatedBy: by, updatedAt: serverTimestamp() });
+  });
+}
+
+/** Adds a shoot day. `onClientLink` sets whether this calendar's client link shows its shoot days. */
+export async function addShoot(by: string, cid: string, input: Shoot, onClientLink: boolean) {
+  const s = cleanShoot(input);
+  await changeShoots(by, cid, (list) => {
+    if (list.some((x) => sameShoot(x, s))) throw new Error('This calendar already has a shoot day with that date and name.');
+    return [...list, s];
+  }, { shootsOnClientLink: onClientLink });
+  await logActivity(by, `added a shoot day (${s.date})`, cid);
+  return s;
+}
+
+/** Saves changes to one shoot day, found by the date and name it had when it was opened. */
+export async function updateShoot(by: string, cid: string, before: Shoot, input: Shoot, onClientLink: boolean) {
+  const s = cleanShoot(input);
+  await changeShoots(by, cid, (list) => {
+    const i = list.findIndex((x) => sameShoot(x, before));
+    if (i < 0) throw new Error('This shoot day was changed or deleted a moment ago. Close it and open it again.');
+    if (list.some((x, j) => j !== i && sameShoot(x, s))) throw new Error('This calendar already has a shoot day with that date and name.');
+    list[i] = s;
+    return list;
+  }, { shootsOnClientLink: onClientLink });
+  await logActivity(by, `changed a shoot day (${s.date})`, cid);
+  return s;
+}
+
+export interface DeletedShoot { shoot: Shoot; index: number }
+
+/** Takes a shoot day off the calendar. Returns it with its place, so it can be put back. */
+export async function deleteShoot(by: string, cid: string, s: Shoot): Promise<DeletedShoot> {
+  let gone: DeletedShoot | null = null;
+  await changeShoots(by, cid, (list) => {
+    const i = list.findIndex((x) => sameShoot(x, s));
+    if (i < 0) throw new Error('This shoot day was already deleted.');
+    gone = { shoot: list[i]!, index: i };
+    return list.filter((_, j) => j !== i);
+  });
+  await logActivity(by, `deleted a shoot day (${s.date})`, cid);
+  return gone!;
+}
+
+/** Puts a deleted shoot day back where it was. */
+export async function restoreShoot(by: string, cid: string, d: DeletedShoot) {
+  await changeShoots(by, cid, (list) => {
+    if (list.some((x) => sameShoot(x, d.shoot))) return list;
+    const at = Math.min(d.index, list.length);
+    return [...list.slice(0, at), d.shoot, ...list.slice(at)];
+  });
+  await logActivity(by, `put back a shoot day (${d.shoot.date})`, cid);
 }
 
 /** Changes a calendar's name, type or month, and keeps the client-link copy in step. Post dates don't move. */
