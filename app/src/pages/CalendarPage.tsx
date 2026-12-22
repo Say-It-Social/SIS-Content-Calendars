@@ -302,7 +302,7 @@ export default function CalendarPage() {
       {shootNote && <div className="notice row between no-print" role="status"><span className="small">{shootNote}</span><button className="btn-link small" onClick={() => setShootNote('')}>Hide</button></div>}
       {deletedShoot && (
         <div className="notice row between no-print" role="status">
-          <span className="small">Deleted the shoot day “{deletedShoot.shoot.title}” on {shootDateText(deletedShoot.shoot.date)}.{campaign.publishedTo && campaign.shootsOnClientLink ? ' The client still sees it until you press Update client link.' : ''}</span>
+          <span className="small">Deleted the shoot day “{deletedShoot.shoot.title}” on {shootDateText(deletedShoot.shoot.date)}.{campaign.publishedTo && campaign.shootsOnClientLink ? ' If the client already saw it, it stays on their link until you press Update client link.' : ''}</span>
           <span className="row" style={{ gap: 6 }}>
             <button className="btn" disabled={busy === 'delete-shoot'} onClick={undoDeleteShoot}>Undo</button>
             <button className="btn-link small" onClick={() => setDeletedShoot(null)}>Hide</button>
@@ -329,7 +329,8 @@ export default function CalendarPage() {
           <select className="input" aria-label="Status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
           {members.length > 0 && <select className="input" aria-label="Assigned to" value={f.assignee} onChange={(e) => setF({ ...f, assignee: e.target.value })}><option value="">Everyone</option>{members.map((m) => <option key={m.email} value={m.email}>{m.name || m.email}</option>)}</select>}
           {canEdit && <button className="btn" onClick={() => setBulk(true)}>Paste rows</button>}
-          {canEdit && <button className="btn" onClick={() => setShootForm({})}>Add a shoot day</button>}
+          {/* Once a calendar has shoot days, this sits on the shoot days card instead, so the buttons stay on one line. */}
+          {canEdit && !campaign.shoots?.length && <button className="btn" onClick={() => setShootForm({})}>Add a shoot day</button>}
           {canEdit && <button className="btn" disabled={!!busy} onClick={() => setAddingExtra({})}>Add an extra post</button>}
           {canEdit && <button className="btn btn-primary" disabled={!!busy} onClick={() => void addOne()}>Add post</button>}
         </div>

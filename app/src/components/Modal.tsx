@@ -12,15 +12,19 @@ export default function Modal({ label, title, onClose, children, footer, wide }:
   label?: string; title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  // The latest onClose, so the set-up below runs once when the pop-up opens. Running it again on every
+  // change sent focus back to the first box while someone was typing in another one.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     document.addEventListener('keydown', key);
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
     if (!box.current?.contains(document.activeElement)) box.current?.focus();
     return () => { document.removeEventListener('keydown', key); document.body.style.overflow = overflow; before?.focus?.(); };
-  }, [onClose]);
+  }, []);
   return createPortal(
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} className={`modal-box${wide ? ' wide' : ''}`} role="dialog" aria-modal="true"
