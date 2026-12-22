@@ -5,7 +5,7 @@ import { useClients } from '../data/useCalendar';
 import { createClientLink } from '../data/calendars';
 import {
   deleteMonth, FIELD_GROUPS, fmtMonth, loadReport, readSharedReport, saveMonth, shareReport, unshareReport,
-  type ReportData, type SharedReport,
+  TYPED_NAME, type ReportData, type SharedReport, type Platform, type TypedPlatform,
 } from '../data/reports';
 import ReportView from '../components/ReportView';
 import Modal from '../components/Modal';
@@ -32,7 +32,8 @@ export default function ReportsPage() {
   const [copied, setCopied] = useState(false);
   const [tick, setTick] = useState(0);
   const [importing, setImporting] = useState(false);
-  const [typing, setTyping] = useState(false);
+  const [typing, setTyping] = useState<TypedPlatform | false>(false);
+  const [plat, setPlat] = useState<Platform>('all');
   const [note, setNote] = useState<{ cid: string; msg: string } | null>(null);
   const canEdit = member.role === 'admin' || member.role === 'member';
   const isAdmin = member.role === 'admin';
@@ -82,7 +83,7 @@ export default function ReportsPage() {
       {err && !edit && <div className="error" role="alert">{err}</div>}
       {note && note.cid === slug && <div className="notice row between" role="status"><span>{note.msg}</span><button className="btn-link small" onClick={() => setNote(null)}>Hide</button></div>}
 
-      {!slug && <div className="card stack"><p style={{ margin: 0 }}>Pick a client to see their report.</p>{canEdit && clients && <div><button className="btn btn-primary" onClick={() => setTyping(true)}>Type numbers</button></div>}</div>}
+      {!slug && <div className="card stack"><p style={{ margin: 0 }}>Pick a client to see their report.</p>{canEdit && clients && <div><button className="btn btn-primary" onClick={() => setTyping('ig')}>Type numbers</button></div>}</div>}
 
       {slug && client && (
         <section className="card stack">
@@ -120,12 +121,12 @@ export default function ReportsPage() {
       {slug && client && (data === null ? <p className="muted">Loading…</p> : (
         <>
           {Object.keys(data.months).length === 0 && (
-            <div className="card stack"><p style={{ margin: 0 }}>No numbers for {client.name} yet.</p>{canEdit && <div className="row"><button className="btn btn-primary" onClick={() => setTyping(true)}>Type numbers</button><button className="btn" onClick={() => setImporting(true)}>Import from Meta</button><button className="btn" onClick={() => openEdit(thisMonth())}>Add a month by hand</button></div>}</div>
+            <div className="card stack"><p style={{ margin: 0 }}>No numbers for {client.name} yet.</p>{canEdit && <div className="row"><button className="btn btn-primary" onClick={() => setTyping('ig')}>Type numbers</button><button className="btn" onClick={() => setImporting(true)}>Import from Meta</button><button className="btn" onClick={() => openEdit(thisMonth())}>Add a month by hand</button></div>}</div>
           )}
           {Object.keys(data.months).length > 0 && (
-            <ReportView data={data} actions={(cur) => canEdit && (
+            <ReportView data={data} platform={plat} onPlatform={setPlat} actions={(cur, plat) => canEdit && (
               <div className="row no-print" style={{ gap: 8 }}>
-                <button className="btn btn-primary" onClick={() => setTyping(true)}>Type numbers</button>
+                <button className="btn btn-primary" onClick={() => setTyping(plat === 'yt' ? 'yt' : 'ig')}>Type numbers</button>
                 <button className="btn" onClick={() => setImporting(true)}>Import from Meta</button>
                 <button className="btn" onClick={() => openEdit(cur)}>Edit {fmtMonth(cur)}</button>
                 <button className="btn" onClick={() => openEdit(thisMonth())}>Add a month</button>
@@ -144,11 +145,12 @@ export default function ReportsPage() {
       )}
 
       {typing && clients && (
-        <TypeNumbers me={me} clients={active} cid={client ? slug : ''} report={client ? data : null} onClose={() => setTyping(false)}
+        <TypeNumbers me={me} clients={active} cid={client ? slug : ''} report={client ? data : null} platform={typing} onClose={() => setTyping(false)}
           onSaved={(cid, month, p, count) => {
             setTyping(false);
+            setPlat(p === 'yt' ? 'yt' : 'all');
             const name = clients.find((c) => c.id === cid)?.name ?? '';
-            const msg = `Saved ${count} ${p === 'ig' ? 'Instagram' : 'Facebook'} number${count === 1 ? '' : 's'} for ${name}, ${fmtMonth(month)}.`;
+            const msg = `Saved ${count} ${TYPED_NAME[p]} number${count === 1 ? '' : 's'} for ${name}, ${fmtMonth(month)}.`;
             setNote({ cid, msg });
             if (cid !== slug) nav(`/reports/${cid}`); else setTick((t) => t + 1);
           }} />

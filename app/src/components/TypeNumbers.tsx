@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Modal from './Modal';
 import { toNum } from '../data/metaImport';
 import {
-  fmtMonth, loadReport, saveTyped, TYPED_FORMATS, typedChanges, typedFields,
+  DECIMAL_FIELDS, fmtMonth, loadReport, saveTyped, TYPED_FORMATS, TYPED_NAME, typedChanges, typedFields,
   type ReportData, type TypedPlatform,
 } from '../data/reports';
 import type { Client } from '../data/clients';
@@ -10,29 +10,35 @@ import '../pages/work.css';
 import './report.css';
 
 const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-const inr = (n: number) => n.toLocaleString('en-IN');
-const PLATFORM_NAME: Record<TypedPlatform, string> = { ig: 'Instagram', fb: 'Facebook' };
+const inr = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const PLATFORM_NAME = TYPED_NAME;
+const PLATFORMS: TypedPlatform[] = ['ig', 'fb', 'yt'];
+const unit = (k: string) => (k === 'yt_ctr' ? '%' : k === 'yt_watch_hours' ? ' hours' : '');
 
-/** What a box holds: empty, a number, or something that isn't a number. Takes 21,26,763 and short forms like 1.3 lakh or 87.3K. */
-function read(raw: string): number | null | 'bad' {
-  const t = raw.trim();
+/**
+ * What a box holds: empty, a number, or something that isn't a number. Takes 21,26,763 and short forms like 1.3 lakh or 87.3K.
+ * Watch time in hours and click-through rate keep two decimals (12.5 hours, 4.3%); every other number is whole.
+ */
+function read(raw: string, decimals = false): number | null | 'bad' {
+  const t = raw.trim().replace(/\s*%$/, '');
   if (!t) return null;
   if (!/[0-9०-९]/.test(t) || /-/.test(t)) return 'bad';
   const n = toNum(t.replace(/(\d)\s*([kKmM])$/, '$1 $2').replace(/(\d)\s*[lL]$/, '$1 lakh').replace(/(\d)\s*cr$/i, '$1 crore'));
-  return Number.isFinite(n) && n >= 0 ? Math.round(n) : 'bad';
+  if (!Number.isFinite(n) || n < 0) return 'bad';
+  return decimals ? Math.round(n * 100) / 100 : Math.round(n);
 }
 
 /**
  * Type a month's numbers for one client and one platform, straight from Business Suite's cards.
  * Only the boxes that are filled in are saved; the rest of the month stays as it is.
  */
-export default function TypeNumbers({ me, clients, cid: startCid, report, onClose, onSaved }: {
-  me: string; clients: Client[]; cid: string; report: ReportData | null;
+export default function TypeNumbers({ me, clients, cid: startCid, report, platform = 'ig', onClose, onSaved }: {
+  me: string; clients: Client[]; cid: string; report: ReportData | null; platform?: TypedPlatform;
   onClose: () => void; onSaved: (cid: string, month: string, p: TypedPlatform, count: number) => void;
 }) {
   const [cid, setCid] = useState(startCid);
   const [month, setMonth] = useState(lastMonth());
-  const [p, setP] = useState<TypedPlatform>('ig');
+  const [p, setP] = useState<TypedPlatform>(platform);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [data, setData] = useState<ReportData | null>(cid === startCid ? report : null);
   const [err, setErr] = useState('');
@@ -47,7 +53,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, onClos
 
   const groups = typedFields(p);
   const had = data?.months[month];
-  const parsed = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, read(v)])), [vals]);
+  const parsed = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, read(v, DECIMAL_FIELDS.has(k))])), [vals]);
   const bad = Object.entries(parsed).filter(([, v]) => v === 'bad').map(([k]) => k);
   const typed = Object.fromEntries(Object.entries(parsed).filter(([, v]) => typeof v === 'number')) as Record<string, number>;
   const changes = typedChanges(p, typed, had);
@@ -85,7 +91,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, onClos
           </label>
           <div className="field"><span>Platform</span>
             <div className="seg" role="group" aria-label="Platform">
-              {(['ig', 'fb'] as TypedPlatform[]).map((x) => <button key={x} type="button" aria-pressed={p === x} onClick={() => switchPlatform(x)}>{PLATFORM_NAME[x]}</button>)}
+              {PLATFORMS.map((x) => <button key={x} type="button" aria-pressed={p === x} onClick={() => switchPlatform(x)}>{PLATFORM_NAME[x]}</button>)}
             </div>
           </div>
         </div>
@@ -112,8 +118,8 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, onClos
                           onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
                         <span className="tn-now">
                           {v === 'bad' ? <span className="tn-err">Not a number</span>
-                            : typeof v === 'number' ? <strong className="tn-will">{v ? `Saves as ${inr(v)}` : now ? 'Clears it' : 'Saves as 0'}</strong>
-                              : now ? <>Now {inr(now)}</> : <>Empty now</>}
+                            : typeof v === 'number' ? <strong className="tn-will">{v ? `Saves as ${inr(v)}${unit(k)}` : now ? 'Clears it' : 'Saves as 0'}</strong>
+                              : now ? <>Now {inr(now)}{unit(k)}</> : <>Empty now</>}
                         </span>
                       </label>
                     );
@@ -129,9 +135,11 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, onClos
                   <thead><tr><th>Number</th><th>Now</th><th>After saving</th></tr></thead>
                   <tbody>{changed.map((k) => {
                     const fmt = TYPED_FORMATS.find(([f]) => f === k);
-                    const label = fmt ? `${fmt[1]}, Instagram and Facebook together` : `${PLATFORM_NAME[p]} ${(groups.flatMap((g) => g.fields).find(([f]) => f === k)?.[1] ?? k).toLowerCase()}`;
+                    const label = fmt ? `${fmt[1]}, Instagram and Facebook together`
+                      : k === 'posts_yt' ? 'YouTube posts, videos and Shorts together'
+                        : `${PLATFORM_NAME[p]} ${(groups.flatMap((g) => g.fields).find(([f]) => f === k)?.[1] ?? k).toLowerCase().replace('shorts', 'Shorts')}`;
                     const now = +(had?.[k] ?? 0) || 0;
-                    return <tr key={k} className="changed"><td>{label}</td><td>{now ? inr(now) : '—'}</td><td>{changes[k] ? inr(changes[k]!) : 'Cleared'}</td></tr>;
+                    return <tr key={k} className="changed"><td>{label}</td><td>{now ? `${inr(now)}${unit(k)}` : '—'}</td><td>{changes[k] ? `${inr(changes[k]!)}${unit(k)}` : 'Cleared'}</td></tr>;
                   })}</tbody>
                 </table>
               </section>

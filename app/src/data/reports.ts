@@ -19,7 +19,7 @@ export const FIELD_GROUPS: { title: string; fields: [string, string][] }[] = [
   { title: 'Instagram', fields: [['ig_views', 'Views'], ['ig_reach', 'Reach'], ['ig_interactions', 'Interactions'], ['ig_link_clicks', 'Link clicks'], ['ig_profile_visits', 'Profile visits'], ['ig_follows', 'New follows']] },
   { title: 'Facebook', fields: [['fb_views', 'Views'], ['fb_reach', 'Reach'], ['fb_interactions', 'Interactions'], ['fb_link_clicks', 'Link clicks'], ['fb_profile_visits', 'Profile visits'], ['fb_follows', 'New follows']] },
   { title: 'LinkedIn', fields: [['li_impressions', 'Impressions'], ['li_reactions', 'Reactions'], ['li_comments', 'Comments'], ['li_reposts', 'Reposts'], ['li_clicks', 'Clicks'], ['li_follows', 'New followers'], ['li_page_views', 'Page views'], ['li_unique_visitors', 'Unique visitors']] },
-  { title: 'YouTube', fields: [['yt_views', 'Views'], ['yt_watch_time', 'Watch time (mins)'], ['yt_subscribers', 'Subscribers gained'], ['yt_likes', 'Likes'], ['yt_comments', 'Comments'], ['yt_shorts_views', 'Shorts views']] },
+  { title: 'YouTube', fields: [['yt_views', 'Views'], ['yt_watch_hours', 'Watch time (hours)'], ['yt_subscribers', 'New subscribers'], ['yt_impressions', 'Impressions'], ['yt_ctr', 'Click-through rate (%)'], ['yt_likes', 'Likes'], ['yt_comments', 'Comments'], ['yt_shares', 'Shares'], ['yt_shorts_views', 'Shorts views']] },
   { title: 'X', fields: [['tw_impressions', 'Impressions'], ['tw_likes', 'Likes'], ['tw_retweets', 'Reposts'], ['tw_replies', 'Replies'], ['tw_clicks', 'Link clicks'], ['tw_follows', 'Followers gained']] },
   { title: 'Ads', fields: [['ad_spend', 'Spend (₹)'], ['ad_reach', 'Reach'], ['ad_results', 'Results'], ['ad_cpr', 'Cost per result (₹)']] },
   { title: 'Posts published', fields: [['posts_ig', 'Instagram'], ['posts_fb', 'Facebook'], ['posts_li', 'LinkedIn'], ['posts_yt', 'YouTube'], ['posts_tw', 'X']] },
@@ -107,10 +107,22 @@ export async function saveImported(by: string, cid: string, months: Record<strin
   await logActivity(by, 'imported Meta numbers into a report', `${cid} ${Object.keys(months).sort().join(', ')}${ads ? ' and ads' : ''}`);
 }
 
-/** The numbers the team types for one platform: Business Suite's monthly cards, posts and formats. */
-export type TypedPlatform = 'ig' | 'fb';
+/** The numbers the team types for one platform: Business Suite's or YouTube Studio's monthly numbers, posts and formats. */
+export type TypedPlatform = 'ig' | 'fb' | 'yt';
+export const TYPED_NAME: Record<TypedPlatform, string> = { ig: 'Instagram', fb: 'Facebook', yt: 'YouTube' };
 export const TYPED_FORMATS: [string, string][] = [['fmt_reels', 'Reels'], ['fmt_carousels', 'Carousels'], ['fmt_statics', 'Statics'], ['fmt_stories', 'Stories'], ['fmt_videos', 'Videos']];
-export const typedFields = (p: TypedPlatform): { title: string; hint?: string; fields: [string, string, string?][] }[] => [
+/** Numbers that keep their decimals: YouTube shows watch time in hours and click-through rate as a percentage. */
+export const DECIMAL_FIELDS = new Set(['yt_watch_hours', 'yt_ctr']);
+/** YouTube's uploads are typed as long videos and Shorts; their sum is the YouTube posts count the report uses. */
+export const YT_UPLOADS: [string, string][] = [['yt_videos_published', 'Videos published'], ['yt_shorts_published', 'Shorts published']];
+export const typedFields = (p: TypedPlatform): { title: string; hint?: string; fields: [string, string, string?][] }[] => p === 'yt' ? [
+  { title: 'From YouTube Studio', hint: 'Open Analytics in YouTube Studio, pick the whole month and copy each number.', fields: [
+    ['yt_views', 'Views'], ['yt_watch_hours', 'Watch time', 'hours'], ['yt_subscribers', 'New subscribers'],
+    ['yt_impressions', 'Impressions'], ['yt_ctr', 'Impressions click-through rate', '%'], ['yt_shorts_views', 'Shorts views'],
+  ] },
+  { title: 'Likes, comments and shares', hint: 'Advanced mode in Analytics shows these for the month.', fields: [['yt_likes', 'Likes'], ['yt_comments', 'Comments'], ['yt_shares', 'Shares']] },
+  { title: 'Uploads', fields: YT_UPLOADS },
+] : [
   { title: 'From the Insights cards', hint: 'Pick the whole month in Meta Business Suite Insights and copy each card’s number.', fields: [
     [`${p}_reach`, 'Reach', 'Viewers card'], [`${p}_views`, 'Views'], [`${p}_interactions`, 'Interactions'],
     [`${p}_link_clicks`, 'Link clicks'], [`${p}_profile_visits`, p === 'ig' ? 'Profile visits' : 'Page visits'], [`${p}_follows`, 'New follows'],
@@ -121,10 +133,15 @@ export const typedFields = (p: TypedPlatform): { title: string; hint?: string; f
 /**
  * Saves numbers typed for one platform and month. Only the numbers given change: a box left empty keeps
  * what is there now, and 0 clears a number. Each format's total is Instagram's plus Facebook's, the same
- * rule the Meta import uses, so the other platform keeps its share.
+ * rule the Meta import uses, so the other platform keeps its share. For YouTube, the posts count is
+ * videos plus Shorts, so typing one of them keeps the other.
  */
 export function typedChanges(p: TypedPlatform, typed: Record<string, number>, had: MonthData | undefined) {
   const out: Record<string, number> = { ...typed };
+  if (p === 'yt') {
+    if (YT_UPLOADS.some(([k]) => typed[k] != null)) out.posts_yt = YT_UPLOADS.reduce((s, [k]) => s + (typed[k] ?? num(had, k)), 0);
+    return out;
+  }
   for (const [fmt] of TYPED_FORMATS) {
     if (typed[`${fmt}_${p}`] == null) continue;
     const other = p === 'ig' ? 'fb' : 'ig';
@@ -138,6 +155,6 @@ export async function saveTyped(by: string, cid: string, month: string, p: Typed
   const fields = typedChanges(p, typed, had);
   if (!Object.keys(fields).length) throw new Error('Type at least one number.');
   await setDoc(doc(db, 'reports', cid, 'months', month), fields, { merge: true });
-  await logActivity(by, `typed ${p === 'ig' ? 'Instagram' : 'Facebook'} report numbers`, `${cid} ${month}`);
+  await logActivity(by, `typed ${TYPED_NAME[p]} report numbers`, `${cid} ${month}`);
   return fields;
 }

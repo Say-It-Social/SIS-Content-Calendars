@@ -33,7 +33,18 @@ function kpisFor(p: Platform, d: MonthData, prev: MonthData | null, series: Mont
   }
   const one = (k: string, label: string): Kpi => ({ label, value: fmtNum(num(d, k)), n: num(d, k), fmt: fmtNum, ch: change(num(d, k), prev ? num(prev, k) : null), spark: line((m) => num(m, k)) });
   if (p === 'li') return [one('li_impressions', 'Impressions'), one('li_reactions', 'Reactions'), one('li_comments', 'Comments'), one('li_reposts', 'Reposts'), one('li_clicks', 'Clicks'), one('li_follows', 'New followers'), one('li_page_views', 'Page views'), one('li_unique_visitors', 'Unique visitors')];
-  if (p === 'yt') return [one('yt_views', 'Views'), one('yt_watch_time', 'Watch time (mins)'), one('yt_subscribers', 'Subscribers gained'), one('yt_likes', 'Likes'), one('yt_comments', 'Comments'), one('yt_shorts_views', 'Shorts views')];
+  if (p === 'yt') {
+    const hours = (n: number) => (n >= 1000 ? fmtNum(n) : `${n.toLocaleString('en-IN', { maximumFractionDigits: 1 })}`);
+    const ctr = (n: number) => `${n.toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`;
+    const withFmt = (k: string, label: string, f: (n: number) => string, hint?: string): Kpi => ({ ...one(k, label), value: num(d, k) ? f(num(d, k)) : '—', fmt: f, ...(hint ? { hint } : {}) });
+    const vids = num(d, 'yt_videos_published'), shorts = num(d, 'yt_shorts_published');
+    return [
+      one('yt_views', 'Views'), withFmt('yt_watch_hours', 'Watch time (hours)', hours), one('yt_subscribers', 'New subscribers'),
+      one('yt_impressions', 'Impressions'), withFmt('yt_ctr', 'Click-through rate', ctr, 'Impressions that became views'),
+      one('yt_likes', 'Likes'), one('yt_comments', 'Comments'), one('yt_shares', 'Shares'), one('yt_shorts_views', 'Shorts views'),
+      { ...one('posts_yt', 'Uploads'), ...(vids || shorts ? { hint: `Videos ${vids} · Shorts ${shorts}` } : {}) },
+    ];
+  }
   return [one('tw_impressions', 'Impressions'), one('tw_likes', 'Likes'), one('tw_retweets', 'Reposts'), one('tw_replies', 'Replies'), one('tw_clicks', 'Link clicks'), one('tw_follows', 'Followers gained')];
 }
 
@@ -146,10 +157,13 @@ function Bars({ rows, total }: { rows: { label: string; v: number; color: string
 }
 
 /** The report itself. The team sees it on Reports, and the client sees the same view on their link. */
-export default function ReportView({ data, actions }: { data: ReportData; actions?: (month: string) => React.ReactNode }) {
+/** The platform tab can be kept by the page (platform and onPlatform), so it stays put when the report reloads after a save. */
+export default function ReportView({ data, actions, platform, onPlatform }: { data: ReportData; actions?: (month: string, platform: Platform) => React.ReactNode; platform?: Platform; onPlatform?: (p: Platform) => void }) {
   const keys = useMemo(() => Object.keys(data.months).sort(), [data.months]);
   const [active, setActive] = useState<string | null>(null);
-  const [plat, setPlat] = useState<Platform>('all');
+  const [ownPlat, setOwnPlat] = useState<Platform>('all');
+  const plat = platform ?? ownPlat;
+  const setPlat = (p: Platform) => { setOwnPlat(p); onPlatform?.(p); };
   const cur = active && data.months[active] ? active : keys[keys.length - 1];
   if (!cur) return <div className="card"><p style={{ margin: 0 }}>No numbers yet.</p></div>;
   const d = data.months[cur]!;
@@ -164,7 +178,7 @@ export default function ReportView({ data, actions }: { data: ReportData; action
     <div className="stack rp">
       <div className="row between">
         <p className="muted" style={{ margin: 0 }}>{fmtMonth(keys[0]!)} to {fmtMonth(keys[keys.length - 1]!)} · {keys.length} month{keys.length === 1 ? '' : 's'}</p>
-        {actions?.(cur)}
+        {actions?.(cur, plat)}
       </div>
       <div className="tabs no-print" role="tablist" aria-label="Month">
         {[...keys].reverse().map((k) => <button key={k} role="tab" aria-selected={k === cur} onClick={() => setActive(k)}>{fmtMonth(k)}</button>)}
