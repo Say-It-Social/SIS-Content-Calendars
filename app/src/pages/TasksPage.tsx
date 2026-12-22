@@ -12,6 +12,7 @@ import { DueChip, PriorityBadge, StagePill, taskTone } from '../components/TaskB
 import type { Member } from '../data/members';
 import Modal from '../components/Modal';
 import TaskForm from '../components/TaskForm';
+import TaskSource from '../components/TaskSource';
 import './calendar.css';
 import './work.css';
 
@@ -210,7 +211,7 @@ export default function TasksPage() {
         </div>
 
         {(sel || mode === 'new') && (
-          <Modal title={mode === 'new' ? 'New task' : mode === 'edit' ? 'Edit task' : sel?.title || 'Untitled task'} onClose={close}>
+          <Modal title={mode === 'new' ? 'New task' : mode === 'edit' ? 'Edit task' : sel?.title || 'Untitled task'} onClose={close} wide={mode === 'view' && !!sel?.postCid}>
           {err && <div className="error" role="alert" style={{ marginBottom: 8 }}>{err}</div>}
           {mode === 'new' ? (
             <TaskForm initial={blank(myEmail)} opts={opts} people={people} onCancel={close}
@@ -283,6 +284,7 @@ function TaskView({ task, canEdit, members, clientName, clientSlug, onEdit, onMo
         </label>
       ) : <div><div className="sec-label">Status</div><StagePill status={task.status} /></div>}
       {task.desc && <div><div className="sec-label">Details</div><div className="prose">{task.desc}</div></div>}
+      <TaskSource task={task} members={members} />
       <div>
         <div className="sec-label">Notes</div>
         <div className="notes">

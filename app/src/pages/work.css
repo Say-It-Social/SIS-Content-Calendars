@@ -206,3 +206,7 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .prio.prio-high { background: var(--p-high-tint); color: var(--p-high-ink); box-shadow: inset 0 0 0 1px var(--p-high); }
 .prio.prio-medium { background: var(--p-medium-tint); color: var(--p-medium-ink); }
 .prio.prio-low { background: var(--p-low-tint); color: var(--p-low-ink); }
+
+/* On a task made from the calendar: the post or shoot day it came from, read live */
+.task-source { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.task-source > .sec-label { margin-bottom: 10px; }
