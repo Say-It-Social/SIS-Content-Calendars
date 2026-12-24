@@ -121,16 +121,19 @@ export function clientOptions(clients: Client[], prospects: Prospect[]): ClientO
 }
 
 /** A prospect that later became a client is shown as that client, without changing the saved task. */
-export function clientOf(id: string, clients: Client[], prospects: Prospect[]): { key: string; name: string; color?: string } | null {
+export function clientOf(id: string, clients: Client[], prospects: Prospect[]): { key: string; name: string; color?: string; logo?: string | null; prospect?: boolean } | null {
   if (!id) return null;
   if (id === GENERAL) return { key: GENERAL, name: 'Agency' };
   const direct = clients.find((c) => c.id === id);
-  if (direct) return { key: direct.id, name: direct.name, color: direct.color };
+  if (direct) return { key: direct.id, name: direct.name, color: direct.color, logo: direct.logo };
   if (id.startsWith('prospect-')) {
     const became = clients.find((c) => c.id === id.slice(9));
-    if (became) return { key: became.id, name: became.name, color: became.color };
+    if (became) return { key: became.id, name: became.name, color: became.color, logo: became.logo };
     const p = prospects.find((x) => x.id === id);
-    if (p) return { key: p.id, name: p.name };
+    if (p) return { key: p.id, name: p.name, prospect: true };
+    // Prospect names are saved in their ids (prospect-dazze-eyewear), so show the words while the list loads.
+    const words = id.slice(9).replace(/-prospect$/, '').split('-').filter(Boolean);
+    if (words.length) return { key: id, name: words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' '), prospect: true };
   }
   return { key: id, name: id };
 }

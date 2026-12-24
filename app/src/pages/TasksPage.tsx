@@ -8,7 +8,7 @@ import {
   watchProspects, watchTasks, type Prospect, type Task, type TaskInput, type TaskStatus,
 } from '../data/tasks';
 import { fmtDay, fmtWhen, initials, personName, sameEmail } from '../data/people';
-import { DueChip, PriorityBadge, StagePill, taskTone } from '../components/TaskBadges';
+import { DueChip, PriorityBadge, StagePill, TaskClient, taskTone, type TaskClientInfo } from '../components/TaskBadges';
 import type { Member } from '../data/members';
 import Modal from '../components/Modal';
 import TaskForm from '../components/TaskForm';
@@ -69,12 +69,22 @@ export default function TasksPage() {
     open: (t) => t.status !== 'done', overdue: (t) => isOverdue(t, today), today: (t) => isDueToday(t, today),
     week: (t) => isDueThisWeek(t, today), donemonth: (t) => isDoneInMonth(t, ym),
   };
-  const shown = pool.filter((t) =>
-    (!quick || view === 'board' && quick === 'open' || quickTest[quick](t)) &&
-    (!f.client || clientKey(t.client, cl, prospects) === f.client) &&
+  const notClient = pool.filter((t) =>
+    (!quick || view === 'board' && quick === 'open' && (t.status !== 'done' || isDoneInMonth(t, ym)) || quickTest[quick](t)) &&
     (!f.person || assigneesOf(t).some((e) => sameEmail(e, f.person))) &&
     (!f.priority || t.priority === f.priority) &&
     (!f.q || `${t.title} ${t.desc}`.toLowerCase().includes(f.q.toLowerCase())));
+  const NONE = '__none';
+  const shown = notClient.filter((t) => !f.client || (f.client === NONE ? !t.client : clientKey(t.client, cl, prospects) === f.client));
+  // One button per client that has tasks in view, busiest first, so a client's work is one tap away.
+  const chipMap = new Map<string, { info: TaskClientInfo | null; n: number }>();
+  for (const t of notClient) {
+    const info = clientOf(t.client, cl, prospects);
+    const k = info?.key ?? NONE;
+    const e = chipMap.get(k); if (e) e.n++; else chipMap.set(k, { info, n: 1 });
+  }
+  const clientChips = [...chipMap.entries()].sort((a, b) => b[1].n - a[1].n || (a[1].info?.name ?? '~').localeCompare(b[1].info?.name ?? '~'));
+  const pickClient = (k: string) => { setF({ ...f, client: k }); setParams(k && k !== NONE ? { client: k } : {}); };
   const sorted = [...shown].sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || (a.due || '9999').localeCompare(b.due || '9999'));
   const sel = (tasks ?? []).find((t) => t.id === selected) ?? null;
 
@@ -103,10 +113,9 @@ export default function TasksPage() {
     return (
       <button key={t.id} className={`board-card task-card ${taskTone(t, today)}`} aria-pressed={selected === t.id} onClick={() => open(t.id)}
         draggable={draggable && canEdit} onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; }}>
-        <span className="row" style={{ gap: 6 }}><PriorityBadge priority={t.priority} quiet={done} /></span>
+        <span className="row between task-card-top"><TaskClient client={c} /><PriorityBadge priority={t.priority} quiet={done} /></span>
         <span className="t">{t.title || 'Untitled task'}</span>
         <span className="row small" style={{ flexWrap: 'wrap' }}>
-          {c && <span className="tag">{c.name}</span>}
           {t.recurring && <span className="tag">Repeats daily</span>}
           {t.postCid && <span className="tag">{t.shootDate ? 'Shoot day' : 'Calendar post'}</span>}
         </span>
@@ -144,9 +153,20 @@ export default function TasksPage() {
       {view !== 'month' && (
         <>
           <button className="btn mobile-only mobile-full" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>{showFilters ? 'Hide filters' : 'Filter'}</button>
+          {clientChips.length > 1 || f.client ? (
+            <div className="client-chips" role="group" aria-label="Show one client's tasks">
+              <button className="client-chip all" aria-pressed={!f.client} onClick={() => pickClient('')}>All clients <b>{notClient.length}</b></button>
+              {clientChips.map(([k, { info, n }]) => (
+                <button key={k} className="client-chip" aria-pressed={f.client === k} onClick={() => pickClient(f.client === k ? '' : k)}>
+                  <TaskClient client={info} size={20} /><b>{n}</b>
+                </button>
+              ))}
+              {f.client && !clientChips.some(([k]) => k === f.client) && <span className="small muted">No tasks for this client here.</span>}
+            </div>
+          ) : null}
           <div className={`filters${showFilters ? ' open' : ''}`}>
-            <select className="input" aria-label="Client" value={f.client} onChange={(e) => { setF({ ...f, client: e.target.value }); setParams(e.target.value ? { client: e.target.value } : {}); }}>
-              <option value="">All clients</option><option value={GENERAL}>Agency</option>
+            <select className="input" aria-label="Client" value={f.client} onChange={(e) => pickClient(e.target.value)}>
+              <option value="">All clients</option><option value={GENERAL}>Agency</option><option value={NONE}>No client</option>
               {opts.map((o) => <option key={o.id} value={o.id}>{o.name}{o.prospect ? ' (new)' : ''}</option>)}
             </select>
             <select className="input" aria-label="Person" value={f.person} onChange={(e) => setF({ ...f, person: e.target.value })}>
@@ -192,7 +212,7 @@ export default function TasksPage() {
                       return (
                         <tr key={t.id} className={`pick task-row ${taskTone(t, today)}`} aria-selected={selected === t.id} onClick={() => open(t.id)}>
                           <td style={{ fontWeight: 600 }}><button className="btn-link" style={{ fontWeight: 600, textAlign: 'left' }} onClick={(e) => { e.stopPropagation(); open(t.id); }}>{t.title || 'Untitled task'}</button>{t.recurring && <span className="small muted"> · repeats</span>}</td>
-                          <td data-label="Client">{clientOf(t.client, cl, prospects)?.name ?? '—'}</td>
+                          <td data-label="Client"><TaskClient client={clientOf(t.client, cl, prospects)} /></td>
                           <td data-label="Who">{assigneesOf(t).map((e) => personName(e, members)).join(', ') || '—'}</td>
                           <td data-label="Due">{t.status === 'done' ? <span className="due">{t.due ? fmtDay(t.due) : '—'}</span> : <DueChip task={t} today={today} short />}</td>
                           <td data-label="Priority"><PriorityBadge priority={t.priority} quiet={t.status === 'done'} /></td>
@@ -225,7 +245,7 @@ export default function TasksPage() {
                 onAddClient={(name) => addProspect(myEmail, name, opts.flatMap((o) => [o.id, o.name]))}
                 onSave={async (input) => { const ok = await run(() => updateTask(myEmail, sel, input), (d) => `Saved.${nextNote(d)}`); if (ok) setMode('view'); }} />
             ) : (
-              <TaskView task={sel} canEdit={canEdit} members={members} clientName={clientOf(sel.client, cl, prospects)?.name} clientSlug={clientOf(sel.client, cl, prospects)?.key}
+              <TaskView task={sel} canEdit={canEdit} members={members} client={clientOf(sel.client, cl, prospects)} clientSlug={clientOf(sel.client, cl, prospects)?.key}
                 onEdit={() => setMode('edit')} onMove={(s) => move(sel, s)}
                 onNote={(text) => run(() => addNote(myEmail, sel.id, text))}
                 onDelete={async () => { const ok = await run(() => deleteTask(sel.id), () => 'Task deleted.'); if (ok) close(); }} />
@@ -244,8 +264,8 @@ function Who({ emails, members }: { emails: string[]; members: Member[] }) {
   return <span className="who" title={names.join(', ')} aria-label={names.join(', ')}>{names.slice(0, 3).map((n, i) => <span key={i} className="av">{initials(n)}</span>)}{names.length > 3 && <span className="av">+{names.length - 3}</span>}</span>;
 }
 
-function TaskView({ task, canEdit, members, clientName, clientSlug, onEdit, onMove, onNote, onDelete }: {
-  task: Task; canEdit: boolean; members: Member[]; clientName?: string; clientSlug?: string; onEdit: () => void;
+function TaskView({ task, canEdit, members, client, clientSlug, onEdit, onMove, onNote, onDelete }: {
+  task: Task; canEdit: boolean; members: Member[]; client: TaskClientInfo | null; clientSlug?: string; onEdit: () => void;
   onMove: (s: TaskStatus) => void; onNote: (text: string) => Promise<boolean>; onDelete: () => void;
 }) {
   const [note, setNote] = useState('');
@@ -263,7 +283,7 @@ function TaskView({ task, canEdit, members, clientName, clientSlug, onEdit, onMo
   return (
     <div className="panel">
       <dl className="form-grid" style={{ margin: 0 }}>
-        <div><dt className="sec-label">Client</dt><dd style={{ margin: 0 }}>{clientName ?? 'None'}</dd></div>
+        <div><dt className="sec-label">Client</dt><dd style={{ margin: 0 }}><TaskClient client={client} size={24} /></dd></div>
         <div><dt className="sec-label">Due</dt><dd style={{ margin: 0 }}>{task.status === 'done' ? (task.due ? fmtDay(task.due) : 'No date') : <DueChip task={task} />}</dd></div>
         <div><dt className="sec-label">Priority</dt><dd style={{ margin: 0 }}><PriorityBadge priority={task.priority} /></dd></div>
         <div><dt className="sec-label">Who</dt><dd style={{ margin: 0 }}>{assigneesOf(task).map((e) => personName(e, members)).join(', ') || 'No one yet'}</dd></div>

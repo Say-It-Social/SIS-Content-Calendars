@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useClients, useMembers } from '../data/useCalendar';
 import { formatLabel, platformLabel } from '../data/calendars';
-import { addDays, assigneesOf, todayStr } from '../data/tasks';
+import { addDays, assigneesOf, clientOf, todayStr, watchProspects, type Prospect } from '../data/tasks';
 import { needsApproval, toMake, useDayPlan, type DayItem, type DayShoot } from '../data/today';
 import { fmtDay, initials, personName } from '../data/people';
 import type { Member } from '../data/members';
 import StatusPill from './StatusPill';
 import ClientMark from './ClientMark';
-import { DueChip, PriorityBadge, StagePill, taskTone } from './TaskBadges';
+import { DueChip, PriorityBadge, StagePill, TaskClient, taskTone } from './TaskBadges';
 import '../pages/work.css';
 import '../pages/today.css';
 
@@ -111,6 +111,8 @@ export default function TodayView() {
   const { clients } = useClients();
   const members = useMembers();
   const plan = useDayPlan(clients, day, ahead);
+  const [prospects, setProspects] = useState<Prospect[]>([]);
+  useEffect(() => watchProspects(setProspects, () => setProspects([])), []);
 
   const mine = (d: DayItem) => !who || d.people.includes(who);
   const today = useMemo(() => plan.today.filter(mine), [plan.today, who]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -214,7 +216,8 @@ export default function TodayView() {
           {tasks.length ? (
             <div className="td-tasks">
               {tasks.map((t) => (
-                <Link key={t.id} to="/tasks" className={`td-task ${taskTone(t, day)}`}>
+                <Link key={t.id} to={`/tasks?task=${encodeURIComponent(t.id)}`} className={`td-task ${taskTone(t, day)}`}>
+                  <TaskClient client={clientOf(t.client, clients ?? [], prospects)} size={20} />
                   <span className="td-title">{t.title}</span>
                   <span className="row" style={{ gap: 6 }}><PriorityBadge priority={t.priority} quiet={t.priority === 'medium' || t.priority === 'low'} /><StagePill status={t.status} /><DueChip task={t} today={day} short /></span>
                   <People emails={assigneesOf(t)} members={members} />
