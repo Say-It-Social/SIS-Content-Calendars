@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import { useClient } from '../data/useCalendar';
 import {
-  addAsset, deleteAsset, inkOn, isWebAddress, MAX_FILE_KB, normalHex, normalUrl, prepareImage, readAssetFile, saveGuidelines, updateAsset, GUIDE_FIELDS, hasGuidelines,
-  watchAssets, watchNotes, type Asset, type AssetInput, type AssetKind, type BrandNotes, type GuideKey, type PreparedFile,
+  addAsset, deleteAsset, inkOn, isWebAddress, MAX_FILE_KB, normalHex, normalUrl, prepareImage, readAssetFile, saveNotes, updateAsset, addGuide, updateGuide, preparePdf, readGuide, MAX_PDF_MB,
+  watchAssets, watchNotes, type Asset, type AssetInput, type AssetKind, type BrandNotes, type PreparedFile, type PreparedPdf,
 } from '../data/brandKit';
 import ClientMark from '../components/ClientMark';
 import Modal from '../components/Modal';
@@ -13,6 +13,7 @@ import './calendar.css';
 import './brandkit.css';
 
 const KINDS: Record<AssetKind, { title: string; one: string; add: string; empty: string }> = {
+  guide: { title: 'Brand guidelines', one: 'guidelines file', add: 'Upload guidelines', empty: 'No guidelines yet. Upload the brand guidelines PDF, or add a Drive link if it\'s very large.' },
   logo: { title: 'Logos', one: 'logo', add: 'Add a logo', empty: 'No logo files yet. Add the main logo and any white, dark or icon versions.' },
   color: { title: 'Brand colours', one: 'colour', add: 'Add a colour', empty: 'No colours yet. Add each brand colour with its code.' },
   font: { title: 'Fonts', one: 'font', add: 'Add a font', empty: 'No fonts yet. Add the font names and where to download them.' },
@@ -38,6 +39,19 @@ async function download(client: string, a: Asset) {
   document.body.appendChild(el); el.click(); el.remove();
 }
 
+/** Opens a guidelines PDF in a new tab, or saves it. The tab is opened first so the browser doesn't block it. */
+async function openPdf(client: string, a: Asset, how: 'open' | 'download') {
+  const tab = how === 'open' ? window.open('', '_blank') : null;
+  try {
+    const url = URL.createObjectURL(await readGuide(client, a));
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
+    if (tab) { tab.location.href = url; return; }
+    const el = document.createElement('a');
+    el.href = url; el.download = a.file?.name || `${a.label}.pdf`;
+    document.body.appendChild(el); el.click(); el.remove();
+  } catch (e) { tab?.close(); throw e; }
+}
+
 function useCopy(): [string, (key: string, text: string) => void] {
   const [done, setDone] = useState('');
   const t = useRef<number>(0);
@@ -55,7 +69,7 @@ export default function BrandKitPage() {
   const [big, setBig] = useState<Asset | null>(null);
   const [bg, setBg] = useState<'auto' | 'light' | 'dark' | 'check'>('auto');
   const [copied, copy] = useCopy();
-  const [editGuide, setEditGuide] = useState(false);
+  const [editNotes, setEditNotes] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
   useEffect(() => watchAssets(slug, setAssets, (e) => setErr(e.message)), [slug]);
   useEffect(() => watchNotes(slug, setNotes), [slug]);
@@ -93,19 +107,22 @@ export default function BrandKitPage() {
       {err && !form && <div className="error" role="alert">{err}</div>}
 
       <section className="card stack kit-guide">
-        <div className="row between kit-head">
-          <h2 style={{ fontSize: 18 }}>Brand guidelines</h2>
-          {canEdit && <button className="btn btn-sm" onClick={() => setEditGuide(true)}>{hasGuidelines(notes) ? 'Edit guidelines' : 'Add guidelines'}</button>}
-        </div>
-        {notes?.fileUrl && <p className="small" style={{ margin: 0 }}><a href={notes.fileUrl} target="_blank" rel="noreferrer">Open the full guidelines document on {host(notes.fileUrl)} <Icon name="external" size={13} /></a></p>}
-        {hasGuidelines(notes) ? (
-          <div className="kit-guide-grid">
-            {GUIDE_FIELDS.filter((f) => notes?.sections?.[f.key]?.trim()).map((f) => (
-              <div key={f.key} className="kit-guide-item"><div className="sec-label">{f.title}</div><div className="kit-notes">{notes!.sections![f.key]}</div></div>
-            ))}
-            {notes?.text?.trim() && <div className="kit-guide-item"><div className="sec-label">Other notes</div><div className="kit-notes">{notes.text}</div></div>}
+        {head('guide')}
+        {of('guide').length ? of('guide').map((a) => (
+          <div key={a.id} className="kit-row">
+            <div className="kit-pdf" aria-hidden="true">{a.file ? 'PDF' : <Icon name="external" size={20} />}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="row between" style={{ gap: 6 }}><strong>{a.label}</strong>{editBtn(a)}</div>
+              <div className="small muted">{[a.file ? `PDF · ${kb(a.file.size)}` : `Link on ${host(a.value)}`, a.note].filter(Boolean).join(' · ')}</div>
+              <div className="row" style={{ gap: 14 }}>
+                {a.file ? <>
+                  <button className="btn-link small" disabled={busy === 'open' + a.id} onClick={() => void run('open' + a.id, () => openPdf(slug, a, 'open'))}>{busy === 'open' + a.id ? 'Opening…' : 'Open'}</button>
+                  <button className="btn-link small" disabled={busy === 'dl' + a.id} onClick={() => void run('dl' + a.id, () => openPdf(slug, a, 'download'))}>{busy === 'dl' + a.id ? 'Getting it…' : 'Download'}</button>
+                </> : <a className="small" href={a.value} target="_blank" rel="noreferrer">Open on {host(a.value)} <Icon name="external" size={13} /></a>}
+              </div>
+            </div>
           </div>
-        ) : <p className="small muted" style={{ margin: 0 }}>No guidelines yet. Add the brand's story, audience, tone of voice, do's and don'ts, logo and colour rules, photo style, captions and contacts.</p>}
+        )) : empty('guide')}
       </section>
 
       <section className="card stack">
@@ -205,8 +222,24 @@ export default function BrandKitPage() {
         ) : empty('creative')}
       </section>
 
-      {editGuide && <GuidelinesForm client={slug} me={me} notes={notes ?? null} onClose={() => setEditGuide(false)} />}
-      {form && <AssetForm client={slug} me={me} initial={form} onClose={() => { setForm(null); setErr(''); }} />}
+      {(notes?.text || canEdit) && (
+        <section className="card stack">
+          <div className="row between kit-head">
+            <h2 style={{ fontSize: 18 }}>Notes</h2>
+            {canEdit && editNotes === null && <button className="btn btn-sm" onClick={() => setEditNotes(notes?.text ?? '')}>{notes?.text ? 'Edit notes' : 'Add notes'}</button>}
+          </div>
+          {editNotes !== null ? (
+            <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); void run('notes', async () => { await saveNotes(me, slug, editNotes); setEditNotes(null); }); }}>
+              <textarea className="input kit-notes-input" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} autoFocus aria-label="Notes" placeholder="Anything the team should know that isn't in the guidelines" />
+              <div className="row"><button className="btn btn-primary" disabled={busy === 'notes'}>{busy === 'notes' ? 'Saving…' : 'Save notes'}</button><button type="button" className="btn" onClick={() => setEditNotes(null)}>Cancel</button></div>
+            </form>
+          ) : notes?.text ? <div className="kit-notes">{notes.text}</div>
+            : <p className="small muted" style={{ margin: 0 }}>Anything the team should know that isn't in the guidelines.</p>}
+        </section>
+      )}
+
+      {form && form.input.kind === 'guide' && <GuideForm client={slug} me={me} initial={form} onClose={() => { setForm(null); setErr(''); }} />}
+      {form && form.input.kind !== 'guide' && <AssetForm client={slug} me={me} initial={form} onClose={() => { setForm(null); setErr(''); }} />}
       {big && <BigView client={slug} asset={big} bg={big.kind === 'logo' ? logoBg(big, bg) : 'light'} onClose={() => setBig(null)} />}
     </>
   );
@@ -232,7 +265,7 @@ function AssetForm({ client, me, initial, onClose }: { client: string; me: strin
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
-  const k = d.kind;
+  const k = d.kind as Exclude<AssetKind, 'guide'>;
   const editing = !!initial.id;
   const hasPic = k === 'logo' || k === 'creative';
   const set = (key: keyof AssetInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setD({ ...d, [key]: e.target.value });
@@ -327,33 +360,65 @@ function AssetForm({ client, me, initial, onClose }: { client: string; me: strin
   );
 }
 
-function GuidelinesForm({ client, me, notes, onClose }: { client: string; me: string; notes: BrandNotes | null; onClose: () => void }) {
-  const [sections, setSections] = useState<Partial<Record<GuideKey, string>>>({ ...(notes?.sections ?? {}) });
-  const [text, setText] = useState(notes?.text ?? '');
-  const [fileUrl, setFileUrl] = useState(notes?.fileUrl ?? '');
+
+function GuideForm({ client, me, initial, onClose }: { client: string; me: string; initial: { id?: string; input: AssetInput; asset?: Asset }; onClose: () => void }) {
+  const [d, setD] = useState<AssetInput>(initial.input);
+  const [pdf, setPdf] = useState<PreparedPdf | null>(null);
   const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setErr(''); setBusy(true);
-    try { await saveGuidelines(me, client, { sections, text, fileUrl }); onClose(); } catch (e) { setErr((e as Error).message); setBusy(false); }
+  const [busy, setBusy] = useState('');
+  const [progress, setProgress] = useState('');
+  const [confirmDel, setConfirmDel] = useState(false);
+  const old = initial.asset;
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setErr(''); setBusy('file');
+    try { const p = await preparePdf(f); setPdf(p); if (!d.label) setD((x) => ({ ...x, label: f.name.replace(/\.pdf$/i, '') })); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
   };
+  const save = async () => {
+    setErr(''); setBusy('save');
+    const onProgress = (done: number, all: number) => setProgress(all > 1 ? `Uploading part ${done} of ${all}…` : 'Uploading…');
+    try {
+      const input = { ...d, value: normalUrl(d.value) };
+      if (old) await updateGuide(me, client, old, input, pdf, onProgress); else await addGuide(me, client, input, pdf, onProgress);
+      onClose();
+    } catch (e) { setErr((e as Error).message); setBusy(''); setProgress(''); }
+  };
+  const fileName = pdf?.meta.name ?? old?.file?.name;
   return (
-    <Modal title="Brand guidelines" wide onClose={onClose}
-      footer={<><button className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save guidelines'}</button><button className="btn" onClick={onClose}>Cancel</button><span className="small muted">Fill in only what you know. Empty headings stay hidden.</span></>}>
-      <div className="stack" style={{ gap: 14 }}>
+    <Modal title={old ? 'Edit guidelines' : 'Upload brand guidelines'} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {err && <div className="error" role="alert">{err}</div>}
-        <label className="field"><span>Link to the full guidelines document (optional)</span>
-          <input className="input" inputMode="url" value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} placeholder="drive.google.com/…" /></label>
-        <div className="kit-guide-form">
-          {GUIDE_FIELDS.map((f, i) => (
-            <label key={f.key} className="field"><span>{f.title}</span>
-              <textarea className="input kit-guide-input" value={sections[f.key] ?? ''} autoFocus={i === 0}
-                onChange={(e) => setSections((x) => ({ ...x, [f.key]: e.target.value }))} placeholder={f.hint} /></label>
-          ))}
-          <label className="field"><span>Other notes</span>
-            <textarea className="input kit-guide-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Anything else the team should know" /></label>
+        <div className="field">
+          <span>Guidelines PDF</span>
+          <div className="row" style={{ gap: 12 }}>
+            {fileName && <span className="kit-pdf-name"><span className="kit-pdf small-pdf" aria-hidden="true">PDF</span>{fileName} · {kb(pdf?.meta.size ?? old!.file!.size)}</span>}
+            <label className="btn" style={{ cursor: 'pointer' }}>{busy === 'file' ? 'Reading…' : fileName ? 'Choose another PDF' : 'Choose the PDF'}
+              <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+          </div>
+          <span className="small muted" style={{ fontWeight: 400 }}>PDFs up to {MAX_PDF_MB} MB. For a bigger file, keep it in Drive and paste the link below instead.</span>
         </div>
-      </div>
+        <div className="grid-2">
+          <label className="field"><span>Name</span><input className="input" value={d.label} onChange={(e) => setD({ ...d, label: e.target.value })} placeholder="Brand guidelines 2026" /></label>
+          <label className="field"><span>{fileName ? 'Drive link too (optional)' : 'Or a link to it'}</span><input className="input" inputMode="url" value={d.value} onChange={(e) => setD({ ...d, value: e.target.value })} placeholder="drive.google.com/…" /></label>
+        </div>
+        <label className="field"><span>Note (optional)</span><input className="input" value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} placeholder="From the client, updated Nov 2026" /></label>
+        <div className="row"><button className="btn btn-primary" disabled={!!busy}>{busy === 'save' ? (progress || 'Saving…') : old ? 'Save changes' : 'Upload guidelines'}</button><button type="button" className="btn" onClick={onClose} disabled={busy === 'save'}>Cancel</button></div>
+      </form>
+      {old && (
+        <div className="danger-zone stack" style={{ gap: 8 }}>
+          {confirmDel ? (
+            <>
+              <span className="small">This removes {old.label} from the brand kit{old.file ? ', with its PDF' : ''}. It can't be undone.</span>
+              <div className="row">
+                <button className="btn btn-danger" disabled={!!busy} onClick={() => { setBusy('del'); deleteAsset(me, client, old).then(onClose, (e: Error) => { setErr(e.message); setBusy(''); }); }}>{busy === 'del' ? 'Deleting…' : 'Delete'}</button>
+                <button className="btn-link small" onClick={() => setConfirmDel(false)}>Cancel</button>
+              </div>
+            </>
+          ) : <div><button className="btn-link small" style={{ color: 'var(--danger)' }} onClick={() => setConfirmDel(true)}>Delete these guidelines</button></div>}
+        </div>
+      )}
     </Modal>
   );
 }

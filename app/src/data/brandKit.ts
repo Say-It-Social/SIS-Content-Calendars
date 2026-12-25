@@ -9,12 +9,14 @@ import { logActivity } from './activity';
  * only fetched when someone downloads or opens it. Files live in the database, like post photos, so the
  * hub needs no separate file storage. Big files (raw footage, font files, print originals) are links.
  */
-export type AssetKind = 'logo' | 'color' | 'font' | 'link' | 'creative';
+export type AssetKind = 'guide' | 'logo' | 'color' | 'font' | 'link' | 'creative';
 
 export interface AssetFile {
   name: string; mime: string; size: number; w: number; h: number;
   /** True for a white or very light logo, which is shown on a dark background so it can be seen. */
   light?: boolean;
+  /** A PDF is kept in this many parts (asset_files/{id}_p0, _p1 …), since one record holds at most 1 MB. */
+  parts?: number;
 }
 
 export interface Asset {
@@ -37,27 +39,8 @@ export interface Asset {
   by: string;
 }
 
-/** The headings of a client's brand guidelines, in the order they show. */
-export const GUIDE_FIELDS = [
-  { key: 'about', title: 'About the brand', hint: 'What they do, their story, what makes them different' },
-  { key: 'audience', title: 'Who it\'s for', hint: 'Age, place, needs, what they care about' },
-  { key: 'tone', title: 'Tone of voice', hint: 'Warm, simple, expert, playful…' },
-  { key: 'words', title: 'Words to use and avoid', hint: 'Use: scan, report. Avoid: cheap, scary' },
-  { key: 'dos', title: 'Always do', hint: 'Show real staff, add the WhatsApp number' },
-  { key: 'donts', title: 'Never do', hint: 'Stock photos, red text, prices' },
-  { key: 'logo', title: 'Logo rules', hint: 'Clear space, smallest size, which version on dark backgrounds' },
-  { key: 'colours', title: 'How to use the colours', hint: 'Main colour, accent, background, text colour' },
-  { key: 'type', title: 'Type rules', hint: 'Font for headings and body, sizes, bold or not' },
-  { key: 'imagery', title: 'Photo and video style', hint: 'Bright and natural, faces, no filters, reel length' },
-  { key: 'captions', title: 'Captions, hashtags and calls to action', hint: 'Caption length, emojis, hashtags, CTA wording' },
-  { key: 'handles', title: 'Handles, website and contact details', hint: 'Instagram, Facebook, website, phone, address' },
-  { key: 'approvals', title: 'Approvals and contacts', hint: 'Who approves posts on the client side, and how fast' },
-] as const;
-export type GuideKey = (typeof GUIDE_FIELDS)[number]['key'];
-
-/** A client's brand guidelines. `text` is the free notes box (kept from the first version as "Other notes"). */
-export interface BrandNotes { text: string; sections?: Partial<Record<GuideKey, string>>; fileUrl?: string; by: string }
-export type GuidelinesInput = { text: string; sections: Partial<Record<GuideKey, string>>; fileUrl: string };
+/** Free notes kept with the brand kit. */
+export interface BrandNotes { text: string; by: string }
 
 const assetsCol = (client: string) => collection(db, 'clients', client, 'assets');
 const filesCol = (client: string) => collection(db, 'clients', client, 'asset_files');
@@ -77,16 +60,10 @@ export function watchNotes(client: string, cb: (n: BrandNotes | null) => void) {
   return onSnapshot(notesDoc(client), (s) => cb(s.exists() ? (s.data() as BrandNotes) : null), () => cb(null));
 }
 
-export async function saveGuidelines(by: string, client: string, g: GuidelinesInput) {
-  const sections: Partial<Record<GuideKey, string>> = {};
-  for (const f of GUIDE_FIELDS) { const v = (g.sections[f.key] ?? '').trim(); if (v) sections[f.key] = v.slice(0, 8000); }
-  const fileUrl = normalUrl(g.fileUrl);
-  if (fileUrl && !isWebAddress(fileUrl)) throw new Error('The guidelines link doesn\'t look like a web address.');
-  await setDoc(notesDoc(client), { text: g.text.trim().slice(0, 20_000), sections, fileUrl, by, at: serverTimestamp() });
-  await logActivity(by, 'changed brand guidelines', client);
+export async function saveNotes(by: string, client: string, text: string) {
+  await setDoc(notesDoc(client), { text: text.trim().slice(0, 20_000), by, at: serverTimestamp() });
+  await logActivity(by, 'changed brand notes', client);
 }
-/** True when any part of the guidelines is filled in. */
-export const hasGuidelines = (n: BrandNotes | null | undefined) => !!n && (!!n.text?.trim() || !!n.fileUrl || Object.values(n.sections ?? {}).some((v) => v?.trim()));
 
 export type AssetInput = Pick<Asset, 'kind' | 'label' | 'value' | 'note' | 'date' | 'platform'>;
 
@@ -116,7 +93,8 @@ function check(a: AssetInput, hasFile: boolean) {
   if (a.kind === 'link' && !a.value) throw new Error('Paste the link.');
   if (a.kind === 'creative' && !hasFile && !isWebAddress(a.value)) throw new Error('Upload a picture or paste a link to the creative.');
   if (a.kind === 'logo' && !hasFile) throw new Error('Upload the logo file.');
-  if (!a.label && a.kind !== 'creative') throw new Error('Give it a name.');
+  if (a.kind === 'guide' && !hasFile && !isWebAddress(a.value)) throw new Error('Upload the guidelines PDF or paste a link to it.');
+  if (!a.label && a.kind !== 'creative' && a.kind !== 'guide') throw new Error('Give it a name.');
 }
 
 export async function addAsset(by: string, client: string, input: AssetInput, file?: PreparedFile | null) {
@@ -141,7 +119,8 @@ export async function updateAsset(by: string, client: string, id: string, input:
 
 /** Removes an item and its file. */
 export async function deleteAsset(by: string, client: string, a: Asset) {
-  if (a.file) await deleteDoc(doc(filesCol(client), a.id));
+  if (a.file?.parts) await deleteParts(client, a.id, 0, a.file.parts);
+  else if (a.file) await deleteDoc(doc(filesCol(client), a.id));
   await deleteDoc(doc(assetsCol(client), a.id));
   await logActivity(by, `removed from the brand kit: ${a.label || a.kind}`, client);
 }
@@ -238,4 +217,80 @@ export function inkOn(hex: string) {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   const lum = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
   return lum > 0.4 ? '#0D1B3D' : '#FFFFFF';
+}
+
+/* Guidelines PDFs. A PDF can be far bigger than one record, so it is cut into parts of about 640 KB. */
+export const MAX_PDF_MB = 25;
+const PART_BYTES = 640_000;
+const partDoc = (client: string, id: string, i: number) => doc(filesCol(client), `${id}_p${i}`);
+
+export interface PreparedPdf { parts: string[]; meta: AssetFile }
+
+export async function preparePdf(file: File): Promise<PreparedPdf> {
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  if (!isPdf) throw new Error(`${file.name} isn't a PDF.`);
+  if (file.size > MAX_PDF_MB * 1_000_000) throw new Error(`${file.name} is ${(file.size / 1_000_000).toFixed(0)} MB. PDFs up to ${MAX_PDF_MB} MB can be kept here, so keep this one in Drive and add the link instead.`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += PART_BYTES) {
+    const slice = bytes.subarray(i, i + PART_BYTES);
+    let bin = '';
+    for (let j = 0; j < slice.length; j += 0x8000) bin += String.fromCharCode(...slice.subarray(j, j + 0x8000));
+    parts.push(btoa(bin));
+  }
+  return { parts, meta: { name: file.name.slice(0, 160), mime: 'application/pdf', size: file.size, w: 0, h: 0, parts: parts.length } };
+}
+
+async function writeParts(client: string, id: string, parts: string[], onProgress?: (done: number, all: number) => void) {
+  for (let i = 0; i < parts.length; i++) {
+    await setDoc(partDoc(client, id, i), { i, data: parts[i] });
+    onProgress?.(i + 1, parts.length);
+  }
+}
+async function deleteParts(client: string, id: string, from: number, to: number) {
+  for (let i = from; i < to; i += 20) {
+    const b = writeBatch(db);
+    for (let j = i; j < Math.min(to, i + 20); j++) b.delete(partDoc(client, id, j));
+    await b.commit();
+  }
+}
+
+/** Adds a guidelines PDF (or a link to one). */
+export async function addGuide(by: string, client: string, input: AssetInput, pdf: PreparedPdf | null, onProgress?: (done: number, all: number) => void) {
+  const a = clean({ ...input, kind: 'guide' });
+  check(a, !!pdf);
+  if (!a.label && pdf) a.label = pdf.meta.name.replace(/\.pdf$/i, '');
+  if (!a.label) a.label = 'Brand guidelines';
+  const ref = doc(assetsCol(client));
+  if (pdf) await writeParts(client, ref.id, pdf.parts, onProgress);
+  await setDoc(ref, { ...a, file: pdf?.meta ?? null, thumb: null, order: Date.now(), by, at: serverTimestamp() });
+  await logActivity(by, `added brand guidelines: ${a.label}`, client);
+}
+
+/** Changes a guidelines item. A new PDF, if given, replaces the old one. */
+export async function updateGuide(by: string, client: string, old: Asset, input: AssetInput, pdf: PreparedPdf | null, onProgress?: (done: number, all: number) => void) {
+  const a = clean({ ...input, kind: 'guide' });
+  check(a, !!pdf || !!old.file);
+  if (!a.label) a.label = (pdf?.meta.name ?? old.file?.name ?? 'Brand guidelines').replace(/\.pdf$/i, '');
+  if (pdf) {
+    await writeParts(client, old.id, pdf.parts, onProgress);
+    const had = old.file?.parts ?? 0;
+    if (had > pdf.parts.length) await deleteParts(client, old.id, pdf.parts.length, had);
+  }
+  await updateDoc(doc(assetsCol(client), old.id), { ...a, ...(pdf ? { file: pdf.meta } : {}), updatedBy: by, updatedAt: serverTimestamp() });
+  await logActivity(by, `changed brand guidelines: ${a.label}`, client);
+}
+
+/** Puts a guidelines PDF back together, for opening or downloading. */
+export async function readGuide(client: string, a: Asset): Promise<Blob> {
+  const n = a.file?.parts ?? 0;
+  const snaps = await Promise.all(Array.from({ length: n }, (_, i) => getDoc(partDoc(client, a.id, i))));
+  const chunks = snaps.map((s) => {
+    if (!s.exists()) throw new Error('Part of this PDF is missing. Upload it again.');
+    const bin = atob(s.data().data as string);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  });
+  return new Blob(chunks, { type: 'application/pdf' });
 }

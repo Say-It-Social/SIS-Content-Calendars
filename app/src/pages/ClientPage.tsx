@@ -10,7 +10,7 @@ import { useClient } from '../data/useCalendar';
 import Icon from '../components/Icon';
 import { priorityRank, watchTasks, type Task } from '../data/tasks';
 import { DueChip, PriorityBadge } from '../components/TaskBadges';
-import { hasGuidelines, watchAssets, watchNotes, type Asset } from '../data/brandKit';
+import { watchAssets, watchNotes, type Asset } from '../data/brandKit';
 import './calendar.css';
 import './brandkit.css';
 
@@ -40,7 +40,7 @@ export default function ClientPage() {
   const [kit, setKit] = useState<Asset[] | null>(null);
   const [hasNotes, setHasNotes] = useState(false);
   useEffect(() => watchAssets(slug, setKit, () => setKit([])), [slug]);
-  useEffect(() => watchNotes(slug, (n) => setHasNotes(hasGuidelines(n))), [slug]);
+  useEffect(() => watchNotes(slug, (n) => setHasNotes(!!n?.text)), [slug]);
 
   const canEdit = member.role === 'admin' || member.role === 'member';
   const isAdmin = member.role === 'admin';
@@ -203,7 +203,7 @@ function BrandKitCard({ slug, kit, hasNotes }: { slug: string; kit: Asset[] | nu
   const logos = (kit ?? []).filter((a) => a.kind === 'logo' && a.thumb);
   const colors = (kit ?? []).filter((a) => a.kind === 'color');
   const count = (k: Asset['kind'], one: string, many: string) => { const n = (kit ?? []).filter((a) => a.kind === k).length; return n ? `${n} ${n === 1 ? one : many}` : ''; };
-  const parts = [count('logo', 'logo', 'logos'), count('color', 'colour', 'colours'), count('font', 'font', 'fonts'), count('link', 'footage link', 'footage links'), count('creative', 'past creative', 'past creatives'), hasNotes ? 'brand guidelines' : ''].filter(Boolean);
+  const parts = [count('guide', 'guidelines file', 'guidelines files'), count('logo', 'logo', 'logos'), count('color', 'colour', 'colours'), count('font', 'font', 'fonts'), count('link', 'footage link', 'footage links'), count('creative', 'past creative', 'past creatives'), hasNotes ? 'notes' : ''].filter(Boolean);
   return (
     <section className="card stack">
       <div className="row between"><h2 style={{ fontSize: 18 }}>Brand kit</h2><span className="small muted">Team only. Not on the client link.</span></div>
