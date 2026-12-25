@@ -240,6 +240,24 @@ describe('viewer', () => {
   });
 });
 
+describe('brand kit', () => {
+  beforeEach(() => seed());
+
+  it('is read and changed by team members, read only for viewers, and closed to everyone else', async () => {
+    await assertSucceeds(setDoc(doc(as(MEMBER), 'clients/bsfc-bopal/assets/a1'), { kind: 'color', label: 'Teal', value: '#00B8B5' }));
+    await assertSucceeds(setDoc(doc(as(MEMBER), 'clients/bsfc-bopal/asset_files/a1'), { data: 'data:image/png;base64,AAAA' }));
+    await assertSucceeds(setDoc(doc(as(ADMIN), 'clients/bsfc-bopal/brand_kit/notes'), { text: 'Warm tone' }));
+    await assertSucceeds(getDocs(collection(as(VIEWER), 'clients/bsfc-bopal/assets')));
+    await assertSucceeds(getDoc(doc(as(VIEWER), 'clients/bsfc-bopal/asset_files/a1')));
+    await assertFails(setDoc(doc(as(VIEWER), 'clients/bsfc-bopal/assets/a2'), { kind: 'font' }));
+    await assertFails(getDocs(collection(anon(), 'clients/bsfc-bopal/assets')));
+    await assertFails(getDoc(doc(anon(), 'clients/bsfc-bopal/asset_files/a1')));
+    await assertFails(getDoc(doc(as(STRANGER), 'clients/bsfc-bopal/brand_kit/notes')));
+    await assertFails(setDoc(doc(anon(), 'clients/bsfc-bopal/assets/a3'), { kind: 'logo' }));
+    await assertSucceeds(deleteDoc(doc(as(MEMBER), 'clients/bsfc-bopal/assets/a1')));
+  });
+});
+
 describe('activity log', () => {
   beforeEach(() => seed());
   it('records changes under the signed-in person only, and never changes', async () => {

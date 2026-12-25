@@ -1,6 +1,7 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logActivity } from './activity';
+import { deleteBrandKit } from './brandKit';
 
 export interface LegacyCalendar { name: string; desc: string; url: string; status: string }
 
@@ -83,6 +84,7 @@ export async function deleteClient(by: string, id: string) {
     for (const d of shared.docs) await deleteDoc(d.ref);
     await deleteDoc(doc(db, 'client_links', linkId));
   }
+  await deleteBrandKit(id);
   await deleteDoc(doc(clientsCol, id));
   await logActivity(by, 'removed a client', id);
 }
