@@ -37,7 +37,27 @@ export interface Asset {
   by: string;
 }
 
-export interface BrandNotes { text: string; by: string }
+/** The headings of a client's brand guidelines, in the order they show. */
+export const GUIDE_FIELDS = [
+  { key: 'about', title: 'About the brand', hint: 'What they do, their story, what makes them different' },
+  { key: 'audience', title: 'Who it\'s for', hint: 'Age, place, needs, what they care about' },
+  { key: 'tone', title: 'Tone of voice', hint: 'Warm, simple, expert, playful…' },
+  { key: 'words', title: 'Words to use and avoid', hint: 'Use: scan, report. Avoid: cheap, scary' },
+  { key: 'dos', title: 'Always do', hint: 'Show real staff, add the WhatsApp number' },
+  { key: 'donts', title: 'Never do', hint: 'Stock photos, red text, prices' },
+  { key: 'logo', title: 'Logo rules', hint: 'Clear space, smallest size, which version on dark backgrounds' },
+  { key: 'colours', title: 'How to use the colours', hint: 'Main colour, accent, background, text colour' },
+  { key: 'type', title: 'Type rules', hint: 'Font for headings and body, sizes, bold or not' },
+  { key: 'imagery', title: 'Photo and video style', hint: 'Bright and natural, faces, no filters, reel length' },
+  { key: 'captions', title: 'Captions, hashtags and calls to action', hint: 'Caption length, emojis, hashtags, CTA wording' },
+  { key: 'handles', title: 'Handles, website and contact details', hint: 'Instagram, Facebook, website, phone, address' },
+  { key: 'approvals', title: 'Approvals and contacts', hint: 'Who approves posts on the client side, and how fast' },
+] as const;
+export type GuideKey = (typeof GUIDE_FIELDS)[number]['key'];
+
+/** A client's brand guidelines. `text` is the free notes box (kept from the first version as "Other notes"). */
+export interface BrandNotes { text: string; sections?: Partial<Record<GuideKey, string>>; fileUrl?: string; by: string }
+export type GuidelinesInput = { text: string; sections: Partial<Record<GuideKey, string>>; fileUrl: string };
 
 const assetsCol = (client: string) => collection(db, 'clients', client, 'assets');
 const filesCol = (client: string) => collection(db, 'clients', client, 'asset_files');
@@ -57,10 +77,16 @@ export function watchNotes(client: string, cb: (n: BrandNotes | null) => void) {
   return onSnapshot(notesDoc(client), (s) => cb(s.exists() ? (s.data() as BrandNotes) : null), () => cb(null));
 }
 
-export async function saveNotes(by: string, client: string, text: string) {
-  await setDoc(notesDoc(client), { text: text.slice(0, 20_000), by, at: serverTimestamp() });
-  await logActivity(by, 'changed brand notes', client);
+export async function saveGuidelines(by: string, client: string, g: GuidelinesInput) {
+  const sections: Partial<Record<GuideKey, string>> = {};
+  for (const f of GUIDE_FIELDS) { const v = (g.sections[f.key] ?? '').trim(); if (v) sections[f.key] = v.slice(0, 8000); }
+  const fileUrl = normalUrl(g.fileUrl);
+  if (fileUrl && !isWebAddress(fileUrl)) throw new Error('The guidelines link doesn\'t look like a web address.');
+  await setDoc(notesDoc(client), { text: g.text.trim().slice(0, 20_000), sections, fileUrl, by, at: serverTimestamp() });
+  await logActivity(by, 'changed brand guidelines', client);
 }
+/** True when any part of the guidelines is filled in. */
+export const hasGuidelines = (n: BrandNotes | null | undefined) => !!n && (!!n.text?.trim() || !!n.fileUrl || Object.values(n.sections ?? {}).some((v) => v?.trim()));
 
 export type AssetInput = Pick<Asset, 'kind' | 'label' | 'value' | 'note' | 'date' | 'platform'>;
 

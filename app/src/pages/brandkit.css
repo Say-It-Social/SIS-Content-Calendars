@@ -58,3 +58,25 @@
   .kit-head .seg button { padding: 6px 9px; }
 }
 .kit-summary-logo.bg-dark { background-color: #0d1b3d; }
+
+/* Brand guidelines */
+.kit-guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.kit-guide-item { background: var(--soft); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: 12px 14px; break-inside: avoid; }
+.kit-guide-item .kit-notes { font-size: 14px; line-height: 21px; }
+.kit-guide-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 14px; }
+.kit-guide-input { height: auto; min-height: 88px; padding: 10px 12px; line-height: 21px; resize: vertical; font-weight: 400; }
+
+@media print {
+  .kit-head .btn-sm, .kit-head .seg, .kit-tile-body .btn-link, .kit-row .btn-link, .crumbs, .kit-head .btn-link { display: none !important; }
+  .card { break-inside: auto; box-shadow: none; border: 1px solid #dfe5e5; margin-bottom: 10px; }
+  .kit-head { break-after: avoid; }
+  .kit-tile, .kit-color, .kit-row, .kit-guide-item { break-inside: avoid; }
+  .kit-two { display: block; }
+  .kit-two > .card { margin-bottom: 10px; }
+  .kit-swatch, .kit-logo, .kit-dots i, .bg-dark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .kit-grid, .kit-colors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kit-guide.stack { display: block; }
+  .kit-guide.stack > * + * { margin-top: 12px; }
+  .kit-guide-grid { display: block; }
+  .kit-guide-grid .kit-guide-item { margin-bottom: 8px; padding: 8px 12px; }
+}

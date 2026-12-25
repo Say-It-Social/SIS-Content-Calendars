@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import { useClient } from '../data/useCalendar';
 import {
-  addAsset, deleteAsset, inkOn, isWebAddress, MAX_FILE_KB, normalHex, normalUrl, prepareImage, readAssetFile, saveNotes, updateAsset,
-  watchAssets, watchNotes, type Asset, type AssetInput, type AssetKind, type BrandNotes, type PreparedFile,
+  addAsset, deleteAsset, inkOn, isWebAddress, MAX_FILE_KB, normalHex, normalUrl, prepareImage, readAssetFile, saveGuidelines, updateAsset, GUIDE_FIELDS, hasGuidelines,
+  watchAssets, watchNotes, type Asset, type AssetInput, type AssetKind, type BrandNotes, type GuideKey, type PreparedFile,
 } from '../data/brandKit';
 import ClientMark from '../components/ClientMark';
 import Modal from '../components/Modal';
@@ -55,7 +55,7 @@ export default function BrandKitPage() {
   const [big, setBig] = useState<Asset | null>(null);
   const [bg, setBg] = useState<'auto' | 'light' | 'dark' | 'check'>('auto');
   const [copied, copy] = useCopy();
-  const [editNotes, setEditNotes] = useState<string | null>(null);
+  const [editGuide, setEditGuide] = useState(false);
   const [busy, setBusy] = useState('');
   useEffect(() => watchAssets(slug, setAssets, (e) => setErr(e.message)), [slug]);
   useEffect(() => watchNotes(slug, setNotes), [slug]);
@@ -88,8 +88,25 @@ export default function BrandKitPage() {
           <ClientMark name={client.name} color={client.color} logo={client.logo} />
           <div><h1 style={{ fontSize: 28, lineHeight: '34px' }}>Brand kit</h1><div className="muted">{client.name}. Only your team sees this. It isn't on the client link.</div></div>
         </div>
+        <button className="btn mobile-full no-print" onClick={() => window.print()}>Print or save as PDF</button>
       </div>
       {err && !form && <div className="error" role="alert">{err}</div>}
+
+      <section className="card stack kit-guide">
+        <div className="row between kit-head">
+          <h2 style={{ fontSize: 18 }}>Brand guidelines</h2>
+          {canEdit && <button className="btn btn-sm" onClick={() => setEditGuide(true)}>{hasGuidelines(notes) ? 'Edit guidelines' : 'Add guidelines'}</button>}
+        </div>
+        {notes?.fileUrl && <p className="small" style={{ margin: 0 }}><a href={notes.fileUrl} target="_blank" rel="noreferrer">Open the full guidelines document on {host(notes.fileUrl)} <Icon name="external" size={13} /></a></p>}
+        {hasGuidelines(notes) ? (
+          <div className="kit-guide-grid">
+            {GUIDE_FIELDS.filter((f) => notes?.sections?.[f.key]?.trim()).map((f) => (
+              <div key={f.key} className="kit-guide-item"><div className="sec-label">{f.title}</div><div className="kit-notes">{notes!.sections![f.key]}</div></div>
+            ))}
+            {notes?.text?.trim() && <div className="kit-guide-item"><div className="sec-label">Other notes</div><div className="kit-notes">{notes.text}</div></div>}
+          </div>
+        ) : <p className="small muted" style={{ margin: 0 }}>No guidelines yet. Add the brand's story, audience, tone of voice, do's and don'ts, logo and colour rules, photo style, captions and contacts.</p>}
+      </section>
 
       <section className="card stack">
         {head('logo', of('logo').length > 0 && (
@@ -188,21 +205,7 @@ export default function BrandKitPage() {
         ) : empty('creative')}
       </section>
 
-      <section className="card stack">
-        <div className="row between kit-head">
-          <h2 style={{ fontSize: 18 }}>Brand notes</h2>
-          {canEdit && editNotes === null && <button className="btn btn-sm" onClick={() => setEditNotes(notes?.text ?? '')}>{notes?.text ? 'Edit notes' : 'Add notes'}</button>}
-        </div>
-        {editNotes !== null ? (
-          <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); void run('notes', async () => { await saveNotes(me, slug, editNotes); setEditNotes(null); }); }}>
-            <textarea className="input kit-notes-input" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} autoFocus aria-label="Brand notes"
-              placeholder={'Tone of voice: warm, simple, no jargon\nAlways: show the clinic team, use the teal\nNever: stock photos, red text\nHandles: @…\nHashtags: #…'} />
-            <div className="row"><button className="btn btn-primary" disabled={busy === 'notes'}>{busy === 'notes' ? 'Saving…' : 'Save notes'}</button><button type="button" className="btn" onClick={() => setEditNotes(null)}>Cancel</button></div>
-          </form>
-        ) : notes?.text ? <div className="kit-notes">{notes.text}</div>
-          : <p className="small muted" style={{ margin: 0 }}>No notes yet. Add the tone of voice, do's and don'ts, handles and hashtags.</p>}
-      </section>
-
+      {editGuide && <GuidelinesForm client={slug} me={me} notes={notes ?? null} onClose={() => setEditGuide(false)} />}
       {form && <AssetForm client={slug} me={me} initial={form} onClose={() => { setForm(null); setErr(''); }} />}
       {big && <BigView client={slug} asset={big} bg={big.kind === 'logo' ? logoBg(big, bg) : 'light'} onClose={() => setBig(null)} />}
     </>
@@ -320,6 +323,37 @@ function AssetForm({ client, me, initial, onClose }: { client: string; me: strin
           ) : <div><button className="btn-link small" style={{ color: 'var(--danger)' }} onClick={() => setConfirmDel(true)}>Delete this {KINDS[k].one}</button></div>}
         </div>
       )}
+    </Modal>
+  );
+}
+
+function GuidelinesForm({ client, me, notes, onClose }: { client: string; me: string; notes: BrandNotes | null; onClose: () => void }) {
+  const [sections, setSections] = useState<Partial<Record<GuideKey, string>>>({ ...(notes?.sections ?? {}) });
+  const [text, setText] = useState(notes?.text ?? '');
+  const [fileUrl, setFileUrl] = useState(notes?.fileUrl ?? '');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setErr(''); setBusy(true);
+    try { await saveGuidelines(me, client, { sections, text, fileUrl }); onClose(); } catch (e) { setErr((e as Error).message); setBusy(false); }
+  };
+  return (
+    <Modal title="Brand guidelines" wide onClose={onClose}
+      footer={<><button className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save guidelines'}</button><button className="btn" onClick={onClose}>Cancel</button><span className="small muted">Fill in only what you know. Empty headings stay hidden.</span></>}>
+      <div className="stack" style={{ gap: 14 }}>
+        {err && <div className="error" role="alert">{err}</div>}
+        <label className="field"><span>Link to the full guidelines document (optional)</span>
+          <input className="input" inputMode="url" value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} placeholder="drive.google.com/…" /></label>
+        <div className="kit-guide-form">
+          {GUIDE_FIELDS.map((f, i) => (
+            <label key={f.key} className="field"><span>{f.title}</span>
+              <textarea className="input kit-guide-input" value={sections[f.key] ?? ''} autoFocus={i === 0}
+                onChange={(e) => setSections((x) => ({ ...x, [f.key]: e.target.value }))} placeholder={f.hint} /></label>
+          ))}
+          <label className="field"><span>Other notes</span>
+            <textarea className="input kit-guide-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Anything else the team should know" /></label>
+        </div>
+      </div>
     </Modal>
   );
 }
