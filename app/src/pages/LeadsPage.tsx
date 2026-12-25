@@ -300,6 +300,7 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
         {canEdit && <button className="btn-link small" onClick={onCycle}>Move to {leadStatusLabel(nextLeadStatus(lead.status))}</button>}
       </div>
       <ReachOut lead={lead} canEdit={canEdit} onEdit={onEdit} />
+      {!!lead.reach_log?.length && <ReachLog log={lead.reach_log} />}
       <dl className="form-grid lead-facts" style={{ margin: 0 }}>
         {LEAD_FIELDS.filter((x) => !['brand', 'wa_message', 'email_subject', 'email_message'].includes(x.key) && lead[x.key]).map((x) => (
           <div key={x.key} style={x.long || ['mail', 'website', 'social', 'source', 'brand'].includes(x.key) ? { gridColumn: '1 / -1' } : undefined}>
@@ -310,7 +311,6 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
         {lead.mode && <div><dt className="sec-label">How you reached them</dt><dd style={{ margin: 0 }}>{lead.mode}</dd></div>}
         {lead.assignee && <div><dt className="sec-label">Owner</dt><dd style={{ margin: 0 }}>{lead.assignee}</dd></div>}
       </dl>
-      {!!lead.reach_log?.length && <ReachLog log={lead.reach_log} />}
       {!!lead.notes?.length && (
         <section className="lead-notes" aria-label="Research notes">
           <h3 className="sec-label">Research notes</h3>
