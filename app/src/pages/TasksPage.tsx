@@ -113,7 +113,7 @@ export default function TasksPage() {
     return (
       <button key={t.id} className={`board-card task-card ${taskTone(t, today)}`} aria-pressed={selected === t.id} onClick={() => open(t.id)}
         draggable={draggable && canEdit} onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; }}>
-        <span className="row between task-card-top"><TaskClient client={c} /><PriorityBadge priority={t.priority} quiet={done} /></span>
+        <span className="row between task-card-top"><TaskClient client={c} wide={2} /><PriorityBadge priority={t.priority} quiet={done} /></span>
         <span className="t">{t.title || 'Untitled task'}</span>
         <span className="row small" style={{ flexWrap: 'wrap' }}>
           {t.recurring && <span className="tag">Repeats daily</span>}

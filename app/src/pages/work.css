@@ -216,13 +216,16 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .task-client { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; font: 600 12.5px/1.2 var(--font-body); color: var(--navy); }
 .task-client .tc-name { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .task-client.none { color: var(--muted); font-weight: 500; }
-.ct-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 700; letter-spacing: -.02em; line-height: 1; box-shadow: 0 0 0 1px rgba(13, 27, 61, .14); overflow: hidden; }
-.ct-tile.ct-logo { background: #fff; }
-.ct-tile.ct-logo img { display: block; height: 100%; width: auto; max-width: 100%; object-fit: contain; padding: 1px 2px; }
+.ct-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 700; letter-spacing: -.02em; line-height: 1; overflow: hidden; }
+/* Logos sit on the card as they are: no frame, no box. In the dark theme a white backing keeps dark logos readable. */
+.ct-logo { flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.ct-logo img { display: block; height: 100%; width: auto; max-width: 100%; object-fit: contain; border-radius: 4px; }
+:root[data-theme='dark'] .ct-logo img { background: #fff; padding: 2px 3px; border-radius: 5px; }
 .ct-tile.ct-plain { background: var(--line); color: var(--muted); }
 :root[data-theme='dark'] .ct-tile { box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
 .task-card-top { width: 100%; gap: 8px; align-items: center; }
 .task-card-top .task-client { flex: 1; }
+.task-card-top .task-client .tc-name { -webkit-line-clamp: 3; }
 .task-card-top .prio { flex: none; }
 
 /* A row of buttons, one per client, above the board and list. */
