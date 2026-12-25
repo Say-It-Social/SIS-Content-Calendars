@@ -3,8 +3,8 @@ import Icon from '../components/Icon';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, applyImport, blankLead, deleteLead, sameBusiness, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, mailLink, placeholders, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
-  updateLead, watchLeads, type CsvLead, type Lead, type LeadFields, type LeadStatus, type ParsedLeads,
+  addLead, applyImport, blankLead, deleteLead, sameBusiness, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, localToday, mailLink, placeholders, recordReach, undoReach, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  updateLead, watchLeads, type CsvLead, type Lead, type LeadFields, type LeadStatus, type ParsedLeads, type ReachEntry, type ReachUndo,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
 import './calendar.css';
@@ -300,6 +300,7 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
         {canEdit && <button className="btn-link small" onClick={onCycle}>Move to {leadStatusLabel(nextLeadStatus(lead.status))}</button>}
       </div>
       <ReachOut lead={lead} canEdit={canEdit} onEdit={onEdit} />
+      {!!lead.reach_log?.length && <ReachLog log={lead.reach_log} />}
       <dl className="form-grid lead-facts" style={{ margin: 0 }}>
         {LEAD_FIELDS.filter((x) => !['brand', 'wa_message', 'email_subject', 'email_message'].includes(x.key) && lead[x.key]).map((x) => (
           <div key={x.key} style={x.long || ['mail', 'website', 'social', 'source', 'brand'].includes(x.key) ? { gridColumn: '1 / -1' } : undefined}>
@@ -333,6 +334,19 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
   );
 }
 
+/** The presses of WhatsApp and Email on this lead, newest first. Each one means the chat or mail was opened from the hub. */
+function ReachLog({ log }: { log: ReachEntry[] }) {
+  const items = [...log].sort((a, b) => b.at.localeCompare(a.at));
+  const row = (e: ReachEntry) => <li key={e.at}>{e.how} opened by {e.by}, {day(e.date)}</li>;
+  return (
+    <section className="lead-notes reach-log" aria-label="Reached out from the hub">
+      <h3 className="sec-label">Reached out from the hub</h3>
+      <ul>{items.slice(0, 5).map(row)}</ul>
+      {items.length > 5 && <details><summary>{items.length - 5} more</summary><ul>{items.slice(5).map(row)}</ul></details>}
+    </section>
+  );
+}
+
 /**
  * WhatsApp and Email buttons. They open WhatsApp (to the lead's number) or the mail app (to the lead's email) with
  * the message from the sheet already typed in. The hub sends nothing: you press Send there.
@@ -354,20 +368,46 @@ function ReachOut({ lead, canEdit, onEdit }: { lead: Lead; canEdit: boolean; onE
   const p = phones[Math.min(phone, phones.length - 1)];
   const m = emails[Math.min(email, emails.length - 1)];
   const hasMsg = !!(lead.wa_message || lead.email_message || lead.email_subject);
+  // Pressing a button also sets Last follow-up to today. The hub can't tell whether the message was sent,
+  // so the line under the buttons says what changed and offers Undo.
+  const [done, setDone] = useState<(ReachUndo & { how: ReachEntry['how'] }) | null>(null);
+  const [reachErr, setReachErr] = useState('');
+  useEffect(() => { setDone(null); setReachErr(''); }, [lead.id]);
+  const by = me || member.email || 'Someone';
+  const pressed = (how: ReachEntry['how']) => {
+    if (!canEdit) return;
+    setReachErr('');
+    recordReach(lead, how, by)
+      // A second press before Undo keeps the values from before the first press, so Undo puts back what was there.
+      .then((u) => setDone((d) => (d && d.id === u.id ? { ...d, how, entries: [...d.entries, ...u.entries] } : { ...u, how })))
+      .catch(() => setReachErr("The chat opened, but the hub couldn't set Last follow-up. You can set it under Edit lead."));
+  };
+  const undo = () => {
+    if (!done) return;
+    undoReach(done).then(() => setDone(null)).catch(() => setReachErr("Couldn't undo. You can change Last follow-up under Edit lead."));
+  };
   return (
     <section className="reach" aria-label="Reach out">
       <div className="reach-btns">
         {p ? (
-          <a className="btn reach-wa" href={waLink(p.digits, wa)} target="_blank" rel="noreferrer noopener" title={`Opens WhatsApp to ${p.label}${lead.wa_message ? ' with the message typed in' : ''}`}>
+          <a className="btn reach-wa" href={waLink(p.digits, wa)} target="_blank" rel="noreferrer noopener" onClick={() => pressed('WhatsApp')} onAuxClick={(e) => { if (e.button === 1) pressed('WhatsApp'); }} title={`Opens WhatsApp to ${p.label}${lead.wa_message ? ' with the message typed in' : ''}`}>
             <Icon name="whatsapp" size={18} /> WhatsApp
           </a>
         ) : <button className="btn reach-wa" disabled title="No phone number on this lead"><Icon name="whatsapp" size={18} /> WhatsApp</button>}
         {m ? (
-          <a className="btn reach-mail" href={mailLink(m, emailSubject, emailBody)} title={`Opens your mail app to ${m}${lead.email_message ? ' with the message typed in' : ''}`}>
+          <a className="btn reach-mail" href={mailLink(m, emailSubject, emailBody)} onClick={() => pressed('Email')} title={`Opens your mail app to ${m}${lead.email_message ? ' with the message typed in' : ''}`}>
             <Icon name="mail" size={18} /> Email
           </a>
         ) : <button className="btn reach-mail" disabled title="No email on this lead"><Icon name="mail" size={18} /> Email</button>}
       </div>
+      {done && (
+        <p className="reach-done small" role="status">
+          <span>Last follow-up is now today, {day(localToday())}, by {done.how}. If you didn't send it, press Undo.</span>
+          <button className="btn-link small" onClick={undo}>Undo</button>
+        </p>
+      )}
+      {reachErr && <p className="reach-warn small" role="alert">{reachErr}</p>}
+      {canEdit && !done && (p || m) && <p className="small muted" style={{ margin: 0 }}>Pressing a button sets Last follow-up to today.</p>}
       {phones.length > 1 && (
         <label className="row small" style={{ gap: 8 }}>WhatsApp to
           <select className="input" style={{ height: 34, flex: 1, minWidth: 0 }} value={phone} onChange={(e) => setPhone(Number(e.target.value))}>{phones.map((x, i) => <option key={x.digits} value={i}>{x.label}</option>)}</select>

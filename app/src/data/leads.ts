@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore';
+import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { parseCsv, readSheets } from './sheets';
 import { PRIORITIES, type Priority } from './tasks';
@@ -48,7 +48,9 @@ export interface LeadFields {
   notes: LeadNote[];
 }
 export interface LeadNote { label: string; text: string }
-export interface Lead extends Partial<LeadFields> { id: string; brand: string; status: LeadStatus; sr?: number; assignee?: string; createdAt?: Timestamp | null }
+/** One press of the WhatsApp or Email button. It records that the chat or mail was opened, not that it was sent. */
+export interface ReachEntry { how: 'WhatsApp' | 'Email'; by: string; date: string; at: string }
+export interface Lead extends Partial<LeadFields> { id: string; brand: string; status: LeadStatus; sr?: number; assignee?: string; createdAt?: Timestamp | null; reach_log?: ReachEntry[] }
 
 type TextKey = Exclude<keyof LeadFields, 'notes' | 'status'>;
 export const LEAD_FIELDS: { key: TextKey; label: string; long?: boolean; type?: string }[] = [
@@ -397,3 +399,32 @@ export const mailLink = (to: string, subject?: string, body?: string) => {
 /** Fills "[Your Name]" in a message with the name picked under Working as. Other [placeholders] are left as they are. */
 export const fillName = (text: string | undefined, name: string) => (text && name ? text.replace(/\[\s*your name\s*\]/gi, name) : text ?? '');
 export const placeholders = (text?: string) => [...new Set((text ?? '').match(/\[[^\]\n]{2,30}\]/g) ?? [])];
+
+// ── Follow-up dates that fill themselves in ──
+// Pressing WhatsApp or Email sets the lead's Last follow-up to today and How you reached them to that way, and keeps
+// a short record of the press. The hub can't see whether the message was sent, so the change can be undone at once,
+// and the date can still be changed under Edit lead.
+
+/** Today on this computer's calendar, as YYYY-MM-DD. */
+export const localToday = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+export interface ReachUndo { id: string; entries: ReachEntry[]; last_followup: string; mode: string }
+
+export async function recordReach(lead: Lead, how: ReachEntry['how'], by: string): Promise<ReachUndo> {
+  const date = localToday();
+  const prev = lead.reach_log?.[lead.reach_log.length - 1];
+  // The same person pressing the same button again on the same day keeps one record.
+  const repeat = !!prev && prev.how === how && prev.by === by && prev.date === date;
+  const entry: ReachEntry = { how, by, date, at: new Date().toISOString() };
+  const patch: Record<string, unknown> = { last_followup: date, mode: how };
+  if (!repeat) patch.reach_log = arrayUnion(entry);
+  await updateDoc(doc(leadsCol, lead.id), patch);
+  return { id: lead.id, entries: repeat ? [] : [entry], last_followup: lead.last_followup ?? '', mode: lead.mode ?? '' };
+}
+
+/** Puts Last follow-up and How you reached them back as they were before the press, and takes the record off. */
+export async function undoReach(u: ReachUndo) {
+  const patch: Record<string, unknown> = { last_followup: u.last_followup, mode: u.mode };
+  if (u.entries.length) patch.reach_log = arrayRemove(...u.entries);
+  await updateDoc(doc(leadsCol, u.id), patch);
+}
