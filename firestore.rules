@@ -49,6 +49,11 @@ service cloud.firestore {
       allow create, update: if canWrite();
       allow delete: if isAdmin();
     }
+    // A client's brand kit (logos, colours, fonts, links, past creatives, notes): team only.
+    match /clients/{id}/{sub}/{rest=**} {
+      allow read: if isMember();
+      allow write: if canWrite();
+    }
 
     match /campaigns/{cid}/{rest=**} {
       allow read: if isMember();

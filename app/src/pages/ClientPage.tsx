@@ -10,7 +10,9 @@ import { useClient } from '../data/useCalendar';
 import Icon from '../components/Icon';
 import { priorityRank, watchTasks, type Task } from '../data/tasks';
 import { DueChip, PriorityBadge } from '../components/TaskBadges';
+import { watchAssets, watchNotes, type Asset } from '../data/brandKit';
 import './calendar.css';
+import './brandkit.css';
 
 const monthName = (iso?: string | null) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'No dates');
 const nextMonth = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 7); };
@@ -34,6 +36,11 @@ export default function ClientPage() {
   useEffect(() => watchTasks(setTasks, () => setTasks([])), []);
   const openTasks = tasks.filter((t) => t.status !== 'done' && (t.client === slug || t.client === `prospect-${slug}`))
     .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || (a.due || '9999').localeCompare(b.due || '9999'));
+
+  const [kit, setKit] = useState<Asset[] | null>(null);
+  const [hasNotes, setHasNotes] = useState(false);
+  useEffect(() => watchAssets(slug, setKit, () => setKit([])), [slug]);
+  useEffect(() => watchNotes(slug, (n) => setHasNotes(!!n?.text)), [slug]);
 
   const canEdit = member.role === 'admin' || member.role === 'member';
   const isAdmin = member.role === 'admin';
@@ -159,6 +166,8 @@ export default function ClientPage() {
         </div>
       </section>
 
+      <BrandKitCard slug={slug} kit={kit} hasNotes={hasNotes} />
+
       <section className="card stack">
         <div className="row between"><h2 style={{ fontSize: 18 }}>Open tasks</h2><Link className="small" to={`/tasks?client=${slug}`}>All tasks for {client.name}</Link></div>
         {openTasks.length ? openTasks.slice(0, 5).map((t) => (
@@ -186,5 +195,26 @@ export default function ClientPage() {
         ) : <p className="small muted" style={{ margin: 0 }}>An admin can create a client link.</p>}
       </section>
     </>
+  );
+}
+
+/** A short look at the client's brand kit, with the way in. */
+function BrandKitCard({ slug, kit, hasNotes }: { slug: string; kit: Asset[] | null; hasNotes: boolean }) {
+  const logos = (kit ?? []).filter((a) => a.kind === 'logo' && a.thumb);
+  const colors = (kit ?? []).filter((a) => a.kind === 'color');
+  const count = (k: Asset['kind'], one: string, many: string) => { const n = (kit ?? []).filter((a) => a.kind === k).length; return n ? `${n} ${n === 1 ? one : many}` : ''; };
+  const parts = [count('logo', 'logo', 'logos'), count('color', 'colour', 'colours'), count('font', 'font', 'fonts'), count('link', 'footage link', 'footage links'), count('creative', 'past creative', 'past creatives'), hasNotes ? 'brand notes' : ''].filter(Boolean);
+  return (
+    <section className="card stack">
+      <div className="row between"><h2 style={{ fontSize: 18 }}>Brand kit</h2><span className="small muted">Team only. Not on the client link.</span></div>
+      {kit === null ? <p className="small muted" style={{ margin: 0 }}>Loading…</p> : parts.length ? (
+        <div className="kit-summary">
+          {logos.slice(0, 3).map((a) => <div key={a.id} className={`kit-summary-logo${a.file?.light ? ' bg-dark' : ''}`}><img src={a.thumb!} alt={a.label} /></div>)}
+          {colors.length > 0 && <div className="kit-dots" aria-label={`Colours: ${colors.map((c) => c.value).join(', ')}`}>{colors.slice(0, 6).map((c) => <i key={c.id} style={{ background: c.value }} title={`${c.label} ${c.value}`} />)}</div>}
+          <span className="small">{parts.join(' · ')}</span>
+        </div>
+      ) : <p className="small muted" style={{ margin: 0 }}>Keep this client's logos, colours, fonts, raw footage links and past creatives in one place.</p>}
+      <div><Link className="btn" to={`/clients/${slug}/kit`}>{parts.length ? 'Open brand kit' : 'Set up the brand kit'}</Link></div>
+    </section>
   );
 }
