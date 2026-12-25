@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMember } from '../auth';
 import { useClients, useMembers } from '../data/useCalendar';
 import {
-  addNote, addProspect, assigneesOf, clientKey, clientOf, clientOptions, createdMonth, createTask, deleteTask, GENERAL, isDoneInMonth,
+  addNote, addProspect, assigneesOf, clientKey, clientOf, clientOptions, createdMonth, createTask, deleteTask, isDoneInMonth,
   isDueThisWeek, isDueToday, isOverdue, PRIORITIES, priorityRank, TASK_STATUSES, taskStatusLabel, todayStr, updateTask,
   watchProspects, watchTasks, type Prospect, type Task, type TaskInput, type TaskStatus,
 } from '../data/tasks';
@@ -161,14 +161,12 @@ export default function TasksPage() {
                   <TaskClient client={info} size={20} /><b>{n}</b>
                 </button>
               ))}
-              {f.client && !clientChips.some(([k]) => k === f.client) && <span className="small muted">No tasks for this client here.</span>}
+              {f.client && !clientChips.some(([k]) => k === f.client) && (
+                <span className="client-chip" aria-pressed="true" role="note"><TaskClient client={f.client === NONE ? null : clientOf(f.client, cl, prospects)} size={20} /><b>0</b></span>
+              )}
             </div>
           ) : null}
           <div className={`filters${showFilters ? ' open' : ''}`}>
-            <select className="input" aria-label="Client" value={f.client} onChange={(e) => pickClient(e.target.value)}>
-              <option value="">All clients</option><option value={GENERAL}>Agency</option><option value={NONE}>No client</option>
-              {opts.map((o) => <option key={o.id} value={o.id}>{o.name}{o.prospect ? ' (new)' : ''}</option>)}
-            </select>
             <select className="input" aria-label="Person" value={f.person} onChange={(e) => setF({ ...f, person: e.target.value })}>
               <option value="">Anyone</option>{people.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
             </select>

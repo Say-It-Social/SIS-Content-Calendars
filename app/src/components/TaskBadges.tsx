@@ -45,7 +45,8 @@ const letters = (name: string) => name.replace(/\(.*?\)|\|.*$/g, ' ').split(/\s+
 /** A small square for the client: its logo when it has one, or its letters on its colour. Agency and new clients are grey. */
 export function ClientTile({ client, size = 22 }: { client: TaskClientInfo | null; size?: number }) {
   const style = { width: size, height: size, borderRadius: Math.max(5, Math.round(size / 4)) };
-  if (client?.logo) return <span className="ct-tile ct-logo" style={style} aria-hidden="true"><img src={client.logo} alt="" /></span>;
+  // A logo keeps its own shape: square ones fill the tile, wide ones get a wider white box so the words stay readable.
+  if (client?.logo) return <span className="ct-tile ct-logo" style={{ height: size, minWidth: size, maxWidth: size * 3, borderRadius: style.borderRadius }} aria-hidden="true"><img src={client.logo} alt="" /></span>;
   const bg = client?.color && /^#?[0-9a-f]{6}$/i.test(client.color) ? client.color : '';
   return (
     <span className={`ct-tile${bg ? '' : ' ct-plain'}`} aria-hidden="true"

@@ -214,11 +214,11 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 /* Which client a task is for: the client's logo (or letters on its colour) and its name.
    It sits on its own line at the top of a card, so the left edge stays the priority colour. */
 .task-client { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; font: 600 12.5px/1.2 var(--font-body); color: var(--navy); }
-.task-client .tc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-client .tc-name { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .task-client.none { color: var(--muted); font-weight: 500; }
 .ct-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 700; letter-spacing: -.02em; line-height: 1; box-shadow: 0 0 0 1px rgba(13, 27, 61, .14); overflow: hidden; }
 .ct-tile.ct-logo { background: #fff; }
-.ct-tile.ct-logo img { width: 100%; height: 100%; object-fit: contain; padding: 1px; }
+.ct-tile.ct-logo img { display: block; height: 100%; width: auto; max-width: 100%; object-fit: contain; padding: 1px 2px; }
 .ct-tile.ct-plain { background: var(--line); color: var(--muted); }
 :root[data-theme='dark'] .ct-tile { box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
 .task-card-top { width: 100%; gap: 8px; align-items: center; }
@@ -226,12 +226,13 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .task-card-top .prio { flex: none; }
 
 /* A row of buttons, one per client, above the board and list. */
-.client-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.client-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 4px; }
+@media (max-width: 760px) { .client-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; margin: 0 -4px; padding: 2px 4px 6px; } }
 .client-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); background: var(--white); color: var(--navy); border-radius: 999px; padding: 5px 12px 5px 6px; font: 600 13px var(--font-body); cursor: pointer; min-height: 36px; }
 .client-chip.all { padding-left: 12px; }
 .client-chip b { font: 700 12px var(--font-head); color: var(--muted); }
 .client-chip .task-client { font-size: 13px; }
-.client-chip .task-client .tc-name { max-width: 180px; }
+.client-chip .task-client .tc-name { -webkit-line-clamp: 1; white-space: nowrap; }
 .client-chip:hover { border-color: var(--stone, #9aa7bd); }
 .client-chip[aria-pressed='true'] { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
 .client-chip[aria-pressed='true'] b { color: var(--navy); }
