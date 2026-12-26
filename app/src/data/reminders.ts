@@ -34,7 +34,8 @@ export function waitingForApproval(items: ViewItem[], publishedIds: string[], ap
 /** The client's WhatsApp number as digits with the country code, or null when none is saved. */
 export const clientWhatsApp = (typed?: string | null) => leadPhones(typed ?? undefined)[0] ?? null;
 
-const kindWords = (list: ViewItem[]) => {
+/** "posts", "Stories" or "posts and Stories", for what's in the list. */
+export const kindWords = (list: ViewItem[]) => {
   const stories = list.filter((i) => i.kind === 'story').length;
   const posts = list.length - stories;
   if (!stories) return posts === 1 ? 'post' : 'posts';

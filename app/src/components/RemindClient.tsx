@@ -5,7 +5,7 @@ import type { ApprovalReminder, Campaign, ViewItem } from '../data/calendars';
 import type { Client } from '../data/clients';
 import type { Feedback } from '../data/feedback';
 import { fmtDay } from '../data/people';
-import { approvalReminderText, clientWhatsApp, recordReminder, reminderLink, undoReminder, waitingForApproval, watchPublishedPostIds } from '../data/reminders';
+import { approvalReminderText, clientWhatsApp, kindWords, recordReminder, reminderLink, undoReminder, waitingForApproval, watchPublishedPostIds } from '../data/reminders';
 import { todayStr } from '../data/tasks';
 import Icon from './Icon';
 
@@ -54,7 +54,7 @@ export default function RemindClient({ campaign, items, approved, linkId, client
   return (
     <div className="remind no-print">
       <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <span><strong>{n} of {waiting.onLink.length}</strong> on the client link still {n === 1 ? 'waits' : 'wait'} for the client's approval{waiting.soonest ? `. The first is planned for ${fmtDay(waiting.soonest)}.` : '.'}</span>
+        <span><strong>{n === waiting.onLink.length ? (n === 1 ? 'The only one' : `All ${n}`) : `${n} of the ${waiting.onLink.length}`}</strong> {kindWords(waiting.onLink)} on the client link {n === 1 ? 'is' : 'are'} still waiting for the client's approval.{waiting.soonest ? ` The first is planned for ${fmtDay(waiting.soonest)}.` : ''}</span>
         <span className="row" style={{ gap: 6 }}>
           <a className="btn reach-wa" href={reminderLink(digits?.digits ?? null, text)} target="_blank" rel="noreferrer noopener"
             onClick={pressed} onAuxClick={(e) => { if (e.button === 1) pressed(); }}
