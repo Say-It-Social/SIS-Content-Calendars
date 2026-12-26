@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth, useMember } from '../auth';
-import { addMember, removeMember, ROLES, roleLabel, updateMember, watchMembers, type Member, type Role } from '../data/members';
+import { addMember, cleanPhone, removeMember, ROLES, roleLabel, updateMember, watchMembers, type Member, type Role } from '../data/members';
 
 export default function TeamPage() {
   const { member, me } = useMember();
@@ -68,9 +68,9 @@ export default function TeamPage() {
       <section className="card">
         <div className="table-wrap">
           <table className="list stack-on-phone">
-            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Leads</th>{isAdmin && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Leads</th><th>Morning reminder on WhatsApp</th>{isAdmin && <th><span className="sr-only">Actions</span></th>}</tr></thead>
             <tbody>
-              {members === null && <tr><td colSpan={5} className="muted">Loading…</td></tr>}
+              {members === null && <tr><td colSpan={6} className="muted">Loading…</td></tr>}
               {members?.map((m) => {
                 const self = signInRequired && m.email === me;
                 return (
@@ -88,6 +88,9 @@ export default function TeamPage() {
                       {isAdmin && !self && m.role !== 'admin' ? (
                         <input type="checkbox" aria-label={`Leads access for ${m.name || m.email}`} checked={m.leads} onChange={(e) => void run(() => updateMember(me, m.email, { leads: e.target.checked }), 'Leads access changed.')} />
                       ) : (m.leads || m.role === 'admin' ? 'Yes' : 'No')}
+                    </td>
+                    <td data-label="Morning reminder">
+                      <ReminderCell m={m} canEdit={isAdmin} onSave={(patch, done) => run(() => updateMember(me, m.email, patch), done)} />
                     </td>
                     {isAdmin && (
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -107,7 +110,42 @@ export default function TeamPage() {
             </tbody>
           </table>
         </div>
+        <p className="small muted" style={{ margin: '12px 0 0' }}>
+          Each morning the hub can send people a WhatsApp message with their overdue tasks and the ones due today and tomorrow.
+          People with nothing due get no message.
+        </p>
       </section>
     </>
+  );
+}
+
+/** A person's WhatsApp number and whether they get the morning task reminder. Admins edit it. */
+function ReminderCell({ m, canEdit, onSave }: { m: Member; canEdit: boolean; onSave: (patch: Partial<Pick<Member, 'phone' | 'reminders'>>, done: string) => Promise<void> }) {
+  const [phone, setPhone] = useState(m.phone ?? '');
+  const [bad, setBad] = useState(false);
+  useEffect(() => setPhone(m.phone ?? ''), [m.phone]);
+  const on = m.reminders !== false;
+  const who = m.name || m.email;
+  if (!canEdit) return <span>{m.phone ? `${m.phone}${on ? '' : ' (off)'}` : 'No number yet'}</span>;
+  const changed = phone.trim() !== (m.phone ?? '');
+  const save = () => {
+    const clean = cleanPhone(phone);
+    if (clean === null) { setBad(true); return; }
+    setBad(false);
+    void onSave({ phone: clean }, clean ? `Saved ${who}'s WhatsApp number.` : `Removed ${who}'s WhatsApp number.`);
+  };
+  return (
+    <div className="stack" style={{ gap: 6, minWidth: 220 }}>
+      <form className="row" style={{ gap: 6, flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <input className="input" type="tel" inputMode="tel" placeholder="+91 98765 43210" aria-label={`WhatsApp number for ${who}`} aria-invalid={bad || undefined}
+          value={phone} onChange={(e) => { setPhone(e.target.value); setBad(false); }} style={{ minWidth: 0 }} />
+        {changed && <button className="btn">Save</button>}
+      </form>
+      {bad && <span className="small" style={{ color: 'var(--p-urgent)' }}>Enter the number with its country code, like +91 98765 43210.</span>}
+      <label className="row small" style={{ gap: 8 }}>
+        <input type="checkbox" checked={on} disabled={!m.phone} onChange={(e) => void onSave({ reminders: e.target.checked }, e.target.checked ? `Morning reminders on for ${who}.` : `Morning reminders off for ${who}.`)} />
+        {m.phone ? 'Send the morning reminder' : 'Add a number to send reminders'}
+      </label>
+    </div>
   );
 }

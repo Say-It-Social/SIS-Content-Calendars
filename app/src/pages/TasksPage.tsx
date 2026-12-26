@@ -39,7 +39,8 @@ export default function TasksPage() {
 
   const [view, setView] = useState<View>('board');
   const [scope, setScope] = useState<'mine' | 'all'>(myEmail ? 'mine' : 'all');
-  const [quick, setQuick] = useState<Quick>('open');
+  const asked = params.get('quick');
+  const [quick, setQuick] = useState<Quick>(asked === 'overdue' || asked === 'today' || asked === 'week' ? asked : 'open');
   const [f, setF] = useState({ client: params.get('client') ?? '', person: '', priority: '', q: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);

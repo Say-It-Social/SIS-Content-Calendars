@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useClients, useMembers } from '../data/useCalendar';
 import { formatLabel, platformLabel } from '../data/calendars';
-import { addDays, assigneesOf, clientOf, todayStr, watchProspects, type Prospect } from '../data/tasks';
+import { addDays, assigneesOf, clientOf, isDueToday, isOverdue, todayStr, watchProspects, watchTasks, type Prospect, type Task } from '../data/tasks';
+import { useMember } from '../auth';
 import { needsApproval, toMake, useDayPlan, type DayItem, type DayShoot } from '../data/today';
-import { fmtDay, initials, personName } from '../data/people';
+import { fmtDay, initials, personName, sameEmail } from '../data/people';
 import type { Member } from '../data/members';
 import StatusPill from './StatusPill';
 import ClientMark from './ClientMark';
@@ -96,6 +97,25 @@ function ShootRow({ s, today }: { s: DayShoot; today: string }) {
         {s.shoot.priority === 'optional' ? <span className="pill">Optional</span> : <span className="pill pill-waiting">Must go</span>}
       </span>
     </Link>
+  );
+}
+
+/** The signed-in person's own overdue and due-today tasks, so they see them as soon as the hub opens. */
+function MyTasksNote() {
+  const { member } = useMember();
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  useEffect(() => (member.email ? watchTasks(setTasks, () => setTasks(null)) : undefined), [member.email]);
+  if (!member.email || !tasks) return null;
+  const mine = tasks.filter((t) => assigneesOf(t).some((e) => sameEmail(e, member.email)));
+  const late = mine.filter((t) => isOverdue(t)).length;
+  const today = mine.filter((t) => isDueToday(t)).length;
+  if (!late && !today) return null;
+  const parts = [late ? `${late} overdue task${late === 1 ? '' : 's'}` : '', today ? `${today} ${late ? '' : `task${today === 1 ? '' : 's'} `}due today` : ''].filter(Boolean);
+  return (
+    <div className={late ? 'error' : 'notice'} role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+      <span>{member.name ? `${member.name.split(' ')[0]}, you` : 'You'} have {parts.join(' and ')}.</span>
+      <Link to={`/tasks?quick=${late ? 'overdue' : 'today'}`} className="btn-link">Open my tasks</Link>
+    </div>
   );
 }
 
@@ -237,6 +257,7 @@ export default function TodayView() {
         {controls}
       </div>
       {plan.err && <div className="error" role="alert">{plan.err}</div>}
+      <MyTasksNote />
       {stats}
       {body}
     </>

@@ -16,6 +16,10 @@ export interface Member {
   role: Role;
   /** Leads hold contact details, so only admins and people given this can see them. */
   leads: boolean;
+  /** WhatsApp number for the morning task reminder, with country code (e.g. +91 98765 43210). */
+  phone?: string;
+  /** False turns the morning task reminder off for this person. Missing means on. */
+  reminders?: boolean;
   addedBy: string;
   addedAt?: Timestamp | null;
 }
@@ -61,7 +65,7 @@ export async function addMember(by: string, input: { email: string; name: string
   await logActivity(by, 'added a team member', id);
 }
 
-export async function updateMember(by: string, email: string, patch: Partial<Pick<Member, 'role' | 'leads' | 'name'>>) {
+export async function updateMember(by: string, email: string, patch: Partial<Pick<Member, 'role' | 'leads' | 'name' | 'phone' | 'reminders'>>) {
   await updateDoc(doc(membersCol, memberId(email)), { ...patch, updatedBy: by, updatedAt: serverTimestamp() });
   await logActivity(by, 'changed a team member', memberId(email));
 }
@@ -69,4 +73,14 @@ export async function updateMember(by: string, email: string, patch: Partial<Pic
 export async function removeMember(by: string, email: string) {
   await deleteDoc(doc(membersCol, memberId(email)));
   await logActivity(by, 'removed a team member', memberId(email));
+}
+
+/** A WhatsApp number as +<country code><number>, '' when left empty, or null when it doesn't look like a number. A 10-digit number is taken as Indian. */
+export function cleanPhone(raw: string) {
+  let d = raw.replace(/[^\d]/g, '');
+  if (raw.trim() === '') return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (d.length === 10) d = `91${d}`;
+  return d.length >= 11 && d.length <= 15 ? `+${d}` : null;
 }

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const root = process.cwd();
 const out = join(root, 'site');
-const skip = new Set(['app', 'rules-tests', 'site', 'node_modules', '.git', '.github', '.vercel',
+const skip = new Set(['app', 'api', 'rules-tests', 'site', 'node_modules', '.git', '.github', '.vercel',
   'vercel.json', 'firebase.json', 'firestore.rules', 'README.md']);
 
 execSync('npm run build', { cwd: join(root, 'app'), stdio: 'inherit' });
