@@ -68,7 +68,12 @@ export interface Campaign {
   shoots?: Shoot[];
   /** Whether the client link shows the shoot days too. */
   shootsOnClientLink?: boolean;
+  /** The last time someone pressed Remind on WhatsApp for this calendar. */
+  lastReminder?: ApprovalReminder | null;
 }
+
+/** A press of Remind on WhatsApp. The hub can't tell whether the message was sent, only that WhatsApp was opened with it. */
+export interface ApprovalReminder { at: string; by: string; name: string; waiting: number }
 
 export interface Item {
   id: string;

@@ -27,6 +27,7 @@ import { addProspect, clientOptions, createTask, relinkShootTasks, todayStr, wat
 import { fmtDay } from '../data/people';
 import './calendar.css';
 import ClientReport from '../components/ClientReport';
+import RemindClient from '../components/RemindClient';
 import './work.css';
 
 type View = 'month' | 'list' | 'board' | 'report';
@@ -282,6 +283,7 @@ export default function CalendarPage() {
           )}
         </div>
       )}
+      {campaign.publishedTo && canEdit && <RemindClient campaign={campaign} items={items} approved={approved} linkId={campaign.publishedTo} client={client} />}
       {linkNote && (
         <div className="notice no-print row between" role="status">
           <span className="small">{linkNote.copied ? 'Client link copied. Paste it to the client: ' : 'Published. Copy this link for the client: '}<a href={linkNote.url} target="_blank" rel="noreferrer">{linkNote.url}</a></span>

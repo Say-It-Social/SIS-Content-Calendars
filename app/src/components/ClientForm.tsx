@@ -8,7 +8,7 @@ export default function ClientForm({ initial, busy, submitLabel, onSubmit, onCan
 }) {
   const [d, setD] = useState<ClientDetails>({
     name: initial?.name ?? '', brand: initial?.brand ?? '', location: initial?.location ?? '',
-    platforms: initial?.platforms ?? '', color: initial?.color ?? CLIENT_COLORS[0]!, logo: initial?.logo ?? null,
+    platforms: initial?.platforms ?? '', color: initial?.color ?? CLIENT_COLORS[0]!, logo: initial?.logo ?? null, whatsapp: initial?.whatsapp ?? '',
   });
   const [logoErr, setLogoErr] = useState('');
   const pickLogo = async (file?: File) => {
@@ -25,6 +25,8 @@ export default function ClientForm({ initial, busy, submitLabel, onSubmit, onCan
         <label className="field"><span>Brand or business</span><input className="input" value={d.brand} onChange={set('brand')} placeholder="Organic skincare" /></label>
         <label className="field"><span>Location</span><input className="input" value={d.location} onChange={set('location')} placeholder="Mumbai" /></label>
         <label className="field"><span>Platforms</span><input className="input" value={d.platforms} onChange={set('platforms')} placeholder="Instagram, Facebook" /></label>
+        <label className="field"><span>WhatsApp number for approvals</span><input className="input" type="tel" value={d.whatsapp ?? ''} onChange={set('whatsapp')} placeholder="+91 98765 43210" />
+          <span className="small muted">Remind on WhatsApp opens a chat with this number. Only the team sees it.</span></label>
       </div>
       <div className="field">
         <span>Logo</span>
