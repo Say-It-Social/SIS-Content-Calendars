@@ -290,7 +290,9 @@ function NextChip({ l, today, prefix }: { l: Lead; today: string; prefix?: boole
   if (!l.next_followup) return <>{prefix ? null : '—'}</>;
   const d = dueInfo(l, today);
   if (!d.due) return <span className="muted">{prefix ? 'Next ' : ''}{day(l.next_followup)}</span>;
-  return <span className={`due-chip ${d.late ? 'late' : 'today'}`} title={d.what}>{d.late ? `${day(l.next_followup)}, ${d.days} day${d.days === 1 ? '' : 's'} late` : `${prefix ? 'Follow up ' : ''}Today`}</span>;
+  const chip = <span className={`due-chip ${d.late ? 'late' : 'today'}`} title={d.what}>{d.late ? `${d.days} day${d.days === 1 ? '' : 's'} late` : prefix ? 'Follow up today' : 'Today'}</span>;
+  if (prefix) return d.late ? <span className="row" style={{ gap: 4 }}><span className="muted">Due {day(l.next_followup)}</span>{chip}</span> : chip;
+  return <span className="last-contact"><span>{d.late ? day(l.next_followup) : d.what}</span>{chip}{d.late && <span className="small muted">{d.what}</span>}</span>;
 }
 
 /**
@@ -398,7 +400,7 @@ function FollowupDue({ lead, canEdit, run }: { lead: Lead; canEdit: boolean; run
   const last = stepOf(lead) >= 3;
   return (
     <section className={`followup-due${d.late ? ' late' : ''}`} aria-label="Follow-up due">
-      <b>{last ? 'No reply in 10 days' : `${d.what} is due ${d.late ? `since ${day(lead.next_followup)}` : 'today'}`}</b>
+      <b>{last ? 'No reply in 10 days' : d.late ? `${d.what} was due on ${day(lead.next_followup)}` : `${d.what} is due today`}</b>
       <span className="small">{last ? 'All three messages have gone out. You can close it as Lost, or give it another week.' : `Press WhatsApp or Email below. The ${d.what.toLowerCase()} message is typed in for you.`}</span>
       {last && canEdit && (
         <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -469,13 +471,13 @@ function ContactRow({ lead, e, canEdit, run }: { lead: Lead; e: ReachEntry; canE
 }
 
 /** An update added by hand: when, how, which message if it was one, what came of it, and a note. */
-function AddUpdate({ lead, onSave, onCancel }: { lead: Lead; onSave: (u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg }, by: string) => Promise<void>; onCancel: () => void }) {
+function AddUpdate({ lead, onSave, onCancel }: { lead: Lead; onSave: (u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg; next?: string }, by: string) => Promise<void>; onCancel: () => void }) {
   const { member } = useMember();
-  const [u, setU] = useState({ how: 'WhatsApp', date: localToday(), outcome: 'no_reply' as Outcome, note: '', message: nextMsgOf(lead) as FollowMsg | '' });
+  const [u, setU] = useState({ how: 'WhatsApp', date: localToday(), outcome: 'no_reply' as Outcome, note: '', message: nextMsgOf(lead) as FollowMsg | '', next: '' });
   const isMsg = ['WhatsApp', 'Email', 'Instagram DM', 'LinkedIn'].includes(u.how);
   const effect = OUTCOMES.find((x) => x.value === u.outcome)!.effect;
   return (
-    <form className="add-update" onSubmit={(e) => { e.preventDefault(); void onSave({ ...u, message: isMsg && u.message ? u.message : undefined }, member.name || member.email || 'Someone'); }}>
+    <form className="add-update" onSubmit={(e) => { e.preventDefault(); void onSave({ ...u, message: isMsg && u.message ? u.message : undefined, next: u.next || undefined }, member.name || member.email || 'Someone'); }}>
       <div className="form-grid">
         <label className="field"><span>When</span><input className="input" type="date" required max={localToday()} value={u.date} onChange={(e) => setU({ ...u, date: e.target.value })} /></label>
         <label className="field"><span>How</span><select className="input" value={u.how} onChange={(e) => setU({ ...u, how: e.target.value })}>{CONTACT_WAYS.map((w) => <option key={w}>{w}</option>)}</select></label>
@@ -483,7 +485,8 @@ function AddUpdate({ lead, onSave, onCancel }: { lead: Lead; onSave: (u: { how: 
         <label className="field"><span>What came of it</span><select className="input" value={u.outcome} onChange={(e) => setU({ ...u, outcome: e.target.value as Outcome })}>{OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
       </div>
       <label className="field"><span>Note</span><textarea className="input" rows={2} placeholder="What they said, or what's next" value={u.note} onChange={(e) => setU({ ...u, note: e.target.value })} /></label>
-      <p className="small muted" style={{ margin: 0 }}>{effect}</p>
+      <label className="field"><span>Next follow-up (leave empty to set it by itself)</span><input className="input" type="date" min={u.date} value={u.next} onChange={(e) => setU({ ...u, next: e.target.value })} /></label>
+      <p className="small muted" style={{ margin: 0 }}>{u.next ? `Next follow-up will be ${day(u.next)}.` : effect}</p>
       <span className="row" style={{ gap: 8 }}><button className="btn btn-primary" type="submit">Add update</button><button className="btn-link small" type="button" onClick={onCancel}>Cancel</button></span>
     </form>
   );
@@ -595,7 +598,7 @@ function ReachOut({ lead, canEdit, onEdit, templates }: { lead: Lead; canEdit: b
         <p className="reach-warn small" role="note">The message still has {left.join(', ')} in it. {left.some((x) => /your name/i.test(x)) && !me ? 'Pick your name under Working as and it fills in by itself, or edit the message' : 'Edit the message'} before you press Send.</p>
       )}
       {hadName && <p className="small muted" style={{ margin: 0 }}>[Your Name] is filled in as {me}, from Working as.</p>}
-      {wa && <details className="reach-msg" open={!first}><summary>{first ? 'WhatsApp message' : `${followMsgLabel(msg)} message`}</summary><p className="prose">{wa}</p></details>}
+      {wa && <details className="reach-msg"><summary>{first ? 'WhatsApp message' : `${followMsgLabel(msg)} message`}</summary><p className="prose">{wa}</p></details>}
       {emailBody && m && (
         <details className="reach-msg"><summary>Email message</summary>
           <p className="small" style={{ margin: '6px 0 0' }}><b>Subject:</b> {emailSubject}</p>

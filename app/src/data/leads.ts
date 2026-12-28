@@ -543,14 +543,17 @@ export async function recordReach(lead: Lead, how: 'WhatsApp' | 'Email', by: str
 }
 
 /** An update added by hand: a call, a meeting, or a message sent from the phone, with its date and what came of it. */
-export async function addUpdate(lead: Lead, u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg }, by: string) {
+export async function addUpdate(lead: Lead, u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg; next?: string }, by: string) {
   const entry: ReachEntry = { how: u.how, by, date: u.date, at: new Date().toISOString(), outcome: u.outcome, manual: true };
   if (u.note.trim()) entry.note = u.note.trim();
   if (u.message) entry.message = u.message;
   // A message or a call counts towards the follow-ups. A meeting or an in-person visit is a conversation, so its
   // outcome decides what happens next.
   const counts = ['WhatsApp', 'Email', 'Call', 'Instagram DM', 'LinkedIn'].includes(u.how);
-  await updateDoc(doc(leadsCol, lead.id), contactPatch(lead, entry, counts));
+  const patch = contactPatch(lead, entry, counts);
+  // A date picked by hand ("doctor is back on 2 Jan") wins over the schedule and the outcome.
+  if (u.next) patch.next_followup = u.next;
+  await updateDoc(doc(leadsCol, lead.id), patch);
 }
 
 /** What an outcome changes on the lead: anything but "No reply yet" stops the follow-ups. */
