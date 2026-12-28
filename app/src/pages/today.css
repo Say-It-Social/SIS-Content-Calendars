@@ -84,3 +84,5 @@
   .td-client { padding: 14px; }
   .td-open { font-size: 13px; }
 }
+.td-task.late { --pc: var(--p-urgent); }
+.td-task.today { --pc: var(--p-high); }

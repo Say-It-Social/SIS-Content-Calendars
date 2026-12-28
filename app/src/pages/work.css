@@ -245,3 +245,29 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .client-chip[aria-pressed='true'] b { color: var(--navy); }
 .td-task .task-client { font-size: 12px; }
 @media print { .client-chips { display: none; } }
+
+/* ── Lead follow-ups ── */
+.followup-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 12px; background: var(--white); box-shadow: inset 4px 0 0 var(--line); }
+.followup-bar.due { background: var(--p-high-tint); color: var(--p-high-ink); box-shadow: inset 4px 0 0 var(--p-high); }
+.followup-bar.late { background: var(--p-urgent-tint); color: var(--p-urgent-ink); box-shadow: inset 4px 0 0 var(--p-urgent); }
+.followup-bar-text { display: flex; flex-direction: column; gap: 2px; }
+.followup-bar .btn[aria-pressed='true'] { background: var(--navy); color: var(--white); }
+.last-contact { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.outcome-tag { display: inline-block; font-size: 12px; line-height: 18px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; background: var(--soft-2); color: var(--navy); }
+.outcome-tag.good { background: var(--s-done-tint); color: var(--s-done-ink); }
+.outcome-tag.stop { background: var(--soft-2); color: var(--muted); }
+.followup-due { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--p-high-tint); color: var(--p-high-ink); box-shadow: inset 4px 0 0 var(--p-high); }
+.followup-due.late { background: var(--p-urgent-tint); color: var(--p-urgent-ink); box-shadow: inset 4px 0 0 var(--p-urgent); }
+.reach-pick { background: var(--soft-2); align-self: flex-start; flex-wrap: wrap; }
+.reach-pick button { padding: 6px 10px; min-height: 32px; font-size: 12px; }
+.contact-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.contact-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--soft); box-shadow: inset 3px 0 0 var(--silver); }
+.contact-row.good { box-shadow: inset 3px 0 0 var(--s-done); }
+.contact-row.stop { box-shadow: inset 3px 0 0 var(--muted); }
+.contact-top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.contact-outcome select { height: 34px; font-size: 13px; }
+.contact-note { margin: 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; white-space: pre-wrap; }
+.contact-note > span:first-child { flex-basis: 100%; }
+.contact-note-form, .add-update { display: flex; flex-direction: column; gap: 8px; }
+.add-update { padding: 12px; border-radius: 10px; background: var(--soft); }
+.btn-link.danger { color: var(--p-urgent-ink); }

@@ -1,7 +1,7 @@
-import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore';
+import { addDoc, arrayUnion, collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { parseCsv, readSheets } from './sheets';
-import { PRIORITIES, type Priority } from './tasks';
+import { addDays, PRIORITIES, type Priority } from './tasks';
 
 // Leads keep the fields that team.html reads and writes, so both pages work on the same list until switch-over.
 
@@ -49,8 +49,21 @@ export interface LeadFields {
 }
 export interface LeadNote { label: string; text: string }
 /** One press of the WhatsApp or Email button. It records that the chat or mail was opened, not that it was sent. */
-export interface ReachEntry { how: 'WhatsApp' | 'Email'; by: string; date: string; at: string }
-export interface Lead extends Partial<LeadFields> { id: string; brand: string; status: LeadStatus; sr?: number; assignee?: string; createdAt?: Timestamp | null; reach_log?: ReachEntry[] }
+export interface ReachEntry {
+  how: string; by: string; date: string; at: string;
+  /** Which message the button had typed in: the first message, follow-up 1 or follow-up 2. */
+  message?: FollowMsg;
+  /** What came of it, picked by the team afterwards. No outcome means no reply yet. */
+  outcome?: Outcome;
+  note?: string;
+  /** Added by hand under "Add an update" (a call, a meeting, a message sent from the phone), not by a button. */
+  manual?: boolean;
+}
+export interface Lead extends Partial<LeadFields> {
+  id: string; brand: string; status: LeadStatus; sr?: number; assignee?: string; createdAt?: Timestamp | null; reach_log?: ReachEntry[];
+  /** How many messages have gone out: 1 after the first message, 2 after follow-up 1, 3 after follow-up 2. */
+  followup_step?: number;
+}
 
 type TextKey = Exclude<keyof LeadFields, 'notes' | 'status'>;
 export const LEAD_FIELDS: { key: TextKey; label: string; long?: boolean; type?: string }[] = [
@@ -82,7 +95,8 @@ const leadsCol = collection(db, 'leads');
 
 export function watchLeads(onChange: (l: Lead[]) => void, onError: (e: Error) => void) {
   return onSnapshot(leadsCol, (snap) => {
-    const leads = snap.docs.map((d) => ({ ...(d.data() as Omit<Lead, 'id'>), id: d.id }));
+    // Documents whose id starts with "_" hold the Leads page's own settings (the follow-up messages), not leads.
+    const leads = snap.docs.filter((d) => !d.id.startsWith('_')).map((d) => ({ ...(d.data() as Omit<Lead, 'id'>), id: d.id }));
     leads.sort((a, b) => (a.sr || 999) - (b.sr || 999));
     onChange(leads);
   }, onError);
@@ -400,31 +414,197 @@ export const mailLink = (to: string, subject?: string, body?: string) => {
 export const fillName = (text: string | undefined, name: string) => (text && name ? text.replace(/\[\s*your name\s*\]/gi, name) : text ?? '');
 export const placeholders = (text?: string) => [...new Set((text ?? '').match(/\[[^\]\n]{2,30}\]/g) ?? [])];
 
-// ── Follow-up dates that fill themselves in ──
-// Pressing WhatsApp or Email sets the lead's Last follow-up to today and How you reached them to that way, and keeps
-// a short record of the press. The hub can't see whether the message was sent, so the change can be undone at once,
-// and the date can still be changed under Edit lead.
+// ── Follow-ups ──
+// When is a lead due a follow-up, and what does the follow-up say?
+// Pressing WhatsApp or Email (or adding an update by hand) records the contact with its date, and sets Next
+// follow-up from the schedule below: 3 days after the first message, 4 days after follow-up 1, and a last check
+// 3 days after follow-up 2, which is day 10. Picking an outcome such as "Replied" or "Not interested" stops it.
+// The hub can't see whether a message was sent, so every press can be undone and every date changed by hand.
 
 /** Today on this computer's calendar, as YYYY-MM-DD. */
 export const localToday = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-export interface ReachUndo { id: string; entries: ReachEntry[]; last_followup: string; mode: string }
+export type FollowMsg = 'first' | 'f1' | 'f2';
+export const FOLLOW_MSGS: { value: FollowMsg; label: string }[] = [
+  { value: 'first', label: 'First message' },
+  { value: 'f1', label: 'Follow-up 1' },
+  { value: 'f2', label: 'Follow-up 2' },
+];
+export const followMsgLabel = (m?: string) => FOLLOW_MSGS.find((x) => x.value === m)?.label ?? '';
 
-export async function recordReach(lead: Lead, how: ReachEntry['how'], by: string): Promise<ReachUndo> {
+/** Days from each message to the next follow-up, by how many messages have gone out. 3 + 4 + 3 = day 10. */
+export const FOLLOW_GAPS: Record<number, number> = { 1: 3, 2: 4, 3: 3 };
+/** Stages where follow-ups set themselves. Proposal sent, Won and Lost are left to the team. */
+const AUTO_STAGES: LeadStatus[] = ['prospect', 'contacted', 'followup'];
+
+export type Outcome = 'no_reply' | 'replied' | 'meeting' | 'not_now' | 'not_interested' | 'wrong';
+export const OUTCOMES: { value: Outcome; label: string; effect: string; tone: 'wait' | 'good' | 'stop' }[] = [
+  { value: 'no_reply', label: 'No reply yet', effect: 'Follow-ups carry on.', tone: 'wait' },
+  { value: 'replied', label: 'Replied, talking', effect: 'Follow-ups stop. Set Next follow-up by hand if you need one.', tone: 'good' },
+  { value: 'meeting', label: 'Call or meeting booked', effect: 'Follow-ups stop. Set Next follow-up by hand if you need one.', tone: 'good' },
+  { value: 'not_now', label: 'Not now, try later', effect: 'Follow-ups stop. Set Next follow-up for when to try again.', tone: 'stop' },
+  { value: 'not_interested', label: 'Not interested', effect: 'Follow-ups stop and the lead moves to Lost.', tone: 'stop' },
+  { value: 'wrong', label: 'Wrong number or email', effect: 'Follow-ups stop. Fix the number under Edit lead.', tone: 'stop' },
+];
+export const outcomeLabel = (o?: string) => OUTCOMES.find((x) => x.value === o)?.label ?? 'No reply yet';
+/** Ways of reaching a lead for an update added by hand. */
+export const CONTACT_WAYS = ['WhatsApp', 'Email', 'Call', 'Meeting', 'In person', 'Instagram DM', 'LinkedIn', 'Other'];
+
+/** The contacts on a lead, newest first. */
+export const contactsOf = (l: Lead) => [...(l.reach_log ?? [])].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+export const lastContact = (l: Lead) => contactsOf(l)[0];
+
+/**
+ * How many messages have gone out. Leads from before follow-ups count their contacts: a lead with a Last
+ * follow-up date, or in Contacted or Follow-up, has had at least its first message.
+ */
+export function stepOf(l: Lead) {
+  if (typeof l.followup_step === 'number') return l.followup_step;
+  const days = new Set((l.reach_log ?? []).map((e) => e.date)).size;
+  if (days) return Math.min(days, 3);
+  return l.last_followup || l.status === 'contacted' || l.status === 'followup' ? 1 : 0;
+}
+/** The message the buttons use next: the first message, then follow-up 1, then follow-up 2. */
+export const nextMsgOf = (l: Lead): FollowMsg => (['first', 'f1', 'f2'] as const)[Math.min(stepOf(l), 2)]!;
+
+export interface DueInfo { due: boolean; late: boolean; days: number; what: string }
+/** Whether the lead's Next follow-up is today or has passed. Won and Lost leads are never due. */
+export function dueInfo(l: Lead, today = localToday()): DueInfo {
+  const next = (l.next_followup ?? '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(next) || l.status === 'won' || l.status === 'lost') return { due: false, late: false, days: 0, what: '' };
+  const days = Math.round((new Date(`${today}T00:00:00`).getTime() - new Date(`${next}T00:00:00`).getTime()) / 864e5);
+  const step = stepOf(l);
+  const what = step >= 3 ? 'Day 10: no reply' : step === 2 ? 'Follow-up 2' : step === 1 ? 'Follow-up 1' : 'First message';
+  return { due: days >= 0, late: days > 0, days, what };
+}
+export const isFollowupDue = (l: Lead, today = localToday()) => dueInfo(l, today).due;
+
+// The follow-up messages, kept in the hub so the team can change them. [Business name], [Contact person] and
+// [Your Name] fill themselves in. Stored with the leads, so only people with leads access read or change them.
+export interface FollowTemplates { f1: string; f2: string; subject: string; by?: string; at?: string }
+export const DEFAULT_TEMPLATES: FollowTemplates = {
+  f1: 'Hi [Contact person], just following up on my message from a few days ago about [Business name]. Would you be open to a quick 10-minute call this week? I can share two or three ideas we would try first for your Instagram and Facebook.\n\n[Your Name]\nSay It Social',
+  f2: 'Hi [Contact person], one last note from my side. If growing [Business name] online is on your list this year, I would be glad to share a short plan at no cost. If now is not the right time, no problem at all, and thank you for your time.\n\n[Your Name]\nSay It Social',
+  subject: 'Following up: an idea for [Business name]',
+};
+const templatesDoc = doc(leadsCol, '_followups');
+export function watchTemplates(onChange: (t: FollowTemplates) => void) {
+  return onSnapshot(templatesDoc, (d) => onChange({ ...DEFAULT_TEMPLATES, ...((d.data() as Partial<FollowTemplates> | undefined) ?? {}) }), () => onChange(DEFAULT_TEMPLATES));
+}
+export const saveTemplates = (t: FollowTemplates, by: string) => setDoc(templatesDoc, { f1: t.f1, f2: t.f2, subject: t.subject, by, at: new Date().toISOString() });
+
+/** A first name for "Hi …": "Dr. Rakesh Shah (Director)" becomes "Dr. Rakesh Shah". No contact person: "there". */
+const greetName = (poc?: string) => (poc ?? '').split(/[\n/,;]|\(/)[0]!.trim() || 'there';
+/** Fills [Business name], [Contact person] and [Your Name] in a follow-up message. */
+export function fillFollowup(text: string, l: Lead, me: string) {
+  const out = text.replace(/\[\s*business\s*name\s*\]/gi, l.brand).replace(/\[\s*contact\s*person\s*\]/gi, greetName(l.poc));
+  return fillName(out, me);
+}
+
+/** Everything a press or an update changes, so Undo can put it back exactly. */
+export interface ReachUndo { id: string; entries: ReachEntry[]; last_followup: string; mode: string; next_followup: string; status: LeadStatus; followup_step: number | null }
+
+/** The Next follow-up after a contact on `date`, with `step` messages out. Empty once the last check is done. */
+export const nextDateAfter = (date: string, step: number) => (FOLLOW_GAPS[step] ? addDays(date, FOLLOW_GAPS[step]!) : '');
+
+function contactPatch(l: Lead, entry: ReachEntry, countsAsMessage: boolean) {
+  const prevStep = stepOf(l);
+  // A second press on the same day (WhatsApp, then Email) is the same contact, so the count stays.
+  const sameDay = (l.reach_log ?? []).some((e) => e.date === entry.date);
+  const sent = entry.message ? FOLLOW_MSGS.findIndex((x) => x.value === entry.message) + 1 : prevStep + 1;
+  const step = countsAsMessage && !sameDay ? Math.min(3, Math.max(prevStep + 1, sent)) : prevStep;
+  const patch: Record<string, unknown> = { reach_log: arrayUnion(entry) };
+  if (!l.last_followup || entry.date >= l.last_followup.slice(0, 10)) { patch.last_followup = entry.date; patch.mode = entry.how; }
+  const stopped = entry.outcome && entry.outcome !== 'no_reply';
+  if (AUTO_STAGES.includes(l.status) && countsAsMessage) {
+    patch.followup_step = step;
+    if (!stopped) patch.next_followup = nextDateAfter(entry.date, step);
+    if (l.status === 'prospect') patch.status = step >= 2 ? 'followup' : 'contacted';
+    else if (l.status === 'contacted' && step >= 2) patch.status = 'followup';
+  }
+  if (stopped) Object.assign(patch, outcomePatch(entry.outcome!));
+  return patch;
+}
+
+const undoOf = (l: Lead, entries: ReachEntry[]): ReachUndo => ({
+  id: l.id, entries, last_followup: l.last_followup ?? '', mode: l.mode ?? '', next_followup: l.next_followup ?? '', status: l.status,
+  followup_step: typeof l.followup_step === 'number' ? l.followup_step : null,
+});
+
+/** A press of WhatsApp or Email: records the contact, moves the stage on and sets the next follow-up date. */
+export async function recordReach(lead: Lead, how: 'WhatsApp' | 'Email', by: string, message: FollowMsg): Promise<ReachUndo> {
   const date = localToday();
-  const prev = lead.reach_log?.[lead.reach_log.length - 1];
+  const prev = contactsOf(lead)[0];
   // The same person pressing the same button again on the same day keeps one record.
-  const repeat = !!prev && prev.how === how && prev.by === by && prev.date === date;
-  const entry: ReachEntry = { how, by, date, at: new Date().toISOString() };
-  const patch: Record<string, unknown> = { last_followup: date, mode: how };
-  if (!repeat) patch.reach_log = arrayUnion(entry);
-  await updateDoc(doc(leadsCol, lead.id), patch);
-  return { id: lead.id, entries: repeat ? [] : [entry], last_followup: lead.last_followup ?? '', mode: lead.mode ?? '' };
+  if (prev && prev.how === how && prev.by === by && prev.date === date) return undoOf(lead, []);
+  const entry: ReachEntry = { how, by, date, at: new Date().toISOString(), message };
+  await updateDoc(doc(leadsCol, lead.id), contactPatch(lead, entry, true));
+  return undoOf(lead, [entry]);
 }
 
-/** Puts Last follow-up and How you reached them back as they were before the press, and takes the record off. */
-export async function undoReach(u: ReachUndo) {
-  const patch: Record<string, unknown> = { last_followup: u.last_followup, mode: u.mode };
-  if (u.entries.length) patch.reach_log = arrayRemove(...u.entries);
-  await updateDoc(doc(leadsCol, u.id), patch);
+/** An update added by hand: a call, a meeting, or a message sent from the phone, with its date and what came of it. */
+export async function addUpdate(lead: Lead, u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg }, by: string) {
+  const entry: ReachEntry = { how: u.how, by, date: u.date, at: new Date().toISOString(), outcome: u.outcome, manual: true };
+  if (u.note.trim()) entry.note = u.note.trim();
+  if (u.message) entry.message = u.message;
+  // A message or a call counts towards the follow-ups. A meeting or an in-person visit is a conversation, so its
+  // outcome decides what happens next.
+  const counts = ['WhatsApp', 'Email', 'Call', 'Instagram DM', 'LinkedIn'].includes(u.how);
+  await updateDoc(doc(leadsCol, lead.id), contactPatch(lead, entry, counts));
 }
+
+/** What an outcome changes on the lead: anything but "No reply yet" stops the follow-ups. */
+function outcomePatch(o: Outcome): Record<string, unknown> {
+  if (o === 'no_reply') return {};
+  return o === 'not_interested' ? { next_followup: '', status: 'lost' } : { next_followup: '' };
+}
+
+/**
+ * Sets or changes what came of a contact. Back to "No reply yet" on the newest contact puts the follow-up date
+ * back on the schedule.
+ */
+export async function setOutcome(lead: Lead, at: string, outcome: Outcome, note?: string) {
+  const ref = doc(leadsCol, lead.id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const cur = { ...(snap.data() as Omit<Lead, 'id'>), id: lead.id } as Lead;
+    const log = (cur.reach_log ?? []).map((e) => {
+      if (e.at !== at) return e;
+      const n: ReachEntry = { ...e, outcome };
+      if (note !== undefined) { if (note.trim()) n.note = note.trim(); else delete n.note; }
+      return n;
+    });
+    const patch: Record<string, unknown> = { reach_log: log };
+    const newest = contactsOf({ ...cur, reach_log: log })[0];
+    if (newest?.at === at) {
+      Object.assign(patch, outcomePatch(outcome));
+      if (outcome === 'no_reply' && AUTO_STAGES.includes(cur.status) && !cur.next_followup) patch.next_followup = nextDateAfter(newest.date, stepOf(cur));
+    }
+    tx.update(ref, patch);
+  });
+}
+
+/** Takes a contact off the history. Dates and stage stay as they are; change them under Edit lead if needed. */
+export async function removeContact(lead: Lead, at: string) {
+  const ref = doc(leadsCol, lead.id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const log = ((snap.data() as Lead | undefined)?.reach_log ?? []).filter((e) => e.at !== at);
+    tx.update(ref, { reach_log: log });
+  });
+}
+
+/** Puts every date, the stage and the count back as they were before the press, and takes the record off. */
+export async function undoReach(u: ReachUndo) {
+  const ref = doc(leadsCol, u.id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const ats = new Set(u.entries.map((e) => e.at));
+    const log = ((snap.data() as Lead | undefined)?.reach_log ?? []).filter((e) => !ats.has(e.at));
+    tx.update(ref, { reach_log: log, last_followup: u.last_followup, mode: u.mode, next_followup: u.next_followup, status: u.status, followup_step: u.followup_step });
+  });
+}
+
+/** After the last check on day 10: close the lead as Lost, or give it more time. */
+export const closeNoReply = (lead: Lead) => updateDoc(doc(leadsCol, lead.id), { status: 'lost', next_followup: '' });
+export const snoozeFollowup = (lead: Lead, days: number) => updateDoc(doc(leadsCol, lead.id), { next_followup: addDays(localToday(), days) });

@@ -7,6 +7,7 @@ import { useMember } from '../auth';
 import { needsApproval, toMake, useDayPlan, type DayItem, type DayShoot } from '../data/today';
 import { fmtDay, initials, personName, sameEmail } from '../data/people';
 import type { Member } from '../data/members';
+import { dueInfo, lastContact, outcomeLabel, watchLeads, type Lead } from '../data/leads';
 import StatusPill from './StatusPill';
 import ClientMark from './ClientMark';
 import { DueChip, PriorityBadge, StagePill, TaskClient, taskTone } from './TaskBadges';
@@ -115,6 +116,44 @@ function MyTasksNote() {
     <div className={late ? 'error' : 'notice'} role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
       <span>{member.name ? `${member.name.split(' ')[0]}, you` : 'You'} have {parts.join(' and ')}.</span>
       <Link to={`/tasks?quick=${late ? 'overdue' : 'today'}`} className="btn-link">Open my tasks</Link>
+    </div>
+  );
+}
+
+/**
+ * Leads whose follow-up is due on the day (and, on today, any that are late), for people who can see leads.
+ * A row opens the lead on the Leads page.
+ */
+function LeadFollowups({ day, today }: { day: string; today: string }) {
+  const { member } = useMember();
+  const allowed = member.role === 'admin' || !!member.leads;
+  const [leads, setLeads] = useState<Lead[] | null>(null);
+  useEffect(() => (allowed ? watchLeads(setLeads, () => setLeads([])) : undefined), [allowed]);
+  if (!allowed || !leads) return null;
+  const due = leads.filter((l) => { const d = dueInfo(l, day); return day === today ? d.due : d.due && d.days === 0; })
+    .sort((a, b) => (a.next_followup ?? '').localeCompare(b.next_followup ?? ''));
+  return (
+    <div className="card stack td-side-card">
+      <div className="row between"><h2 className="td-side-title">Lead follow-ups</h2><Link to="/leads?due=1" className="btn-link small">All leads</Link></div>
+      {due.length ? (
+        <div className="td-tasks">
+          {due.slice(0, 8).map((l) => {
+            const d = dueInfo(l, day);
+            const c = lastContact(l);
+            return (
+              <Link key={l.id} to={`/leads?lead=${encodeURIComponent(l.id)}`} className={`td-task ${d.late ? 'late' : 'today'}`}>
+                <span className="td-title">{l.brand}</span>
+                <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <span className={`due-chip ${d.late ? 'late' : 'today'}`}>{d.late ? `${d.days} day${d.days === 1 ? '' : 's'} late` : 'Today'}</span>
+                  <span className="small">{d.what}</span>
+                </span>
+                {c && <span className="small muted">Last contact {fmtDay(c.date)} by {c.how}, {outcomeLabel(c.outcome).toLowerCase()}</span>}
+              </Link>
+            );
+          })}
+          {due.length > 8 && <Link to="/leads?due=1" className="btn-link small">{due.length - 8} more</Link>}
+        </div>
+      ) : <p className="small muted" style={{ margin: 0 }}>No lead follow-ups due {day === today ? 'today' : 'that day'}.</p>}
     </div>
   );
 }
@@ -246,6 +285,7 @@ export default function TodayView() {
             </div>
           ) : <p className="small muted" style={{ margin: 0 }}>No tasks due {rel ? rel.toLowerCase() : 'that day'}{who ? ' for this person' : ''}.</p>}
         </div>
+        <LeadFollowups day={day} today={realToday} />
       </aside>
     </div>
   );

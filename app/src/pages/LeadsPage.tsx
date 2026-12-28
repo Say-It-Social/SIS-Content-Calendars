@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon';
+import Modal from '../components/Modal';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, applyImport, blankLead, deleteLead, sameBusiness, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, localToday, mailLink, placeholders, recordReach, undoReach, waLink, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
-  updateLead, watchLeads, type CsvLead, type Lead, type LeadFields, type LeadStatus, type ParsedLeads, type ReachEntry, type ReachUndo,
+  addLead, addUpdate, applyImport, blankLead, closeNoReply, CONTACT_WAYS, contactsOf, DEFAULT_TEMPLATES, deleteLead, dueInfo, fillFollowup, FOLLOW_MSGS, followMsgLabel, isFollowupDue, lastContact, nextMsgOf, OUTCOMES, removeContact, sameBusiness, saveTemplates, setOutcome, snoozeFollowup, stepOf, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, localToday, mailLink, placeholders, recordReach, undoReach, waLink, watchTemplates, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  updateLead, watchLeads, type CsvLead, type FollowMsg, type FollowTemplates, type Lead, type LeadFields, type LeadStatus, type Outcome, type ParsedLeads, type ReachEntry, type ReachUndo,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
 import './calendar.css';
@@ -47,7 +49,10 @@ function Leads() {
   const setView = (v: View) => { setViewState(v); store.set(VIEW_KEY, v); };
   const [width, setWidth] = useState(() => clampW(Number(store.get(WIDTH_KEY)) || DEFAULT_W));
   const [folded, setFolded] = useState(false);
-  const [f, setF] = useState({ status: '', sector: '', area: '', priority: '', q: '' });
+  const [params, setParams] = useSearchParams();
+  const [f, setF] = useState({ status: '', sector: '', area: '', priority: '', q: '', due: params.get('due') === '1' });
+  const [templates, setTemplates] = useState<FollowTemplates>(DEFAULT_TEMPLATES);
+  const [editTemplates, setEditTemplates] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [mode, setMode] = useState<'view' | 'edit' | 'new'>('view');
@@ -55,6 +60,14 @@ function Leads() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => watchLeads(setLeads, (e) => setErr(e.message)), []);
+  useEffect(() => watchTemplates(setTemplates), []);
+  // ?lead=… (from the Today page) opens that lead once the list has loaded.
+  const wanted = params.get('lead');
+  useEffect(() => {
+    if (!wanted || !leads) return;
+    if (leads.some((l) => l.id === wanted)) { setSelected(wanted); setMode('view'); setFolded(false); }
+    const next = new URLSearchParams(params); next.delete('lead'); next.delete('due'); setParams(next, { replace: true });
+  }, [wanted, leads]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3500); return () => clearTimeout(t); }, [toast]);
 
   const all = leads ?? [];
@@ -62,8 +75,13 @@ function Leads() {
   const areas = useMemo(() => [...new Set(all.map((l) => l.area).filter(Boolean) as string[])].sort(), [all]);
   const priorities = useMemo(() => LEAD_PRIORITIES.filter((p) => all.some((l) => l.priority === p.value)), [all]);
   const owners = useMemo(() => [...new Set([...members.map((m) => m.name).filter(Boolean), ...all.map((l) => l.assignee).filter(Boolean) as string[]])].sort(), [members, all]);
-  const shown = all.filter((l) => (!f.status || l.status === f.status) && (!f.sector || l.sector === f.sector) && (!f.area || l.area === f.area) && (!f.priority || l.priority === f.priority) &&
+  const today = localToday();
+  const dueList = all.filter((l) => isFollowupDue(l, today));
+  const lateCount = dueList.filter((l) => dueInfo(l, today).late).length;
+  const shown = all.filter((l) => (!f.due || isFollowupDue(l, today)) && (!f.status || l.status === f.status) && (!f.sector || l.sector === f.sector) && (!f.area || l.area === f.area) && (!f.priority || l.priority === f.priority) &&
     (!f.q || [l.brand, l.sector, l.area, l.poc].filter(Boolean).join(' ').toLowerCase().includes(f.q.toLowerCase())));
+  // Showing only the leads due: the latest date first, so the longest wait is at the top.
+  if (f.due) shown.sort((a, b) => (a.next_followup ?? '').localeCompare(b.next_followup ?? '') || (a.sr || 999) - (b.sr || 999));
   const sel = all.find((l) => l.id === selected) ?? null;
 
   const run = async (fn: () => Promise<unknown>, done?: string) => {
@@ -102,6 +120,7 @@ function Leads() {
         <div><h1>Leads</h1><p className="muted" style={{ margin: '4px 0 0' }}>{signInRequired ? 'Only admins and people given leads access see this page.' : 'Once sign-in is on, only admins and people given leads access will see this page.'}</p></div>
         {canEdit && (
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <button className="btn" onClick={() => setEditTemplates(true)} title="The messages the WhatsApp and Email buttons use for follow-ups">Follow-up messages</button>
             <button className="btn" onClick={() => fileRef.current?.click()} title="A CSV or Excel (.xlsx) file with a Brand Name column">Import CSV or Excel</button>
             <input ref={fileRef} type="file" accept={FILE_TYPES} hidden onChange={pickFile} />
             <button className="btn btn-primary" onClick={startNew}>Add lead</button>
@@ -110,6 +129,15 @@ function Leads() {
       </div>
       {err && <div className="error" role="alert">{err}</div>}
       {toast && <div className="notice" role="status">{toast}</div>}
+      {editTemplates && <TemplatesModal value={templates} onClose={() => setEditTemplates(false)} onSave={async (t) => { if (await run(() => saveTemplates(t, member.name || member.email || 'Someone'), 'Follow-up messages saved.')) setEditTemplates(false); }} />}
+
+      <div className={`followup-bar${dueList.length ? (lateCount ? ' late' : ' due') : ''}`} role="status">
+        <span className="followup-bar-text">
+          <b>{dueList.length ? `${dueList.length} ${dueList.length === 1 ? 'lead is' : 'leads are'} due a follow-up` : 'No follow-ups due today'}</b>
+          <span className="small">{dueList.length ? (lateCount ? `${lateCount} of them ${lateCount === 1 ? 'was' : 'were'} due before today.` : 'All of them are due today.') : 'Pressing WhatsApp or Email sets the next follow-up date by itself.'}</span>
+        </span>
+        {(dueList.length > 0 || f.due) && <button className="btn" aria-pressed={f.due} onClick={() => setF({ ...f, due: !f.due })}>{f.due ? 'Show all leads' : 'Show only these'}</button>}
+      </div>
 
       {csv && <ImportPreview csv={csv} existing={all} onCancel={() => setCsv(null)} onImport={async (add, update, progress) => {
         const done = [add.length && `added ${add.length} new ${add.length === 1 ? 'lead' : 'leads'}`, update.length && `updated ${update.length}`].filter(Boolean).join(' and ');
@@ -158,7 +186,7 @@ function Leads() {
             <div className="card" style={{ padding: 8 }}>
               <div className="table-wrap">
                 <table className="list list-table stack-on-phone">
-                  <thead><tr><th>#</th><th>Business</th><th>Sector</th><th>Priority</th><th>Stage</th><th>Last follow-up</th><th>Next follow-up</th><th>Owner</th></tr></thead>
+                  <thead><tr><th>#</th><th>Business</th><th>Sector</th><th>Priority</th><th>Stage</th><th>Last contact</th><th>Next follow-up</th><th>Owner</th></tr></thead>
                   <tbody>
                     {shown.map((l) => (
                       <tr key={l.id} className="pick" aria-selected={selected === l.id} onClick={() => open(l.id)}>
@@ -167,8 +195,8 @@ function Leads() {
                         <td data-label="Sector">{l.sector || '—'}</td>
                         <td data-label="Priority">{l.priority ? <Prio p={l.priority} /> : '—'}</td>
                         <td data-label="Stage">{statusBtn(l)}</td>
-                        <td data-label="Last follow-up">{day(l.last_followup)}</td>
-                        <td data-label="Next follow-up">{day(l.next_followup)}</td>
+                        <td data-label="Last contact"><LastContact l={l} /></td>
+                        <td data-label="Next follow-up"><NextChip l={l} today={today} /></td>
                         <td data-label="Owner" onClick={(e) => e.stopPropagation()}>
                           {canEdit ? (
                             <select className="input" style={{ height: 36, minWidth: 130 }} aria-label={`Owner of ${l.brand}`} value={l.assignee ?? ''} onChange={(e) => void run(() => updateLead(l.id, { assignee: e.target.value }))}>
@@ -178,7 +206,7 @@ function Leads() {
                         </td>
                       </tr>
                     ))}
-                    {!shown.length && <tr><td colSpan={8} className="muted">No leads match.</td></tr>}
+                    {!shown.length && <tr><td colSpan={8} className="muted">{f.due ? 'No leads are due a follow-up.' : 'No leads match.'}</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -198,11 +226,12 @@ function Leads() {
                         <span className="t">{l.brand}</span>
                         <span className="small muted">{[l.sector, l.area].filter(Boolean).join(' · ') || 'No details yet'}</span>
                         {l.poc && <span className="small">{l.poc}</span>}
+                        {lastContact(l) && <span className="small"><LastContact l={l} inline /></span>}
                         {(l.priority || l.assignee || l.next_followup) && (
                           <span className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
                             {l.priority && <Prio p={l.priority} />}
-                            {l.next_followup && <span className="muted">Next {day(l.next_followup)}</span>}
-                            {l.assignee && <span className="muted">{l.next_followup ? '· ' : ''}{l.assignee}</span>}
+                            {l.next_followup && <NextChip l={l} today={today} prefix />}
+                            {l.assignee && <span className="muted">{l.assignee}</span>}
                           </span>
                         )}
                       </button>
@@ -226,7 +255,7 @@ function Leads() {
               <LeadForm initial={{ ...blankLead(), ...Object.fromEntries(Object.entries(sel!).filter(([k]) => k in blankLead())) } as LeadFields} onCancel={() => setMode('view')}
                 onSave={async (fields) => { if (await run(() => updateLead(sel!.id, fields), 'Saved.')) setMode('view'); }} />
             ) : (
-              <LeadView lead={sel!} canEdit={canEdit} onEdit={() => setMode('edit')} onCycle={() => cycle(sel!)}
+              <LeadView lead={sel!} canEdit={canEdit} templates={templates} onEdit={() => setMode('edit')} onCycle={() => cycle(sel!)} run={run}
                 onDelete={async () => { if (await run(() => deleteLead(sel!.id), `Deleted ${sel!.brand}.`)) close(); }} />
             )}
           </Drawer>
@@ -240,6 +269,28 @@ function Leads() {
 function Prio({ p }: { p: string }) {
   const label = leadPriorityLabel(p);
   return <span className={`prio${label ? ` prio-${p}` : ''}`}>{label || p}</span>;
+}
+
+/** When the lead was last contacted, how, and what came of it, e.g. "26 Dec · WhatsApp · No reply yet". */
+function LastContact({ l, inline }: { l: Lead; inline?: boolean }) {
+  const c = lastContact(l);
+  if (!c) return <>{l.last_followup ? day(l.last_followup) : '—'}</>;
+  const o = OUTCOMES.find((x) => x.value === (c.outcome ?? 'no_reply'))!;
+  if (inline) return <span className="muted">Contacted {day(c.date)} · <span className={`outcome-tag ${o.tone}`}>{o.label}</span></span>;
+  return (
+    <span className="last-contact">
+      <span>{day(c.date)}<span className="muted"> · {c.how}</span></span>
+      <span className={`outcome-tag ${o.tone}`}>{o.label}</span>
+    </span>
+  );
+}
+
+/** The Next follow-up date, red when it has passed and orange when it's today. */
+function NextChip({ l, today, prefix }: { l: Lead; today: string; prefix?: boolean }) {
+  if (!l.next_followup) return <>{prefix ? null : '—'}</>;
+  const d = dueInfo(l, today);
+  if (!d.due) return <span className="muted">{prefix ? 'Next ' : ''}{day(l.next_followup)}</span>;
+  return <span className={`due-chip ${d.late ? 'late' : 'today'}`} title={d.what}>{d.late ? `${day(l.next_followup)}, ${d.days} day${d.days === 1 ? '' : 's'} late` : `${prefix ? 'Follow up ' : ''}Today`}</span>;
 }
 
 /**
@@ -289,7 +340,9 @@ function Drawer({ title, width, folded, onWidth, onFold, onClose, closeLabel, ch
   );
 }
 
-function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; canEdit: boolean; onEdit: () => void; onCycle: () => void; onDelete: () => void }) {
+function LeadView({ lead, canEdit, templates, onEdit, onCycle, onDelete, run }: {
+  lead: Lead; canEdit: boolean; templates: FollowTemplates; onEdit: () => void; onCycle: () => void; onDelete: () => void; run: (fn: () => Promise<unknown>, done?: string) => Promise<boolean>;
+}) {
   const [confirm, setConfirm] = useState(false);
   useEffect(() => setConfirm(false), [lead.id]);
   const link = (v?: string) => (v && /^https?:\/\//i.test(v) ? <a href={v} target="_blank" rel="noreferrer noopener" style={{ overflowWrap: 'anywhere' }}>{v}</a> : v);
@@ -299,10 +352,11 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
         <span className="pill" style={{ background: LEAD_STATUSES.find((x) => x.value === lead.status)?.color, color: textOn(LEAD_STATUSES.find((x) => x.value === lead.status)?.color ?? '#E6E6E6') }}>{leadStatusLabel(lead.status)}</span>
         {canEdit && <button className="btn-link small" onClick={onCycle}>Move to {leadStatusLabel(nextLeadStatus(lead.status))}</button>}
       </div>
-      <ReachOut lead={lead} canEdit={canEdit} onEdit={onEdit} />
-      {!!lead.reach_log?.length && <ReachLog log={lead.reach_log} />}
+      <FollowupDue lead={lead} canEdit={canEdit} run={run} />
+      <ReachOut lead={lead} canEdit={canEdit} onEdit={onEdit} templates={templates} />
+      <ContactHistory lead={lead} canEdit={canEdit} run={run} />
       <dl className="form-grid lead-facts" style={{ margin: 0 }}>
-        {LEAD_FIELDS.filter((x) => !['brand', 'wa_message', 'email_subject', 'email_message'].includes(x.key) && lead[x.key]).map((x) => (
+        {LEAD_FIELDS.filter((x) => !['brand', 'wa_message', 'email_subject', 'email_message', 'last_followup'].includes(x.key) && lead[x.key]).map((x) => (
           <div key={x.key} style={x.long || ['mail', 'website', 'social', 'source', 'brand'].includes(x.key) ? { gridColumn: '1 / -1' } : undefined}>
             <dt className="sec-label">{x.label}</dt>
             <dd style={{ margin: 0 }} className={x.long ? 'prose' : ''}>{x.key === 'website' || x.key === 'social' || x.key === 'source' ? link(lead[x.key] as string) : x.type === 'date' ? day(String(lead[x.key])) : x.key === 'priority' ? <Prio p={String(lead.priority)} /> : String(lead[x.key])}</dd>
@@ -334,16 +388,125 @@ function LeadView({ lead, canEdit, onEdit, onCycle, onDelete }: { lead: Lead; ca
   );
 }
 
-/** The presses of WhatsApp and Email on this lead, newest first. Each one means the chat or mail was opened from the hub. */
-function ReachLog({ log }: { log: ReachEntry[] }) {
-  const items = [...log].sort((a, b) => b.at.localeCompare(a.at));
-  const row = (e: ReachEntry) => <li key={e.at}>{e.how} opened by {e.by}, {day(e.date)}</li>;
+/** A box at the top of the lead when its follow-up is due: what's due, and on day 10 a way to close it. */
+function FollowupDue({ lead, canEdit, run }: { lead: Lead; canEdit: boolean; run: (fn: () => Promise<unknown>, done?: string) => Promise<boolean> }) {
+  const d = dueInfo(lead);
+  if (!d.due) {
+    if (!lead.next_followup || lead.status === 'won' || lead.status === 'lost') return null;
+    return <p className="small muted" style={{ margin: 0 }}>Next follow-up: {day(lead.next_followup)} ({followMsgLabel(nextMsgOf(lead)) || 'Follow-up'}).</p>;
+  }
+  const last = stepOf(lead) >= 3;
   return (
-    <section className="lead-notes reach-log" aria-label="Reached out from the hub">
-      <h3 className="sec-label">Reached out from the hub</h3>
-      <ul>{items.slice(0, 5).map(row)}</ul>
-      {items.length > 5 && <details><summary>{items.length - 5} more</summary><ul>{items.slice(5).map(row)}</ul></details>}
+    <section className={`followup-due${d.late ? ' late' : ''}`} aria-label="Follow-up due">
+      <b>{last ? 'No reply in 10 days' : `${d.what} is due ${d.late ? `since ${day(lead.next_followup)}` : 'today'}`}</b>
+      <span className="small">{last ? 'All three messages have gone out. You can close it as Lost, or give it another week.' : `Press WhatsApp or Email below. The ${d.what.toLowerCase()} message is typed in for you.`}</span>
+      {last && canEdit && (
+        <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn" onClick={() => void run(() => closeNoReply(lead), `${lead.brand} moved to Lost.`)}>Close as Lost</button>
+          <button className="btn-link small" onClick={() => void run(() => snoozeFollowup(lead, 7), 'Next follow-up set for a week from today.')}>Try again in a week</button>
+        </span>
+      )}
     </section>
+  );
+}
+
+/**
+ * Every contact with the lead, newest first: the date, how, who, which message, and what came of it. The outcome
+ * can be picked straight from the list, and a call, a meeting or a message sent from the phone can be added.
+ */
+function ContactHistory({ lead, canEdit, run }: { lead: Lead; canEdit: boolean; run: (fn: () => Promise<unknown>, done?: string) => Promise<boolean> }) {
+  const items = contactsOf(lead);
+  const [adding, setAdding] = useState(false);
+  const [all, setAll] = useState(false);
+  useEffect(() => { setAdding(false); setAll(false); }, [lead.id]);
+  const shown = all ? items : items.slice(0, 4);
+  return (
+    <section className="lead-notes contact-history" aria-label="Contact history">
+      <div className="row between"><h3 className="sec-label">Contact history</h3>{canEdit && !adding && <button className="btn-link small" onClick={() => setAdding(true)}>Add an update</button>}</div>
+      {adding && <AddUpdate lead={lead} onCancel={() => setAdding(false)} onSave={async (u, by) => { if (await run(() => addUpdate(lead, u, by), 'Update added.')) setAdding(false); }} />}
+      {!items.length && !adding && <p className="small muted" style={{ margin: 0 }}>No contact yet. Pressing WhatsApp or Email adds one here with today's date. For a call, a meeting or a message from your phone, use Add an update.</p>}
+      <ol className="contact-list">
+        {shown.map((e) => <ContactRow key={e.at} lead={lead} e={e} canEdit={canEdit} run={run} />)}
+      </ol>
+      {items.length > 4 && <button className="btn-link small" style={{ alignSelf: 'flex-start' }} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show ${items.length - 4} more`}</button>}
+    </section>
+  );
+}
+
+function ContactRow({ lead, e, canEdit, run }: { lead: Lead; e: ReachEntry; canEdit: boolean; run: (fn: () => Promise<unknown>, done?: string) => Promise<boolean> }) {
+  const [note, setNote] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const o = OUTCOMES.find((x) => x.value === (e.outcome ?? 'no_reply'))!;
+  const pick = (v: Outcome) => void run(() => setOutcome(lead, e.at, v), v === 'not_interested' ? `${lead.brand} moved to Lost.` : undefined);
+  return (
+    <li className={`contact-row ${o.tone}`}>
+      <div className="contact-top">
+        <b>{day(e.date)}</b>
+        <span className="muted small">{[e.how, followMsgLabel(e.message), e.by].filter(Boolean).join(' · ')}</span>
+      </div>
+      {canEdit ? (
+        <label className="contact-outcome small"><span className="sr-only">What came of it</span>
+          <select className="input" value={e.outcome ?? 'no_reply'} onChange={(x) => pick(x.target.value as Outcome)}>
+            {OUTCOMES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+          </select>
+        </label>
+      ) : <span className={`outcome-tag ${o.tone}`}>{o.label}</span>}
+      {note === null ? (
+        <p className="contact-note small">{e.note ? <span>{e.note}</span> : null}
+          {canEdit && <button className="btn-link small" onClick={() => setNote(e.note ?? '')}>{e.note ? 'Edit note' : 'Add a note'}</button>}
+          {canEdit && (confirm
+            ? <span className="row" style={{ gap: 6 }}><span>Remove this contact?</span><button className="btn-link small danger" onClick={() => void run(() => removeContact(lead, e.at), 'Contact removed.')}>Remove</button><button className="btn-link small" onClick={() => setConfirm(false)}>Keep</button></span>
+            : <button className="btn-link small muted" onClick={() => setConfirm(true)}>Remove</button>)}
+        </p>
+      ) : (
+        <form className="contact-note-form" onSubmit={(x) => { x.preventDefault(); void run(() => setOutcome(lead, e.at, e.outcome ?? 'no_reply', note)).then((ok) => ok && setNote(null)); }}>
+          <textarea className="input" rows={2} autoFocus placeholder="What they said, or what's next" value={note} onChange={(x) => setNote(x.target.value)} />
+          <span className="row" style={{ gap: 8 }}><button className="btn btn-primary" type="submit">Save note</button><button className="btn-link small" type="button" onClick={() => setNote(null)}>Cancel</button></span>
+        </form>
+      )}
+    </li>
+  );
+}
+
+/** An update added by hand: when, how, which message if it was one, what came of it, and a note. */
+function AddUpdate({ lead, onSave, onCancel }: { lead: Lead; onSave: (u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg }, by: string) => Promise<void>; onCancel: () => void }) {
+  const { member } = useMember();
+  const [u, setU] = useState({ how: 'WhatsApp', date: localToday(), outcome: 'no_reply' as Outcome, note: '', message: nextMsgOf(lead) as FollowMsg | '' });
+  const isMsg = ['WhatsApp', 'Email', 'Instagram DM', 'LinkedIn'].includes(u.how);
+  const effect = OUTCOMES.find((x) => x.value === u.outcome)!.effect;
+  return (
+    <form className="add-update" onSubmit={(e) => { e.preventDefault(); void onSave({ ...u, message: isMsg && u.message ? u.message : undefined }, member.name || member.email || 'Someone'); }}>
+      <div className="form-grid">
+        <label className="field"><span>When</span><input className="input" type="date" required max={localToday()} value={u.date} onChange={(e) => setU({ ...u, date: e.target.value })} /></label>
+        <label className="field"><span>How</span><select className="input" value={u.how} onChange={(e) => setU({ ...u, how: e.target.value })}>{CONTACT_WAYS.map((w) => <option key={w}>{w}</option>)}</select></label>
+        {isMsg && <label className="field"><span>Message</span><select className="input" value={u.message} onChange={(e) => setU({ ...u, message: e.target.value as FollowMsg | '' })}>{FOLLOW_MSGS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}<option value="">Something else</option></select></label>}
+        <label className="field"><span>What came of it</span><select className="input" value={u.outcome} onChange={(e) => setU({ ...u, outcome: e.target.value as Outcome })}>{OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+      </div>
+      <label className="field"><span>Note</span><textarea className="input" rows={2} placeholder="What they said, or what's next" value={u.note} onChange={(e) => setU({ ...u, note: e.target.value })} /></label>
+      <p className="small muted" style={{ margin: 0 }}>{effect}</p>
+      <span className="row" style={{ gap: 8 }}><button className="btn btn-primary" type="submit">Add update</button><button className="btn-link small" type="button" onClick={onCancel}>Cancel</button></span>
+    </form>
+  );
+}
+
+/** The two follow-up messages and the email subject, shared by the whole team. */
+function TemplatesModal({ value, onSave, onClose }: { value: FollowTemplates; onSave: (t: FollowTemplates) => Promise<void>; onClose: () => void }) {
+  const [t, setT] = useState(value);
+  const [busy, setBusy] = useState(false);
+  const save = async () => { setBusy(true); await onSave(t); setBusy(false); };
+  return (
+    <Modal title="Follow-up messages" onClose={onClose} wide footer={
+      <div className="row between" style={{ width: '100%', flexWrap: 'wrap', gap: 8 }}>
+        <button className="btn-link small" onClick={() => setT({ ...DEFAULT_TEMPLATES })}>Use the suggested wording</button>
+        <span className="row" style={{ gap: 8 }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !t.f1.trim() || !t.f2.trim()} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></span>
+      </div>}>
+      <div className="stack">
+        <p className="small muted" style={{ margin: 0 }}>The first message comes from each lead's own sheet. These two follow it, for every lead. [Business name], [Contact person] and [Your Name] fill themselves in, and you can still change the words in WhatsApp before you press Send.</p>
+        <label className="field"><span>Follow-up 1 (3 days after the first message)</span><textarea className="input" rows={6} value={t.f1} onChange={(e) => setT({ ...t, f1: e.target.value })} /></label>
+        <label className="field"><span>Follow-up 2 (4 days after follow-up 1)</span><textarea className="input" rows={6} value={t.f2} onChange={(e) => setT({ ...t, f2: e.target.value })} /></label>
+        <label className="field"><span>Email subject for follow-ups</span><input className="input" value={t.subject} onChange={(e) => setT({ ...t, subject: e.target.value })} /></label>
+      </div>
+    </Modal>
   );
 }
 
@@ -351,15 +514,19 @@ function ReachLog({ log }: { log: ReachEntry[] }) {
  * WhatsApp and Email buttons. They open WhatsApp (to the lead's number) or the mail app (to the lead's email) with
  * the message from the sheet already typed in. The hub sends nothing: you press Send there.
  */
-function ReachOut({ lead, canEdit, onEdit }: { lead: Lead; canEdit: boolean; onEdit: () => void }) {
+function ReachOut({ lead, canEdit, onEdit, templates }: { lead: Lead; canEdit: boolean; onEdit: () => void; templates: FollowTemplates }) {
   const { member } = useMember();
   const me = member.name?.trim() ?? '';
-  const wa = fillName(lead.wa_message, me);
+  // Which message the buttons type in: the first message from the sheet, then follow-up 1, then follow-up 2.
+  const [msg, setMsg] = useState<FollowMsg>(() => nextMsgOf(lead));
+  useEffect(() => setMsg(nextMsgOf(lead)), [lead.id, stepOf(lead)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = msg === 'first';
+  const wa = first ? fillName(lead.wa_message, me) : fillFollowup(msg === 'f1' ? templates.f1 : templates.f2, lead, me);
   // No email message in the sheet: the email uses the WhatsApp message, with a plain subject.
-  const emailBody = lead.email_message ? fillName(lead.email_message, me) : wa;
-  const emailSubject = fillName(lead.email_subject, me) || (emailBody ? `Say It Social: an idea for ${lead.brand}` : '');
+  const emailBody = first ? (lead.email_message ? fillName(lead.email_message, me) : wa) : wa;
+  const emailSubject = first ? (fillName(lead.email_subject, me) || (emailBody ? `Say It Social: an idea for ${lead.brand}` : '')) : fillFollowup(templates.subject, lead, me);
   const left = placeholders(`${wa}\n${emailBody}\n${emailSubject}`);
-  const hadName = me && /\[\s*your name\s*\]/i.test(`${lead.wa_message ?? ''} ${lead.email_message ?? ''} ${lead.email_subject ?? ''}`);
+  const hadName = me && (!first || /\[\s*your name\s*\]/i.test(`${lead.wa_message ?? ''} ${lead.email_message ?? ''} ${lead.email_subject ?? ''}`));
   const phones = leadPhones(lead.contact);
   const emails = leadEmails(lead.mail);
   const [phone, setPhone] = useState(0);
@@ -367,47 +534,52 @@ function ReachOut({ lead, canEdit, onEdit }: { lead: Lead; canEdit: boolean; onE
   useEffect(() => { setPhone(0); setEmail(0); }, [lead.id]);
   const p = phones[Math.min(phone, phones.length - 1)];
   const m = emails[Math.min(email, emails.length - 1)];
-  const hasMsg = !!(lead.wa_message || lead.email_message || lead.email_subject);
-  // Pressing a button also sets Last follow-up to today. The hub can't tell whether the message was sent,
-  // so the line under the buttons says what changed and offers Undo.
-  const [done, setDone] = useState<(ReachUndo & { how: ReachEntry['how'] }) | null>(null);
+  const hasMsg = !first || !!(lead.wa_message || lead.email_message || lead.email_subject);
+  // Pressing a button records the contact and sets the next follow-up date. The hub can't tell whether the
+  // message was sent, so the line under the buttons says what changed and offers Undo.
+  const [done, setDone] = useState<(ReachUndo & { how: string }) | null>(null);
   const [reachErr, setReachErr] = useState('');
   useEffect(() => { setDone(null); setReachErr(''); }, [lead.id]);
   const by = me || member.email || 'Someone';
-  const pressed = (how: ReachEntry['how']) => {
+  const pressed = (how: 'WhatsApp' | 'Email') => {
     if (!canEdit) return;
     setReachErr('');
-    recordReach(lead, how, by)
+    recordReach(lead, how, by, msg)
       // A second press before Undo keeps the values from before the first press, so Undo puts back what was there.
       .then((u) => setDone((d) => (d && d.id === u.id ? { ...d, how, entries: [...d.entries, ...u.entries] } : { ...u, how })))
-      .catch(() => setReachErr("The chat opened, but the hub couldn't set Last follow-up. You can set it under Edit lead."));
+      .catch(() => setReachErr("The chat opened, but the hub couldn't record it. You can add it under Contact history."));
   };
   const undo = () => {
     if (!done) return;
-    undoReach(done).then(() => setDone(null)).catch(() => setReachErr("Couldn't undo. You can change Last follow-up under Edit lead."));
+    undoReach(done).then(() => setDone(null)).catch(() => setReachErr("Couldn't undo. You can remove the contact under Contact history."));
   };
   return (
     <section className="reach" aria-label="Reach out">
+      {canEdit && (
+        <div className="seg reach-pick" role="group" aria-label="Message to send">
+          {FOLLOW_MSGS.map((x) => <button key={x.value} type="button" aria-pressed={msg === x.value} onClick={() => setMsg(x.value)}>{x.label}</button>)}
+        </div>
+      )}
       <div className="reach-btns">
         {p ? (
-          <a className="btn reach-wa" href={waLink(p.digits, wa)} target="_blank" rel="noreferrer noopener" onClick={() => pressed('WhatsApp')} onAuxClick={(e) => { if (e.button === 1) pressed('WhatsApp'); }} title={`Opens WhatsApp to ${p.label}${lead.wa_message ? ' with the message typed in' : ''}`}>
+          <a className="btn reach-wa" href={waLink(p.digits, wa)} target="_blank" rel="noreferrer noopener" onClick={() => pressed('WhatsApp')} onAuxClick={(e) => { if (e.button === 1) pressed('WhatsApp'); }} title={`Opens WhatsApp to ${p.label}${wa ? ' with the message typed in' : ''}`}>
             <Icon name="whatsapp" size={18} /> WhatsApp
           </a>
         ) : <button className="btn reach-wa" disabled title="No phone number on this lead"><Icon name="whatsapp" size={18} /> WhatsApp</button>}
         {m ? (
-          <a className="btn reach-mail" href={mailLink(m, emailSubject, emailBody)} onClick={() => pressed('Email')} title={`Opens your mail app to ${m}${lead.email_message ? ' with the message typed in' : ''}`}>
+          <a className="btn reach-mail" href={mailLink(m, emailSubject, emailBody)} onClick={() => pressed('Email')} title={`Opens your mail app to ${m}${emailBody ? ' with the message typed in' : ''}`}>
             <Icon name="mail" size={18} /> Email
           </a>
         ) : <button className="btn reach-mail" disabled title="No email on this lead"><Icon name="mail" size={18} /> Email</button>}
       </div>
       {done && (
         <p className="reach-done small" role="status">
-          <span>Last follow-up is now today, {day(localToday())}, by {done.how}. If you didn't send it, press Undo.</span>
-          <button className="btn-link small" onClick={undo}>Undo</button>
+          <span>{done.entries.length ? `Added to Contact history: today, ${day(localToday())}, by ${done.how}. ${lead.next_followup && !isFollowupDue(lead) ? `Next follow-up is ${day(lead.next_followup)}.` : ''} If you didn't send it, press Undo.` : `Already in Contact history for today.`}</span>
+          {done.entries.length > 0 && <button className="btn-link small" onClick={undo}>Undo</button>}
         </p>
       )}
       {reachErr && <p className="reach-warn small" role="alert">{reachErr}</p>}
-      {canEdit && !done && (p || m) && <p className="small muted" style={{ margin: 0 }}>Pressing a button sets Last follow-up to today.</p>}
+      {canEdit && !done && (p || m) && <p className="small muted" style={{ margin: 0 }}>Pressing a button adds today to Contact history and sets the next follow-up date.</p>}
       {phones.length > 1 && (
         <label className="row small" style={{ gap: 8 }}>WhatsApp to
           <select className="input" style={{ height: 34, flex: 1, minWidth: 0 }} value={phone} onChange={(e) => setPhone(Number(e.target.value))}>{phones.map((x, i) => <option key={x.digits} value={i}>{x.label}</option>)}</select>
@@ -423,15 +595,15 @@ function ReachOut({ lead, canEdit, onEdit }: { lead: Lead; canEdit: boolean; onE
         <p className="reach-warn small" role="note">The message still has {left.join(', ')} in it. {left.some((x) => /your name/i.test(x)) && !me ? 'Pick your name under Working as and it fills in by itself, or edit the message' : 'Edit the message'} before you press Send.</p>
       )}
       {hadName && <p className="small muted" style={{ margin: 0 }}>[Your Name] is filled in as {me}, from Working as.</p>}
-      {wa && <details className="reach-msg"><summary>WhatsApp message</summary><p className="prose">{wa}</p></details>}
+      {wa && <details className="reach-msg" open={!first}><summary>{first ? 'WhatsApp message' : `${followMsgLabel(msg)} message`}</summary><p className="prose">{wa}</p></details>}
       {emailBody && m && (
         <details className="reach-msg"><summary>Email message</summary>
           <p className="small" style={{ margin: '6px 0 0' }}><b>Subject:</b> {emailSubject}</p>
-          {!lead.email_message && <p className="small muted" style={{ margin: '4px 0 0' }}>This lead has no email message, so the email uses the WhatsApp message.</p>}
+          {first && !lead.email_message && <p className="small muted" style={{ margin: '4px 0 0' }}>This lead has no email message, so the email uses the WhatsApp message.</p>}
           <p className="prose">{emailBody}</p>
         </details>
       )}
-      {!hasMsg && canEdit && <p className="small muted" style={{ margin: 0 }}>No message yet. The buttons open an empty chat or mail. <button className="btn-link small" onClick={onEdit}>Write one</button></p>}
+      {!hasMsg && canEdit && <p className="small muted" style={{ margin: 0 }}>No first message yet. The buttons open an empty chat or mail. <button className="btn-link small" onClick={onEdit}>Write one</button></p>}
     </section>
   );
 }
