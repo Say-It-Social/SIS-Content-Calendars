@@ -483,9 +483,9 @@ export const isFollowupDue = (l: Lead, today = localToday()) => dueInfo(l, today
 // [Your Name] fill themselves in. Stored with the leads, so only people with leads access read or change them.
 export interface FollowTemplates { f1: string; f2: string; subject: string; by?: string; at?: string }
 export const DEFAULT_TEMPLATES: FollowTemplates = {
-  f1: 'Hi [Contact person], just following up on my message from a few days ago about [Business name]. Would you be open to a quick 10-minute call this week? I can share two or three ideas we would try first for your Instagram and Facebook.\n\n[Your Name]\nSay It Social',
-  f2: 'Hi [Contact person], one last note from my side. If growing [Business name] online is on your list this year, I would be glad to share a short plan at no cost. If now is not the right time, no problem at all, and thank you for your time.\n\n[Your Name]\nSay It Social',
-  subject: 'Following up: an idea for [Business name]',
+  f1: 'Dear [Contact person],\n\nI hope you are well. I am following up on my earlier message regarding social media support for [Business name].\n\nAt Say It Social, we help brands build a consistent and credible presence on Instagram and Facebook. I would welcome the opportunity to share a few ideas tailored to [Business name] in a brief 15-minute call.\n\nWould you be available sometime this week? Please let me know a time that suits you.\n\nWarm regards,\n[Your Name]\nSay It Social',
+  f2: 'Dear [Contact person],\n\nI am writing once more regarding my earlier messages about [Business name]\'s social media presence.\n\nIf strengthening your brand online is a priority this year, I would be glad to share a short, no-obligation plan with our recommendations. If the timing is not right, I completely understand and will not follow up further.\n\nThank you for your time.\n\nWarm regards,\n[Your Name]\nSay It Social',
+  subject: 'Following up: social media support for [Business name]',
 };
 const templatesDoc = doc(leadsCol, '_followups');
 export function watchTemplates(onChange: (t: FollowTemplates) => void) {
@@ -493,11 +493,17 @@ export function watchTemplates(onChange: (t: FollowTemplates) => void) {
 }
 export const saveTemplates = (t: FollowTemplates, by: string) => setDoc(templatesDoc, { f1: t.f1, f2: t.f2, subject: t.subject, by, at: new Date().toISOString() });
 
-/** A first name for "Hi …": "Dr. Rakesh Shah (Director)" becomes "Dr. Rakesh Shah". No contact person: "there". */
-const greetName = (poc?: string) => (poc ?? '').split(/[\n/,;]|\(/)[0]!.trim() || 'there';
-/** Fills [Business name], [Contact person] and [Your Name] in a follow-up message. */
+/** The contact person for a greeting: "Dr. Rakesh Shah (Director)" becomes "Dr. Rakesh Shah". */
+const greetName = (poc?: string) => (poc ?? '').split(/[\n/,;]|\(/)[0]!.trim();
+/**
+ * Fills [Business name], [Contact person] and [Your Name] in a follow-up message. With no contact person on the
+ * lead, "Dear [Contact person]" becomes "Dear Sir/Madam" and "Hi [Contact person]" becomes "Hi there".
+ */
 export function fillFollowup(text: string, l: Lead, me: string) {
-  const out = text.replace(/\[\s*business\s*name\s*\]/gi, l.brand).replace(/\[\s*contact\s*person\s*\]/gi, greetName(l.poc));
+  const who = greetName(l.poc);
+  const out = text.replace(/\[\s*business\s*name\s*\]/gi, l.brand)
+    .replace(/\b(dear)\s+\[\s*contact\s*person\s*\]/gi, (_m, d: string) => `${d} ${who || 'Sir/Madam'}`)
+    .replace(/\[\s*contact\s*person\s*\]/gi, who || 'there');
   return fillName(out, me);
 }
 
