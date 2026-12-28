@@ -11,6 +11,8 @@ import { dueInfo, lastContact, outcomeText, watchLeads, type Lead } from '../dat
 import StatusPill from './StatusPill';
 import ClientMark from './ClientMark';
 import { DueChip, PriorityBadge, StagePill, TaskClient, taskTone } from './TaskBadges';
+import RemindTeam from './RemindTeam';
+import '../pages/calendar.css';
 import '../pages/work.css';
 import '../pages/today.css';
 
@@ -285,6 +287,7 @@ export default function TodayView() {
             </div>
           ) : <p className="small muted" style={{ margin: 0 }}>No tasks due {rel ? rel.toLowerCase() : 'that day'}{who ? ' for this person' : ''}.</p>}
         </div>
+        <RemindTeam members={members} clients={clients ?? []} prospects={prospects} />
         <LeadFollowups day={day} today={realToday} />
       </aside>
     </div>

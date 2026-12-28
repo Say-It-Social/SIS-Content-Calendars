@@ -68,7 +68,7 @@ export default function TeamPage() {
       <section className="card">
         <div className="table-wrap">
           <table className="list stack-on-phone">
-            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Leads</th><th>Morning reminder on WhatsApp</th>{isAdmin && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Leads</th><th>WhatsApp number</th>{isAdmin && <th><span className="sr-only">Actions</span></th>}</tr></thead>
             <tbody>
               {members === null && <tr><td colSpan={6} className="muted">Loading…</td></tr>}
               {members?.map((m) => {
@@ -89,7 +89,7 @@ export default function TeamPage() {
                         <input type="checkbox" aria-label={`Leads access for ${m.name || m.email}`} checked={m.leads} onChange={(e) => void run(() => updateMember(me, m.email, { leads: e.target.checked }), 'Leads access changed.')} />
                       ) : (m.leads || m.role === 'admin' ? 'Yes' : 'No')}
                     </td>
-                    <td data-label="Morning reminder">
+                    <td data-label="WhatsApp">
                       <ReminderCell m={m} canEdit={isAdmin} onSave={(patch, done) => run(() => updateMember(me, m.email, patch), done)} />
                     </td>
                     {isAdmin && (
@@ -111,22 +111,21 @@ export default function TeamPage() {
           </table>
         </div>
         <p className="small muted" style={{ margin: '12px 0 0' }}>
-          Each morning the hub can send people a WhatsApp message with their overdue tasks and the ones due today and tomorrow.
-          People with nothing due get no message.
+          The Today page uses these numbers for "Remind on WhatsApp", which opens WhatsApp with a person's overdue tasks
+          and the ones due today and tomorrow. Whoever presses it sends the message.
         </p>
       </section>
     </>
   );
 }
 
-/** A person's WhatsApp number and whether they get the morning task reminder. Admins edit it. */
-function ReminderCell({ m, canEdit, onSave }: { m: Member; canEdit: boolean; onSave: (patch: Partial<Pick<Member, 'phone' | 'reminders'>>, done: string) => Promise<void> }) {
+/** A person's WhatsApp number, used by "Remind on WhatsApp" on the Today page. Admins edit it. */
+function ReminderCell({ m, canEdit, onSave }: { m: Member; canEdit: boolean; onSave: (patch: Partial<Pick<Member, 'phone'>>, done: string) => Promise<void> }) {
   const [phone, setPhone] = useState(m.phone ?? '');
   const [bad, setBad] = useState(false);
   useEffect(() => setPhone(m.phone ?? ''), [m.phone]);
-  const on = m.reminders !== false;
   const who = m.name || m.email;
-  if (!canEdit) return <span>{m.phone ? `${m.phone}${on ? '' : ' (off)'}` : 'No number yet'}</span>;
+  if (!canEdit) return <span>{m.phone || 'No number yet'}</span>;
   const changed = phone.trim() !== (m.phone ?? '');
   const save = () => {
     const clean = cleanPhone(phone);
@@ -142,10 +141,6 @@ function ReminderCell({ m, canEdit, onSave }: { m: Member; canEdit: boolean; onS
         {changed && <button className="btn">Save</button>}
       </form>
       {bad && <span className="small" style={{ color: 'var(--p-urgent)' }}>Enter the number with its country code, like +91 98765 43210.</span>}
-      <label className="row small" style={{ gap: 8 }}>
-        <input type="checkbox" checked={on} disabled={!m.phone} onChange={(e) => void onSave({ reminders: e.target.checked }, e.target.checked ? `Morning reminders on for ${who}.` : `Morning reminders off for ${who}.`)} />
-        {m.phone ? 'Send the morning reminder' : 'Add a number to send reminders'}
-      </label>
     </div>
   );
 }

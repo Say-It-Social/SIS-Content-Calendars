@@ -16,10 +16,8 @@ export interface Member {
   role: Role;
   /** Leads hold contact details, so only admins and people given this can see them. */
   leads: boolean;
-  /** WhatsApp number for the morning task reminder, with country code (e.g. +91 98765 43210). */
+  /** WhatsApp number for task reminders, with country code (e.g. +91 98765 43210). */
   phone?: string;
-  /** False turns the morning task reminder off for this person. Missing means on. */
-  reminders?: boolean;
   addedBy: string;
   addedAt?: Timestamp | null;
 }
@@ -65,7 +63,7 @@ export async function addMember(by: string, input: { email: string; name: string
   await logActivity(by, 'added a team member', id);
 }
 
-export async function updateMember(by: string, email: string, patch: Partial<Pick<Member, 'role' | 'leads' | 'name' | 'phone' | 'reminders'>>) {
+export async function updateMember(by: string, email: string, patch: Partial<Pick<Member, 'role' | 'leads' | 'name' | 'phone'>>) {
   await updateDoc(doc(membersCol, memberId(email)), { ...patch, updatedBy: by, updatedAt: serverTimestamp() });
   await logActivity(by, 'changed a team member', memberId(email));
 }
