@@ -481,17 +481,51 @@ export const isFollowupDue = (l: Lead, today = localToday()) => dueInfo(l, today
 
 // The follow-up messages, kept in the hub so the team can change them. [Business name], [Contact person] and
 // [Your Name] fill themselves in. Stored with the leads, so only people with leads access read or change them.
-export interface FollowTemplates { f1: string; f2: string; subject: string; by?: string; at?: string }
+export interface FollowTemplates {
+  f1: string; f2: string; subject: string;
+  /** A link to the pitch deck, added as a line to the messages ticked in deckIn. Kept in the hub, not in the code. */
+  deckLink: string; deckLine: string; deckIn: FollowMsg[];
+  by?: string; at?: string;
+}
 export const DEFAULT_TEMPLATES: FollowTemplates = {
   f1: 'Dear [Contact person],\n\nI hope you are well. I am following up on my earlier message regarding social media support for [Business name].\n\nAt Say It Social, we help brands build a consistent and credible presence on Instagram and Facebook. I would welcome the opportunity to share a few ideas tailored to [Business name] in a brief 15-minute call.\n\nWould you be available sometime this week? Please let me know a time that suits you.\n\nWarm regards,\n[Your Name]\nSay It Social',
   f2: 'Dear [Contact person],\n\nI am writing once more regarding my earlier messages about [Business name]\'s social media presence.\n\nIf strengthening your brand online is a priority this year, I would be glad to share a short, no-obligation plan with our recommendations. If the timing is not right, I completely understand and will not follow up further.\n\nThank you for your time.\n\nWarm regards,\n[Your Name]\nSay It Social',
   subject: 'Following up: social media support for [Business name]',
+  deckLink: '',
+  deckLine: 'You can view our company profile here:',
+  deckIn: ['first', 'f1', 'f2'],
 };
 const templatesDoc = doc(leadsCol, '_followups');
 export function watchTemplates(onChange: (t: FollowTemplates) => void) {
   return onSnapshot(templatesDoc, (d) => onChange({ ...DEFAULT_TEMPLATES, ...((d.data() as Partial<FollowTemplates> | undefined) ?? {}) }), () => onChange(DEFAULT_TEMPLATES));
 }
-export const saveTemplates = (t: FollowTemplates, by: string) => setDoc(templatesDoc, { f1: t.f1, f2: t.f2, subject: t.subject, by, at: new Date().toISOString() });
+export const saveTemplates = (t: FollowTemplates, by: string) => setDoc(templatesDoc, {
+  f1: t.f1, f2: t.f2, subject: t.subject, deckLink: cleanLink(t.deckLink), deckLine: t.deckLine.trim(), deckIn: t.deckIn, by, at: new Date().toISOString(),
+});
+
+/** A pasted link as it should be: "&amp;" (from copying out of a web page or a mail) back to "&", spaces trimmed. */
+export const cleanLink = (v: string) => v.trim().replace(/&amp;/gi, '&');
+export const isWebLink = (v: string) => /^https:\/\/[^\s]+$/i.test(cleanLink(v));
+
+const SIGN_OFF = /\n\s*\n(?=(?:warm regards|kind regards|best regards|regards|best wishes|thanks|thank you|sincerely|cheers)\b[^\n]*\n?[^\n]*\s*(?:\n[^\n]*){0,3}$)/i;
+/**
+ * Adds the pitch deck line to a message when it is ticked for that message. A [Pitch deck link] in the text is
+ * replaced where it stands; otherwise the line goes just above the sign-off ("Warm regards…"), or at the end.
+ */
+export function withDeck(text: string, t: FollowTemplates, msg: FollowMsg) {
+  const link = cleanLink(t.deckLink ?? '');
+  if (!text) return text;
+  if (/\[\s*pitch\s*deck\s*link\s*\]/i.test(text)) return link ? text.replace(/\[\s*pitch\s*deck\s*link\s*\]/gi, link) : text;
+  if (!link || !isWebLink(link) || !(t.deckIn ?? []).includes(msg) || text.includes(link)) return text;
+  const line = `${(t.deckLine ?? '').trim()} ${link}`.trim();
+  const m = SIGN_OFF.exec(text);
+  if (m) return `${text.slice(0, m.index)}\n\n${line}${text.slice(m.index)}`;
+  // No "Regards" line: a short last paragraph ("Darshil, Say It Social") is the signature, so the line goes above it.
+  const paras = text.trimEnd().split(/\n\s*\n/);
+  const last = paras[paras.length - 1] ?? '';
+  if (paras.length > 1 && last.length <= 60 && last.split('\n').length <= 3) return [...paras.slice(0, -1), line, last].join('\n\n');
+  return `${text.trimEnd()}\n\n${line}`;
+}
 
 /** The contact person for a greeting: "Dr. Rakesh Shah (Director)" becomes "Dr. Rakesh Shah". */
 const greetName = (poc?: string) => (poc ?? '').split(/[\n/,;]|\(/)[0]!.trim();

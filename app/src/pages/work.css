@@ -271,3 +271,4 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .contact-note-form, .add-update { display: flex; flex-direction: column; gap: 8px; }
 .add-update { padding: 12px; border-radius: 10px; background: var(--soft); }
 .btn-link.danger { color: var(--p-urgent-ink); }
+.deck-box { padding: 12px 14px; border-radius: 12px; background: var(--soft); gap: 10px; }

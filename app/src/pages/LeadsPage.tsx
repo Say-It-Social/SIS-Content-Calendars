@@ -5,7 +5,7 @@ import Modal from '../components/Modal';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, addUpdate, applyImport, blankLead, closeNoReply, CONTACT_WAYS, contactsOf, DEFAULT_TEMPLATES, deleteLead, dueInfo, fillFollowup, FOLLOW_MSGS, followMsgLabel, isFollowupDue, lastContact, nextMsgOf, OUTCOMES, removeContact, sameBusiness, saveTemplates, setOutcome, snoozeFollowup, stepOf, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, localToday, mailLink, placeholders, recordReach, undoReach, waLink, watchTemplates, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  addLead, addUpdate, applyImport, blankLead, closeNoReply, CONTACT_WAYS, contactsOf, DEFAULT_TEMPLATES, deleteLead, isWebLink, cleanLink, withDeck, dueInfo, fillFollowup, FOLLOW_MSGS, followMsgLabel, isFollowupDue, lastContact, nextMsgOf, OUTCOMES, removeContact, sameBusiness, saveTemplates, setOutcome, snoozeFollowup, stepOf, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, localToday, mailLink, placeholders, recordReach, undoReach, waLink, watchTemplates, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
   updateLead, watchLeads, type CsvLead, type FollowMsg, type FollowTemplates, type Lead, type LeadFields, type LeadStatus, type Outcome, type ParsedLeads, type ReachEntry, type ReachUndo,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
@@ -496,18 +496,32 @@ function AddUpdate({ lead, onSave, onCancel }: { lead: Lead; onSave: (u: { how: 
 function TemplatesModal({ value, onSave, onClose }: { value: FollowTemplates; onSave: (t: FollowTemplates) => Promise<void>; onClose: () => void }) {
   const [t, setT] = useState(value);
   const [busy, setBusy] = useState(false);
+  const linkBad = !!t.deckLink.trim() && !isWebLink(t.deckLink);
+  const tick = (m: FollowMsg, on: boolean) => setT({ ...t, deckIn: on ? [...new Set([...t.deckIn, m])] : t.deckIn.filter((x) => x !== m) });
   const save = async () => { setBusy(true); await onSave(t); setBusy(false); };
   return (
     <Modal title="Follow-up messages" onClose={onClose} wide footer={
       <div className="row between" style={{ width: '100%', flexWrap: 'wrap', gap: 8 }}>
-        <button className="btn-link small" onClick={() => setT({ ...DEFAULT_TEMPLATES })}>Use the suggested wording</button>
-        <span className="row" style={{ gap: 8 }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !t.f1.trim() || !t.f2.trim()} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></span>
+        <button className="btn-link small" onClick={() => setT({ ...DEFAULT_TEMPLATES, deckLink: t.deckLink, deckLine: t.deckLine, deckIn: t.deckIn })}>Use the suggested wording</button>
+        <span className="row" style={{ gap: 8 }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !t.f1.trim() || !t.f2.trim() || linkBad} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></span>
       </div>}>
       <div className="stack">
         <p className="small muted" style={{ margin: 0 }}>The first message comes from each lead's own sheet. These two follow it, for every lead. [Business name], [Contact person] and [Your Name] fill themselves in, and you can still change the words in WhatsApp before you press Send.</p>
         <label className="field"><span>Follow-up 1 (3 days after the first message)</span><textarea className="input" rows={6} value={t.f1} onChange={(e) => setT({ ...t, f1: e.target.value })} /></label>
         <label className="field"><span>Follow-up 2 (4 days after follow-up 1)</span><textarea className="input" rows={6} value={t.f2} onChange={(e) => setT({ ...t, f2: e.target.value })} /></label>
         <label className="field"><span>Email subject for follow-ups</span><input className="input" value={t.subject} onChange={(e) => setT({ ...t, subject: e.target.value })} /></label>
+        <section className="deck-box stack" aria-label="Pitch deck">
+          <h3 className="sec-label" style={{ margin: 0 }}>Pitch deck</h3>
+          <p className="small muted" style={{ margin: 0 }}>WhatsApp can't attach a file from a link, so the messages carry a link to the deck instead. Use a share link that anyone with the link can open, or leads will be asked to sign in.</p>
+          <label className="field"><span>Pitch deck link</span><input className="input" type="url" inputMode="url" placeholder="https://" value={t.deckLink} onChange={(e) => setT({ ...t, deckLink: e.target.value })} /></label>
+          {linkBad && <p className="reach-warn small" role="alert" style={{ margin: 0 }}>The link needs to start with https:// and have no spaces.</p>}
+          <label className="field"><span>Line before the link</span><input className="input" value={t.deckLine} onChange={(e) => setT({ ...t, deckLine: e.target.value })} /></label>
+          <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
+            <span className="small">Add it to:</span>
+            {FOLLOW_MSGS.map((m) => <label key={m.value} className="row small" style={{ gap: 6 }}><input type="checkbox" checked={t.deckIn.includes(m.value)} onChange={(e) => tick(m.value, e.target.checked)} />{m.label}</label>)}
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>It goes just above "Warm regards". To put it somewhere else, type [Pitch deck link] in a message.</p>
+        </section>
       </div>
     </Modal>
   );
@@ -524,9 +538,11 @@ function ReachOut({ lead, canEdit, onEdit, templates }: { lead: Lead; canEdit: b
   const [msg, setMsg] = useState<FollowMsg>(() => nextMsgOf(lead));
   useEffect(() => setMsg(nextMsgOf(lead)), [lead.id, stepOf(lead)]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = msg === 'first';
-  const wa = first ? fillName(lead.wa_message, me) : fillFollowup(msg === 'f1' ? templates.f1 : templates.f2, lead, me);
+  // The pitch deck link is added to every message it is ticked for, so nobody has to attach the PDF.
+  const wa = withDeck(first ? fillName(lead.wa_message, me) : fillFollowup(msg === 'f1' ? templates.f1 : templates.f2, lead, me), templates, msg);
   // No email message in the sheet: the email uses the WhatsApp message, with a plain subject.
-  const emailBody = first ? (lead.email_message ? fillName(lead.email_message, me) : wa) : wa;
+  const emailBody = first ? (lead.email_message ? withDeck(fillName(lead.email_message, me), templates, msg) : wa) : wa;
+  const deckOn = !!templates.deckLink && wa.includes(cleanLink(templates.deckLink));
   const emailSubject = first ? (fillName(lead.email_subject, me) || (emailBody ? `Say It Social: an idea for ${lead.brand}` : '')) : fillFollowup(templates.subject, lead, me);
   const left = placeholders(`${wa}\n${emailBody}\n${emailSubject}`);
   const hadName = me && (!first || /\[\s*your name\s*\]/i.test(`${lead.wa_message ?? ''} ${lead.email_message ?? ''} ${lead.email_subject ?? ''}`));
@@ -598,6 +614,7 @@ function ReachOut({ lead, canEdit, onEdit, templates }: { lead: Lead; canEdit: b
         <p className="reach-warn small" role="note">The message still has {left.join(', ')} in it. {left.some((x) => /your name/i.test(x)) && !me ? 'Pick your name under Working as and it fills in by itself, or edit the message' : 'Edit the message'} before you press Send.</p>
       )}
       {hadName && <p className="small muted" style={{ margin: 0 }}>[Your Name] is filled in as {me}, from Working as.</p>}
+      {deckOn && <p className="small muted" style={{ margin: 0 }}>The pitch deck link is in the message, so there's no PDF to attach.</p>}
       {wa && <details className="reach-msg"><summary>{first ? 'WhatsApp message' : `${followMsgLabel(msg)} message`}</summary><p className="prose">{wa}</p></details>}
       {emailBody && m && (
         <details className="reach-msg"><summary>Email message</summary>
