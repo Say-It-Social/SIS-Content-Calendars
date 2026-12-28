@@ -7,7 +7,7 @@ import { useMember } from '../auth';
 import { needsApproval, toMake, useDayPlan, type DayItem, type DayShoot } from '../data/today';
 import { fmtDay, initials, personName, sameEmail } from '../data/people';
 import type { Member } from '../data/members';
-import { dueInfo, lastContact, outcomeLabel, watchLeads, type Lead } from '../data/leads';
+import { dueInfo, lastContact, outcomeText, watchLeads, type Lead } from '../data/leads';
 import StatusPill from './StatusPill';
 import ClientMark from './ClientMark';
 import { DueChip, PriorityBadge, StagePill, TaskClient, taskTone } from './TaskBadges';
@@ -147,7 +147,7 @@ function LeadFollowups({ day, today }: { day: string; today: string }) {
                   <span className={`due-chip ${d.late ? 'late' : 'today'}`}>{d.late ? `${d.days} day${d.days === 1 ? '' : 's'} late` : 'Today'}</span>
                   <span className="small">{d.what}</span>
                 </span>
-                {c && <span className="small muted">Last contact {fmtDay(c.date)} by {c.how}, {outcomeLabel(c.outcome).toLowerCase()}</span>}
+                {c && <span className="small muted">Last contact {fmtDay(c.date)} by {c.how}, {c.outcome === 'custom' ? `"${outcomeText(c)}"` : outcomeText(c).toLowerCase()}</span>}
               </Link>
             );
           })}

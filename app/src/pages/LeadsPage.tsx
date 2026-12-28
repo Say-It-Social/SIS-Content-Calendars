@@ -5,7 +5,7 @@ import Modal from '../components/Modal';
 import { useAuth, useMember } from '../auth';
 import { useMembers } from '../data/useCalendar';
 import {
-  addLead, addUpdate, applyImport, blankLead, closeNoReply, CONTACT_WAYS, contactsOf, DEFAULT_TEMPLATES, deleteLead, isWebLink, cleanLink, withDeck, dueInfo, fillFollowup, FOLLOW_MSGS, followMsgLabel, isFollowupDue, lastContact, nextMsgOf, OUTCOMES, removeContact, sameBusiness, saveTemplates, setOutcome, snoozeFollowup, stepOf, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, localToday, mailLink, placeholders, recordReach, undoReach, waLink, watchTemplates, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
+  addLead, addUpdate, applyImport, blankLead, closeNoReply, CONTACT_WAYS, contactsOf, DEFAULT_TEMPLATES, deleteLead, isWebLink, cleanLink, withDeck, dueInfo, fillFollowup, FOLLOW_MSGS, followMsgLabel, isFollowupDue, lastContact, nextMsgOf, OUTCOMES, outcomeText, outcomeTone, removeContact, sameBusiness, saveTemplates, setOutcome, snoozeFollowup, stepOf, updateFromRow, LEAD_FIELDS, fillName, LEAD_PRIORITIES, LEAD_SECTORS, leadPriorityLabel, leadEmails, leadPhones, localToday, mailLink, placeholders, recordReach, undoReach, waLink, watchTemplates, LEAD_STATUSES, leadStatusLabel, MODES, nextLeadStatus, readLeadsFile,
   updateLead, watchLeads, type CsvLead, type FollowMsg, type FollowTemplates, type Lead, type LeadFields, type LeadStatus, type Outcome, type ParsedLeads, type ReachEntry, type ReachUndo,
 } from '../data/leads';
 import { fmtDay, textOn } from '../data/people';
@@ -275,12 +275,12 @@ function Prio({ p }: { p: string }) {
 function LastContact({ l, inline }: { l: Lead; inline?: boolean }) {
   const c = lastContact(l);
   if (!c) return <>{l.last_followup ? day(l.last_followup) : '—'}</>;
-  const o = OUTCOMES.find((x) => x.value === (c.outcome ?? 'no_reply'))!;
-  if (inline) return <span className="muted">Contacted {day(c.date)} · <span className={`outcome-tag ${o.tone}`}>{o.label}</span></span>;
+  const tag = <span className={`outcome-tag ${outcomeTone(c)}`} title={outcomeText(c)}>{outcomeText(c)}</span>;
+  if (inline) return <span className="muted">Contacted {day(c.date)} · {tag}</span>;
   return (
     <span className="last-contact">
       <span>{day(c.date)}<span className="muted"> · {c.how}</span></span>
-      <span className={`outcome-tag ${o.tone}`}>{o.label}</span>
+      {tag}
     </span>
   );
 }
@@ -437,22 +437,39 @@ function ContactHistory({ lead, canEdit, run }: { lead: Lead; canEdit: boolean; 
 
 function ContactRow({ lead, e, canEdit, run }: { lead: Lead; e: ReachEntry; canEdit: boolean; run: (fn: () => Promise<unknown>, done?: string) => Promise<boolean> }) {
   const [note, setNote] = useState<string | null>(null);
+  const [own, setOwn] = useState<{ reply: string; keepGoing: boolean } | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const o = OUTCOMES.find((x) => x.value === (e.outcome ?? 'no_reply'))!;
-  const pick = (v: Outcome) => void run(() => setOutcome(lead, e.at, v), v === 'not_interested' ? `${lead.brand} moved to Lost.` : undefined);
+  const pick = (v: Outcome) => {
+    if (v === 'custom') { setOwn({ reply: e.outcome === 'custom' ? e.reply ?? '' : '', keepGoing: !!e.keepGoing }); return; }
+    setOwn(null);
+    void run(() => setOutcome(lead, e.at, v), v === 'not_interested' ? `${lead.brand} moved to Lost.` : undefined);
+  };
+  const saveOwn = () => { if (!own?.reply.trim()) return; void run(() => setOutcome(lead, e.at, 'custom', { reply: own.reply, keepGoing: own.keepGoing })).then((ok) => ok && setOwn(null)); };
   return (
-    <li className={`contact-row ${o.tone}`}>
+    <li className={`contact-row ${outcomeTone(e)}`}>
       <div className="contact-top">
         <b>{day(e.date)}</b>
         <span className="muted small">{[e.how, followMsgLabel(e.message), e.by].filter(Boolean).join(' · ')}</span>
       </div>
       {canEdit ? (
         <label className="contact-outcome small"><span className="sr-only">What came of it</span>
-          <select className="input" value={e.outcome ?? 'no_reply'} onChange={(x) => pick(x.target.value as Outcome)}>
+          <select className="input" value={own ? 'custom' : e.outcome ?? 'no_reply'} onChange={(x) => pick(x.target.value as Outcome)}>
             {OUTCOMES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
           </select>
         </label>
-      ) : <span className={`outcome-tag ${o.tone}`}>{o.label}</span>}
+      ) : <span className={`outcome-tag ${outcomeTone(e)}`}>{outcomeText(e)}</span>}
+      {own ? (
+        <form className="contact-note-form" onSubmit={(x) => { x.preventDefault(); saveOwn(); }}>
+          <label className="field"><span>Their reply or update, in your words</span>
+            <textarea className="input" rows={2} autoFocus maxLength={200} placeholder="For example: Asked us to send rates on email" value={own.reply} onChange={(x) => setOwn({ ...own, reply: x.target.value })} /></label>
+          <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={own.keepGoing} onChange={(x) => setOwn({ ...own, keepGoing: x.target.checked })} />Keep the follow-ups going</label>
+          <p className="small muted" style={{ margin: 0 }}>{own.keepGoing ? 'Follow-ups carry on as planned.' : 'Follow-ups stop. You can still set Next follow-up by hand.'} It shows on the lead's row on the board.</p>
+          <span className="row" style={{ gap: 8 }}><button className="btn btn-primary" type="submit" disabled={!own.reply.trim()}>Save reply</button><button className="btn-link small" type="button" onClick={() => setOwn(null)}>Cancel</button></span>
+        </form>
+      ) : e.outcome === 'custom' && (
+        <p className="contact-reply small"><b>{outcomeText(e)}</b>{canEdit && <button className="btn-link small" onClick={() => setOwn({ reply: e.reply ?? '', keepGoing: !!e.keepGoing })}>Edit reply</button>}
+          {e.keepGoing && <span className="muted">Follow-ups carry on.</span>}</p>
+      )}
       {note === null ? (
         <p className="contact-note small">{e.note ? <span>{e.note}</span> : null}
           {canEdit && <button className="btn-link small" onClick={() => setNote(e.note ?? '')}>{e.note ? 'Edit note' : 'Add a note'}</button>}
@@ -461,7 +478,7 @@ function ContactRow({ lead, e, canEdit, run }: { lead: Lead; e: ReachEntry; canE
             : <button className="btn-link small muted" onClick={() => setConfirm(true)}>Remove</button>)}
         </p>
       ) : (
-        <form className="contact-note-form" onSubmit={(x) => { x.preventDefault(); void run(() => setOutcome(lead, e.at, e.outcome ?? 'no_reply', note)).then((ok) => ok && setNote(null)); }}>
+        <form className="contact-note-form" onSubmit={(x) => { x.preventDefault(); void run(() => setOutcome(lead, e.at, e.outcome ?? 'no_reply', { note })).then((ok) => ok && setNote(null)); }}>
           <textarea className="input" rows={2} autoFocus placeholder="What they said, or what's next" value={note} onChange={(x) => setNote(x.target.value)} />
           <span className="row" style={{ gap: 8 }}><button className="btn btn-primary" type="submit">Save note</button><button className="btn-link small" type="button" onClick={() => setNote(null)}>Cancel</button></span>
         </form>
@@ -471,11 +488,12 @@ function ContactRow({ lead, e, canEdit, run }: { lead: Lead; e: ReachEntry; canE
 }
 
 /** An update added by hand: when, how, which message if it was one, what came of it, and a note. */
-function AddUpdate({ lead, onSave, onCancel }: { lead: Lead; onSave: (u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg; next?: string }, by: string) => Promise<void>; onCancel: () => void }) {
+function AddUpdate({ lead, onSave, onCancel }: { lead: Lead; onSave: (u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg; next?: string; reply?: string; keepGoing?: boolean }, by: string) => Promise<void>; onCancel: () => void }) {
   const { member } = useMember();
-  const [u, setU] = useState({ how: 'WhatsApp', date: localToday(), outcome: 'no_reply' as Outcome, note: '', message: nextMsgOf(lead) as FollowMsg | '', next: '' });
+  const [u, setU] = useState({ how: 'WhatsApp', date: localToday(), outcome: 'no_reply' as Outcome, note: '', message: nextMsgOf(lead) as FollowMsg | '', next: '', reply: '', keepGoing: false });
   const isMsg = ['WhatsApp', 'Email', 'Instagram DM', 'LinkedIn'].includes(u.how);
-  const effect = OUTCOMES.find((x) => x.value === u.outcome)!.effect;
+  const custom = u.outcome === 'custom';
+  const effect = custom ? (u.keepGoing ? 'Follow-ups carry on as planned.' : 'Follow-ups stop. You can still set Next follow-up below.') : OUTCOMES.find((x) => x.value === u.outcome)!.effect;
   return (
     <form className="add-update" onSubmit={(e) => { e.preventDefault(); void onSave({ ...u, message: isMsg && u.message ? u.message : undefined, next: u.next || undefined }, member.name || member.email || 'Someone'); }}>
       <div className="form-grid">
@@ -484,10 +502,16 @@ function AddUpdate({ lead, onSave, onCancel }: { lead: Lead; onSave: (u: { how: 
         {isMsg && <label className="field"><span>Message</span><select className="input" value={u.message} onChange={(e) => setU({ ...u, message: e.target.value as FollowMsg | '' })}>{FOLLOW_MSGS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}<option value="">Something else</option></select></label>}
         <label className="field"><span>What came of it</span><select className="input" value={u.outcome} onChange={(e) => setU({ ...u, outcome: e.target.value as Outcome })}>{OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
       </div>
+      {custom && (
+        <>
+          <label className="field"><span>Their reply or update, in your words</span><textarea className="input" rows={2} required maxLength={200} placeholder="For example: Asked us to send rates on email" value={u.reply} onChange={(e) => setU({ ...u, reply: e.target.value })} /></label>
+          <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={u.keepGoing} onChange={(e) => setU({ ...u, keepGoing: e.target.checked })} />Keep the follow-ups going</label>
+        </>
+      )}
       <label className="field"><span>Note</span><textarea className="input" rows={2} placeholder="What they said, or what's next" value={u.note} onChange={(e) => setU({ ...u, note: e.target.value })} /></label>
       <label className="field"><span>Next follow-up (leave empty to set it by itself)</span><input className="input" type="date" min={u.date} value={u.next} onChange={(e) => setU({ ...u, next: e.target.value })} /></label>
       <p className="small muted" style={{ margin: 0 }}>{u.next ? `Next follow-up will be ${day(u.next)}.` : effect}</p>
-      <span className="row" style={{ gap: 8 }}><button className="btn btn-primary" type="submit">Add update</button><button className="btn-link small" type="button" onClick={onCancel}>Cancel</button></span>
+      <span className="row" style={{ gap: 8 }}><button className="btn btn-primary" type="submit" disabled={custom && !u.reply.trim()}>Add update</button><button className="btn-link small" type="button" onClick={onCancel}>Cancel</button></span>
     </form>
   );
 }

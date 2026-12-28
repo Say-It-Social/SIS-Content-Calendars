@@ -272,3 +272,7 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .add-update { padding: 12px; border-radius: 10px; background: var(--soft); }
 .btn-link.danger { color: var(--p-urgent-ink); }
 .deck-box { padding: 12px 14px; border-radius: 12px; background: var(--soft); gap: 10px; }
+.outcome-tag.own { background: var(--mint); color: var(--navy); white-space: normal; border-radius: 8px; padding: 3px 8px; max-width: 100%; overflow-wrap: anywhere; }
+.contact-row.own { box-shadow: inset 3px 0 0 var(--teal); }
+.contact-reply { margin: 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.contact-reply b { flex-basis: 100%; font-weight: 600; }

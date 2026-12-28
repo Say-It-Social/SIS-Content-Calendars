@@ -55,6 +55,10 @@ export interface ReachEntry {
   message?: FollowMsg;
   /** What came of it, picked by the team afterwards. No outcome means no reply yet. */
   outcome?: Outcome;
+  /** With outcome "custom": the reply or update in the team's own words, shown in place of a preset outcome. */
+  reply?: string;
+  /** With outcome "custom": true keeps the follow-ups going, otherwise they stop. */
+  keepGoing?: boolean;
   note?: string;
   /** Added by hand under "Add an update" (a call, a meeting, a message sent from the phone), not by a button. */
   manual?: boolean;
@@ -437,16 +441,22 @@ export const FOLLOW_GAPS: Record<number, number> = { 1: 3, 2: 4, 3: 3 };
 /** Stages where follow-ups set themselves. Proposal sent, Won and Lost are left to the team. */
 const AUTO_STAGES: LeadStatus[] = ['prospect', 'contacted', 'followup'];
 
-export type Outcome = 'no_reply' | 'replied' | 'meeting' | 'not_now' | 'not_interested' | 'wrong';
-export const OUTCOMES: { value: Outcome; label: string; effect: string; tone: 'wait' | 'good' | 'stop' }[] = [
+export type Outcome = 'no_reply' | 'replied' | 'meeting' | 'not_now' | 'not_interested' | 'wrong' | 'custom';
+export const OUTCOMES: { value: Outcome; label: string; effect: string; tone: 'wait' | 'good' | 'stop' | 'own' }[] = [
   { value: 'no_reply', label: 'No reply yet', effect: 'Follow-ups carry on.', tone: 'wait' },
   { value: 'replied', label: 'Replied, talking', effect: 'Follow-ups stop. Set Next follow-up by hand if you need one.', tone: 'good' },
   { value: 'meeting', label: 'Call or meeting booked', effect: 'Follow-ups stop. Set Next follow-up by hand if you need one.', tone: 'good' },
   { value: 'not_now', label: 'Not now, try later', effect: 'Follow-ups stop. Set Next follow-up for when to try again.', tone: 'stop' },
   { value: 'not_interested', label: 'Not interested', effect: 'Follow-ups stop and the lead moves to Lost.', tone: 'stop' },
   { value: 'wrong', label: 'Wrong number or email', effect: 'Follow-ups stop. Fix the number under Edit lead.', tone: 'stop' },
+  { value: 'custom', label: 'Write my own…', effect: 'Write what they said. You choose whether follow-ups carry on.', tone: 'own' },
 ];
 export const outcomeLabel = (o?: string) => OUTCOMES.find((x) => x.value === o)?.label ?? 'No reply yet';
+/** What came of a contact, as the team reads it: their own words for a written reply, or the preset's name. */
+export const outcomeText = (e?: Pick<ReachEntry, 'outcome' | 'reply'>) => (e?.outcome === 'custom' ? e.reply?.trim() || 'Update written' : outcomeLabel(e?.outcome));
+export const outcomeTone = (e?: Pick<ReachEntry, 'outcome' | 'keepGoing'>) => (e?.outcome === 'custom' ? 'own' : OUTCOMES.find((x) => x.value === (e?.outcome ?? 'no_reply'))!.tone);
+/** Whether an outcome stops the follow-ups. A reply in the team's own words stops them unless "keep going" is ticked. */
+const stops = (o?: Outcome, keepGoing?: boolean) => !!o && o !== 'no_reply' && !(o === 'custom' && keepGoing);
 /** Ways of reaching a lead for an update added by hand. */
 export const CONTACT_WAYS = ['WhatsApp', 'Email', 'Call', 'Meeting', 'In person', 'Instagram DM', 'LinkedIn', 'Other'];
 
@@ -555,14 +565,14 @@ function contactPatch(l: Lead, entry: ReachEntry, countsAsMessage: boolean) {
   const step = countsAsMessage && !sameDay ? Math.min(3, Math.max(prevStep + 1, sent)) : prevStep;
   const patch: Record<string, unknown> = { reach_log: arrayUnion(entry) };
   if (!l.last_followup || entry.date >= l.last_followup.slice(0, 10)) { patch.last_followup = entry.date; patch.mode = entry.how; }
-  const stopped = entry.outcome && entry.outcome !== 'no_reply';
+  const stopped = stops(entry.outcome, entry.keepGoing);
   if (AUTO_STAGES.includes(l.status) && countsAsMessage) {
     patch.followup_step = step;
     if (!stopped) patch.next_followup = nextDateAfter(entry.date, step);
     if (l.status === 'prospect') patch.status = step >= 2 ? 'followup' : 'contacted';
     else if (l.status === 'contacted' && step >= 2) patch.status = 'followup';
   }
-  if (stopped) Object.assign(patch, outcomePatch(entry.outcome!));
+  if (stopped) Object.assign(patch, outcomePatch(entry.outcome!, entry.keepGoing));
   return patch;
 }
 
@@ -583,8 +593,9 @@ export async function recordReach(lead: Lead, how: 'WhatsApp' | 'Email', by: str
 }
 
 /** An update added by hand: a call, a meeting, or a message sent from the phone, with its date and what came of it. */
-export async function addUpdate(lead: Lead, u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg; next?: string }, by: string) {
+export async function addUpdate(lead: Lead, u: { how: string; date: string; outcome: Outcome; note: string; message?: FollowMsg; next?: string; reply?: string; keepGoing?: boolean }, by: string) {
   const entry: ReachEntry = { how: u.how, by, date: u.date, at: new Date().toISOString(), outcome: u.outcome, manual: true };
+  if (u.outcome === 'custom') { entry.reply = (u.reply ?? '').trim(); entry.keepGoing = !!u.keepGoing; }
   if (u.note.trim()) entry.note = u.note.trim();
   if (u.message) entry.message = u.message;
   // A message or a call counts towards the follow-ups. A meeting or an in-person visit is a conversation, so its
@@ -597,8 +608,8 @@ export async function addUpdate(lead: Lead, u: { how: string; date: string; outc
 }
 
 /** What an outcome changes on the lead: anything but "No reply yet" stops the follow-ups. */
-function outcomePatch(o: Outcome): Record<string, unknown> {
-  if (o === 'no_reply') return {};
+function outcomePatch(o: Outcome, keepGoing?: boolean): Record<string, unknown> {
+  if (!stops(o, keepGoing)) return {};
   return o === 'not_interested' ? { next_followup: '', status: 'lost' } : { next_followup: '' };
 }
 
@@ -606,7 +617,8 @@ function outcomePatch(o: Outcome): Record<string, unknown> {
  * Sets or changes what came of a contact. Back to "No reply yet" on the newest contact puts the follow-up date
  * back on the schedule.
  */
-export async function setOutcome(lead: Lead, at: string, outcome: Outcome, note?: string) {
+export async function setOutcome(lead: Lead, at: string, outcome: Outcome, opts: { note?: string; reply?: string; keepGoing?: boolean } = {}) {
+  const { note } = opts;
   const ref = doc(leadsCol, lead.id);
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -615,13 +627,18 @@ export async function setOutcome(lead: Lead, at: string, outcome: Outcome, note?
       if (e.at !== at) return e;
       const n: ReachEntry = { ...e, outcome };
       if (note !== undefined) { if (note.trim()) n.note = note.trim(); else delete n.note; }
+      if (outcome === 'custom') {
+        if (opts.reply !== undefined) n.reply = opts.reply.trim();
+        if (opts.keepGoing !== undefined) n.keepGoing = opts.keepGoing;
+      } else { delete n.reply; delete n.keepGoing; }
       return n;
     });
     const patch: Record<string, unknown> = { reach_log: log };
     const newest = contactsOf({ ...cur, reach_log: log })[0];
     if (newest?.at === at) {
-      Object.assign(patch, outcomePatch(outcome));
-      if (outcome === 'no_reply' && AUTO_STAGES.includes(cur.status) && !cur.next_followup) patch.next_followup = nextDateAfter(newest.date, stepOf(cur));
+      const updated = log.find((e) => e.at === at);
+      Object.assign(patch, outcomePatch(outcome, updated?.keepGoing));
+      if (!stops(outcome, updated?.keepGoing) && AUTO_STAGES.includes(cur.status) && !cur.next_followup) patch.next_followup = nextDateAfter(newest.date, stepOf(cur));
     }
     tx.update(ref, patch);
   });
