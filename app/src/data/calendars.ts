@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logActivity } from './activity';
-import type { SharedReport } from './reports';
+import { readSharedReport } from './reports';
 import { deletePhotosOf, movePublishedPhotos, publishPhotos, unpublishPhotos } from './photos';
 
 /** The five post statuses from the design brief, in order. */
@@ -408,11 +408,14 @@ export async function resetClientLink(by: string, client: { id: string; name: st
   old.docs.forEach((d) => { batch.set(doc(linksCol, id, 'calendars', d.id), d.data()); batch.delete(d.ref); });
   const oldReports = await getDocs(collection(linksCol, oldId, 'reports'));
   oldReports.docs.forEach((d) => { batch.set(doc(linksCol, id, 'reports', d.id), d.data()); batch.delete(d.ref); });
+  // Top Reel pictures go in their own writes after the batch: six pictures can be close to a batch's size limit.
+  const oldReels = await getDocs(collection(linksCol, oldId, 'report_reels'));
   const oldFeedback = await getDocs(collection(linksCol, oldId, 'feedback'));
   oldFeedback.docs.forEach((d) => { batch.set(doc(linksCol, id, 'feedback', d.id), d.data()); batch.delete(d.ref); });
   batch.delete(doc(linksCol, oldId));
   batch.update(doc(db, 'clients', client.id), { linkId: id, updatedBy: by, updatedAt: serverTimestamp() });
   await movePublishedPhotos(oldId, id);
+  for (const d of oldReels.docs) { await setDoc(doc(linksCol, id, 'report_reels', d.id), d.data()); await deleteDoc(d.ref); }
   old.docs.forEach((d) => batch.update(doc(campaignsCol, d.id), { publishedTo: id }));
   await batch.commit();
   await logActivity(by, 'reset a client link', client.id);
@@ -459,10 +462,10 @@ export async function readClientLink(linkId: string) {
   const link = await getDoc(doc(linksCol, linkId));
   if (!link.exists()) return null;
   const cals = await getDocs(collection(linksCol, linkId, 'calendars'));
-  const rep = await getDoc(doc(linksCol, linkId, 'reports', 'main'));
+  const report = await readSharedReport(linkId);
   return {
     link: link.data() as ClientLinkDoc,
-    report: rep.exists() ? (rep.data() as SharedReport) : null,
+    report,
     calendars: cals.docs.map((d) => ({ id: d.id, ...(d.data() as PublishedCalendar) })).sort((a, b) => (b.start ?? '').localeCompare(a.start ?? '')),
   };
 }

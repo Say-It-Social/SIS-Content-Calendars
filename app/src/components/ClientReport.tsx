@@ -14,5 +14,5 @@ export default function ClientReport({ slug, name, canEdit }: { slug: string; na
   if (!Object.keys(data.months).length) return (
     <div className="card stack"><p style={{ margin: 0 }}>No report numbers for {name} yet.</p><div>{link}</div></div>
   );
-  return <ReportView data={data} actions={() => <div className="row no-print">{link}</div>} />;
+  return <ReportView data={data} clientName={name} actions={() => <div className="row no-print">{link}</div>} />;
 }

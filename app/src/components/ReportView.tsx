@@ -1,17 +1,35 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  both, change, engagementRate, fmtMonth, fmtNum, num, postsTotal, PLATFORM_TABS,
+  both, change, engagementRate, fmtMonth, fmtNum, fmtPeriod, followersTotal, num, periodOf, postsTotal, PLATFORM_TABS,
   type MonthData, type Platform, type ReportData,
 } from '../data/reports';
+import { AudienceCard, audiencePlatforms, EngagementCard, hasEngagement, reelPlatforms, TopReelsCard } from './ReportExtras';
 import '../pages/calendar.css';
 import '../pages/work.css';
 import { ChangeBadge, CountUp, Donut, Spark } from './viz';
 import './report.css';
 
-interface Kpi { label: string; value: string; n?: number; fmt?: (n: number) => string; ch?: number | null; ig?: string; fb?: string; split?: [number, number]; hint?: string; spark?: number[] }
+interface Kpi { gain?: string; label: string; value: string; n?: number; fmt?: (n: number) => string; ch?: number | null; ig?: string; fb?: string; split?: [number, number]; hint?: string; spark?: number[] }
 
 const pctFmt = (n: number) => `${n.toFixed(2)}%`;
 const rupee = (n: number) => `₹${fmtNum(n)}`;
+
+const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
+
+/** Total followers, Instagram and Facebook together, with the change since the month before when it has a total too. */
+function followersKpi(d: MonthData, prev: MonthData | null, prevKey: string | null, series: MonthData[]): Kpi | null {
+  const t = followersTotal(d);
+  if (!t) return null;
+  const pt = prev ? followersTotal(prev) : 0;
+  const ig = num(d, 'ig_followers_total'), fb = num(d, 'fb_followers_total');
+  const diff = t - pt;
+  return {
+    label: 'Followers', value: whole(t), n: t, fmt: whole, ch: pt ? change(t, pt) : null,
+    ...(ig && fb ? { ig: whole(ig), fb: whole(fb), split: [ig, fb] as [number, number] } : { hint: ig ? 'Instagram' : 'Facebook' }),
+    ...(pt && prevKey ? { gain: `${diff >= 0 ? '+' : '−'}${whole(Math.abs(diff))} since ${fmtMonth(prevKey)}` } : {}),
+    spark: series.map(followersTotal),
+  };
+}
 
 function kpisFor(p: Platform, d: MonthData, prev: MonthData | null, series: MonthData[]): Kpi[] {
   const pv = (f: string) => (prev ? both(prev, f) : null);
@@ -158,7 +176,7 @@ function Bars({ rows, total }: { rows: { label: string; v: number; color: string
 
 /** The report itself. The team sees it on Reports, and the client sees the same view on their link. */
 /** The platform tab can be kept by the page (platform and onPlatform), so it stays put when the report reloads after a save. */
-export default function ReportView({ data, actions, platform, onPlatform }: { data: ReportData; actions?: (month: string, platform: Platform) => React.ReactNode; platform?: Platform; onPlatform?: (p: Platform) => void }) {
+export default function ReportView({ data, actions, platform, onPlatform, clientName }: { data: ReportData; actions?: (month: string, platform: Platform) => React.ReactNode; platform?: Platform; onPlatform?: (p: Platform) => void; clientName?: string }) {
   const keys = useMemo(() => Object.keys(data.months).sort(), [data.months]);
   const [active, setActive] = useState<string | null>(null);
   const [ownPlat, setOwnPlat] = useState<Platform>('all');
@@ -169,7 +187,14 @@ export default function ReportView({ data, actions, platform, onPlatform }: { da
   const d = data.months[cur]!;
   const idx = keys.indexOf(cur);
   const prev = idx > 0 ? data.months[keys[idx - 1]!]! : null;
-  const kpis = kpisFor(plat, d, prev, keys.slice(0, idx + 1).map((k) => data.months[k]!));
+  const series = keys.slice(0, idx + 1).map((k) => data.months[k]!);
+  const fk = plat === 'all' ? followersKpi(d, prev, idx > 0 ? keys[idx - 1]! : null, series) : null;
+  const kpis = [...(fk ? [fk] : []), ...kpisFor(plat, d, prev, series)];
+  const per = periodOf(d);
+  const showFollowers = keys.some((k) => followersTotal(data.months[k]) > 0);
+  const periodText = per ? fmtPeriod(per) : fmtMonth(cur);
+  const audience = plat === 'all' && audiencePlatforms(d).length > 0;
+  const topReels = plat === 'all' && reelPlatforms(data.reels, cur).length > 0;
   const fmts = [['fmt_reels', 'Reels'], ['fmt_carousels', 'Carousels'], ['fmt_statics', 'Statics'], ['fmt_stories', 'Stories'], ['fmt_videos', 'Videos']].map(([k, label]) => ({ label: label!, v: num(d, k!), color: 'var(--teal)' }));
   const fmtTotal = fmts.reduce((s, f) => s + f.v, 0);
   const posts = [['posts_ig', 'Instagram'], ['posts_fb', 'Facebook'], ['posts_li', 'LinkedIn'], ['posts_yt', 'YouTube'], ['posts_tw', 'X']].map(([k, label]) => ({ label: label!, v: num(d, k!), color: 'var(--navy-fill)' }));
@@ -183,6 +208,7 @@ export default function ReportView({ data, actions, platform, onPlatform }: { da
       <div className="tabs no-print" role="tablist" aria-label="Month">
         {[...keys].reverse().map((k) => <button key={k} role="tab" aria-selected={k === cur} onClick={() => setActive(k)}>{fmtMonth(k)}</button>)}
       </div>
+      {per && <p className="notice small rp-period" style={{ margin: 0 }}><span>{fmtMonth(cur)}'s numbers cover <b>{fmtPeriod(per)}</b> ({per.days} days), not the whole calendar month.</span></p>}
       <div className="seg no-print" role="group" aria-label="Platform">
         {PLATFORM_TABS.map((t) => <button key={t.value} aria-pressed={plat === t.value} onClick={() => setPlat(t.value)}>{t.label}</button>)}
       </div>
@@ -197,11 +223,15 @@ export default function ReportView({ data, actions, platform, onPlatform }: { da
             )}
             {k.ig && k.fb && <span className="small muted">Instagram {k.ig} · Facebook {k.fb}</span>}
             {k.hint && <span className="small muted">{k.hint}</span>}
-            {k.ch != null && prev && <span className="small muted">Change compared with {fmtMonth(keys[idx - 1]!)}</span>}
+            {k.gain ? <span className="small muted">{k.gain}</span> : k.ch != null && prev && <span className="small muted">Change compared with {fmtMonth(keys[idx - 1]!)}</span>}
             {k.spark && k.spark.some((v) => v > 0) && <Spark values={k.spark} color={k.ch != null && k.ch < 0 ? '#F15A40' : '#14A3A0'} />}
           </div>
         ))}
       </div>
+
+      {plat === 'all' && hasEngagement(d) && <EngagementCard key={`e-${cur}`} d={d} month={cur} />}
+      {audience && <AudienceCard key={`a-${cur}`} d={d} clientName={clientName} period={periodText} />}
+      {topReels && <TopReelsCard key={`r-${cur}`} reels={data.reels!} month={cur} reelsCount={num(d, 'fmt_reels_ig') || undefined} />}
 
       {d.notes && <div className="card stack" style={{ gap: 6 }}><h2 style={{ fontSize: 18 }}>Notes for {fmtMonth(cur)}</h2><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{String(d.notes)}</p></div>}
 
@@ -269,10 +299,10 @@ export default function ReportView({ data, actions, platform, onPlatform }: { da
         <h2 style={{ fontSize: 18 }}>Every month</h2>
         <div className="table-wrap">
           <table className="rp-table">
-            <thead><tr><th>Month</th><th>Views</th><th>Reach</th><th>Interactions</th><th>Follows</th><th>LinkedIn impressions</th><th>YouTube views</th><th>X impressions</th><th>Posts</th><th>Ad spend</th></tr></thead>
+            <thead><tr><th>Month</th>{showFollowers && <th>Followers</th>}<th>Views</th><th>Reach</th><th>Interactions</th><th>Follows</th><th>LinkedIn impressions</th><th>YouTube views</th><th>X impressions</th><th>Posts</th><th>Ad spend</th></tr></thead>
             <tbody>{[...keys].reverse().map((k) => {
               const m = data.months[k]!;
-              return <tr key={k} className={k === cur ? 'on' : ''}><td><button className="btn-link" onClick={() => setActive(k)}>{fmtMonth(k)}</button></td><td>{fmtNum(both(m, 'views'))}</td><td>{fmtNum(both(m, 'reach'))}</td><td>{fmtNum(both(m, 'interactions'))}</td><td>{fmtNum(both(m, 'follows'))}</td><td>{fmtNum(num(m, 'li_impressions'))}</td><td>{fmtNum(num(m, 'yt_views'))}</td><td>{fmtNum(num(m, 'tw_impressions'))}</td><td>{fmtNum(postsTotal(m))}</td><td>{num(m, 'ad_spend') ? `₹${fmtNum(num(m, 'ad_spend'))}` : '—'}</td></tr>;
+              return <tr key={k} className={k === cur ? 'on' : ''}><td><button className="btn-link" onClick={() => setActive(k)}>{fmtMonth(k)}</button></td>{showFollowers && <td>{followersTotal(m) ? whole(followersTotal(m)) : '—'}</td>}<td>{fmtNum(both(m, 'views'))}</td><td>{fmtNum(both(m, 'reach'))}</td><td>{fmtNum(both(m, 'interactions'))}</td><td>{fmtNum(both(m, 'follows'))}</td><td>{fmtNum(num(m, 'li_impressions'))}</td><td>{fmtNum(num(m, 'yt_views'))}</td><td>{fmtNum(num(m, 'tw_impressions'))}</td><td>{fmtNum(postsTotal(m))}</td><td>{num(m, 'ad_spend') ? `₹${fmtNum(num(m, 'ad_spend'))}` : '—'}</td></tr>;
             })}</tbody>
           </table>
         </div>

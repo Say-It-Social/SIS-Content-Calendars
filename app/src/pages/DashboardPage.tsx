@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useClients } from '../data/useCalendar';
-import { change, fmtMonth, fmtNum, loadReport, num, type MonthData } from '../data/reports';
+import { change, fmtMonth, fmtNum, followersTotal, loadReport, num, type MonthData } from '../data/reports';
 import { ChangeBadge, CountUp, Spark } from '../components/viz';
 import '../components/report.css';
 import './work.css';
@@ -36,6 +36,9 @@ function metrics(d: MonthData | undefined, p: Plat): Record<Metric, number> | nu
   return { reach: num(d, f.reach), impressions: num(d, f.impressions), followers: num(d, f.followers), interactions: num(d, f.interactions) };
 }
 const prevMonth = (mk: string) => { const [y, m] = mk.split('-').map(Number) as [number, number]; const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 7); };
+/** Follower totals typed on Reports, for the platform picked. LinkedIn, YouTube and X have no totals yet. */
+const totalFor = (d: MonthData | undefined, p: Plat) => (!d ? 0 : p === 'combined' ? followersTotal(d) : p === 'ig' || p === 'fb' ? num(d, `${p}_followers_total`) : 0);
+const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
 const er = (m: Record<Metric, number> | null) => (m && m.reach ? `${((m.interactions / m.reach) * 100).toFixed(2)}%` : '—');
 
 function Change({ c, short }: { c: number | null; short?: boolean }) {
@@ -56,7 +59,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!clients) return;
     setAll(null); setErr('');
-    Promise.all(active.map(async (c) => [c.id, (await loadReport(c.id)).months] as const))
+    Promise.all(active.map(async (c) => [c.id, (await loadReport(c.id, false)).months] as const))
       .then((rows) => setAll(Object.fromEntries(rows)), (e: Error) => setErr(e.message));
   }, [clients, active, tick]);
 
@@ -67,8 +70,14 @@ export default function DashboardPage() {
   const rows = active.map((c) => {
     const cur = metrics(all?.[c.id]?.[mk], plat);
     const prev = metrics(all?.[c.id]?.[pk], plat);
-    return { c, cur, prev };
+    const total = totalFor(all?.[c.id]?.[mk], plat), prevTotal = totalFor(all?.[c.id]?.[pk], plat);
+    return { c, cur, prev, total, prevTotal };
   });
+  const withTotal = rows.filter((r) => r.total > 0);
+  const followersNow = withTotal.reduce((s, r) => s + r.total, 0);
+  const both = withTotal.filter((r) => r.prevTotal > 0);
+  const followersGrew = both.reduce((s, r) => s + r.total - r.prevTotal, 0);
+  const followersChange = both.length ? change(both.reduce((s, r) => s + r.total, 0), both.reduce((s, r) => s + r.prevTotal, 0)) : null;
   const logged = rows.filter((r) => r.cur);
   const tot = (m: Metric, which: 'cur' | 'prev') => rows.reduce((s, r) => s + (r[which]?.[m] ?? 0), 0);
   const avgEr = (() => { const rs = logged.filter((r) => r.cur!.reach > 0).map((r) => (r.cur!.interactions / r.cur!.reach) * 100); return rs.length ? `${(rs.reduce((a, b) => a + b, 0) / rs.length).toFixed(2)}%` : '—'; })();
@@ -106,6 +115,14 @@ export default function DashboardPage() {
                 <Spark values={trendKeys.map((k) => active.reduce((s2, c) => s2 + (metrics(all?.[c.id]?.[k], plat)?.[m] ?? 0), 0))} />
               </div>
             ))}
+            {followersNow > 0 && (
+              <div className="card rp-kpi rp-rise" style={{ animationDelay: '120ms' }}>
+                <div className="rp-kpi-top"><span className="small muted">Total followers</span>{followersChange != null && <ChangeBadge c={followersChange} />}</div>
+                <span className="rp-val"><CountUp n={followersNow} fmt={whole} /></span>
+                {both.length > 0 && <span className="small muted">{followersGrew >= 0 ? '+' : '−'}{whole(Math.abs(followersGrew))} since {fmtMonth(pk)}</span>}
+                <span className="small muted">{withTotal.length} of {active.length} clients have a total</span>
+              </div>
+            )}
             <div className="card rp-kpi rp-rise" style={{ animationDelay: '150ms' }}><span className="small muted">Average engagement</span><span className="rp-val">{avgEr}</span><span className="small muted">Across clients with numbers</span></div>
             <div className="card rp-kpi rp-rise" style={{ animationDelay: '200ms' }}><span className="small muted">Clients with numbers</span><span className="rp-val"><CountUp n={logged.length} fmt={(v) => String(Math.round(v))} /></span><span className="small muted">of {active.length} clients for {fmtMonth(mk)}</span></div>
           </div>
@@ -113,13 +130,18 @@ export default function DashboardPage() {
           <section className="stack">
             <h2>Clients in {fmtMonth(mk)}</h2>
             <div className="dash-grid">
-              {rows.map(({ c, cur, prev }, i) => (
+              {rows.map(({ c, cur, prev, total, prevTotal }, i) => (
                 <Link key={`${c.id}-${mk}-${plat}`} to={`/reports/${c.id}`} className="card stack dash-card rp-rise" style={{ borderTop: `4px solid ${c.color}`, animationDelay: `${Math.min(i, 12) * 40}ms` }}>
                   <div className="row between"><h3 style={{ fontSize: 16, fontWeight: 600 }}>{c.name}</h3>{!cur && <span className="pill">No numbers</span>}</div>
                   {cur ? (
                     <div className="dash-mini" title="Change on last month">
                       <div><span className="small muted">Reach</span><b><CountUp n={cur.reach} fmt={fmtNum} /></b><Change short c={change(cur.reach, prev?.reach ?? null)} /></div>
-                      <div><span className="small muted">Followers</span><b><CountUp n={cur.followers} fmt={fmtNum} /></b><Change short c={change(cur.followers, prev?.followers ?? null)} /></div>
+                      {total > 0 ? (
+                        <div title="Total followers"><span className="small muted">Followers</span><b><CountUp n={total} fmt={whole} /></b>
+                          {prevTotal > 0 ? <span className={`small ${total >= prevTotal ? 'rp-up' : 'rp-down'}`}>{total >= prevTotal ? '+' : '−'}{whole(Math.abs(total - prevTotal))}</span> : cur.followers > 0 ? <span className="small muted">+{fmtNum(cur.followers)} new</span> : null}</div>
+                      ) : (
+                        <div title="Followers gained"><span className="small muted">Gained</span><b><CountUp n={cur.followers} fmt={fmtNum} /></b><Change short c={change(cur.followers, prev?.followers ?? null)} /></div>
+                      )}
                       <div><span className="small muted">Engagement</span><b>{er(cur)}</b></div>
                     </div>
                   ) : <p className="small muted" style={{ margin: 0 }}>Add {fmtMonth(mk)} on Reports.</p>}
@@ -149,9 +171,9 @@ export default function DashboardPage() {
             <h2 style={{ fontSize: 18 }}>Snapshot for {fmtMonth(mk)}</h2>
             <div className="table-wrap">
               <table className="rp-table">
-                <thead><tr><th>Client</th><th>Reach</th><th>Views and impressions</th><th>Followers gained</th><th>Interactions</th><th>Engagement</th><th>Reach change</th></tr></thead>
-                <tbody>{rows.map(({ c, cur, prev }) => (
-                  <tr key={c.id}><td><Link to={`/reports/${c.id}`}>{c.name}</Link></td><td>{fmtNum(cur?.reach)}</td><td>{fmtNum(cur?.impressions)}</td><td>{fmtNum(cur?.followers)}</td><td>{fmtNum(cur?.interactions)}</td><td>{er(cur)}</td><td>{cur ? <Change c={change(cur.reach, prev?.reach ?? null)} /> : '—'}</td></tr>
+                <thead><tr><th>Client</th>{followersNow > 0 && <th>Total followers</th>}<th>Reach</th><th>Views and impressions</th><th>Followers gained</th><th>Interactions</th><th>Engagement</th><th>Reach change</th></tr></thead>
+                <tbody>{rows.map(({ c, cur, prev, total }) => (
+                  <tr key={c.id}><td><Link to={`/reports/${c.id}`}>{c.name}</Link></td>{followersNow > 0 && <td>{total ? whole(total) : '—'}</td>}<td>{fmtNum(cur?.reach)}</td><td>{fmtNum(cur?.impressions)}</td><td>{fmtNum(cur?.followers)}</td><td>{fmtNum(cur?.interactions)}</td><td>{er(cur)}</td><td>{cur ? <Change c={change(cur.reach, prev?.reach ?? null)} /> : '—'}</td></tr>
                 ))}</tbody>
               </table>
             </div>

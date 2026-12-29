@@ -6,7 +6,10 @@ import { logActivity } from './activity';
 export type MonthData = Record<string, number | string | undefined> & { notes?: string; fmt_best?: string };
 export interface AdsCampaign { name: string; leads: number; spend: number; reach: number }
 export interface AdsData { period?: string; total: { leads: number; spend: number; reach: number }; campaigns: AdsCampaign[] }
-export interface ReportData { months: Record<string, MonthData>; ads: AdsData | null }
+/** Up to six top Reels for one month and platform, kept in reports/{client}/reels/{YYYY-MM}_{ig|fb}. */
+export interface TopReel { pic: string; views: number; link?: string }
+export interface ReelSet { month: string; platform: 'ig' | 'fb'; items: TopReel[] }
+export interface ReportData { months: Record<string, MonthData>; ads: AdsData | null; reels?: Record<string, ReelSet> }
 export interface SharedReport extends ReportData { clientName: string; sharedBy?: string; sharedAt?: Timestamp | null }
 
 export type Platform = 'all' | 'li' | 'yt' | 'tw';
@@ -52,16 +55,28 @@ function parseAds(raw: unknown): AdsData | null {
   } catch { return null; }
 }
 
-export async function loadReport(cid: string): Promise<ReportData> {
-  const snap = await getDocs(collection(db, 'reports', cid, 'months'));
+/** The month's report plus its top Reels (pass withReels false where only the numbers are needed, like the Dashboard). */
+export async function loadReport(cid: string, withReels = true): Promise<ReportData> {
+  const [snap, reels] = await Promise.all([getDocs(collection(db, 'reports', cid, 'months')), withReels ? loadReels(collection(db, 'reports', cid, 'reels')) : Promise.resolve(undefined)]);
   const months: Record<string, MonthData> = {};
   let ads: AdsData | null = null;
   snap.forEach((d) => {
     if (d.id === '_ads') ads = parseAds(d.data().adsData);
     else if (/^\d{4}-\d{2}$/.test(d.id)) months[d.id] = d.data() as MonthData;
   });
-  return { months, ads };
+  return reels && Object.keys(reels).length ? { months, ads, reels } : { months, ads };
 }
+
+const REEL_ID = /^\d{4}-\d{2}_(ig|fb)$/;
+async function loadReels(col: ReturnType<typeof collection>) {
+  const out: Record<string, ReelSet> = {};
+  (await getDocs(col)).forEach((d) => {
+    const r = d.data() as ReelSet;
+    if (REEL_ID.test(d.id) && Array.isArray(r.items) && r.items.length) out[d.id] = { month: r.month, platform: r.platform, items: r.items };
+  });
+  return out;
+}
+export const reelKey = (month: string, p: 'ig' | 'fb') => `${month}_${p}`;
 
 /** Saves a month the same way the old page does: every number field, plus notes and best format when given. */
 export async function saveMonth(by: string, cid: string, month: string, values: Record<string, string>) {
@@ -76,25 +91,40 @@ export async function saveMonth(by: string, cid: string, month: string, values: 
 
 export async function deleteMonth(by: string, cid: string, month: string) {
   await deleteDoc(doc(db, 'reports', cid, 'months', month));
+  await Promise.all((['ig', 'fb'] as const).map((p) => deleteDoc(doc(db, 'reports', cid, 'reels', reelKey(month, p)))));
   await logActivity(by, 'removed a report month', `${cid} ${month}`);
 }
 
 const sharedRef = (linkId: string) => doc(db, 'client_links', linkId, 'reports', 'main');
+// Top Reel pictures are copied one record per month and platform, so the shared report stays small.
+const sharedReelsCol = (linkId: string) => collection(db, 'client_links', linkId, 'report_reels');
+
+async function replaceSharedReels(linkId: string, reels: Record<string, ReelSet> | undefined) {
+  const old = await getDocs(sharedReelsCol(linkId));
+  const keep = new Set(Object.keys(reels ?? {}));
+  await Promise.all(old.docs.filter((d) => !keep.has(d.id)).map((d) => deleteDoc(d.ref)));
+  await Promise.all(Object.entries(reels ?? {}).map(([k, r]) => setDoc(doc(sharedReelsCol(linkId), k), r)));
+}
 
 /** Puts a copy of the report on the client's link. The client sees this copy, never the team's own data. */
 export async function shareReport(by: string, linkId: string, clientName: string, r: ReportData) {
+  await replaceSharedReels(linkId, r.reels);
   await setDoc(sharedRef(linkId), { clientName, months: r.months, ads: r.ads, sharedBy: by, sharedAt: serverTimestamp() });
   await logActivity(by, 'shared a report on the client link', clientName);
 }
 
 export async function unshareReport(by: string, linkId: string, clientName: string) {
   await deleteDoc(sharedRef(linkId));
+  await replaceSharedReels(linkId, undefined);
   await logActivity(by, 'took a report off the client link', clientName);
 }
 
-export async function readSharedReport(linkId: string) {
+export async function readSharedReport(linkId: string): Promise<SharedReport | null> {
   const s = await getDoc(sharedRef(linkId));
-  return s.exists() ? (s.data() as SharedReport) : null;
+  if (!s.exists()) return null;
+  const reels = await loadReels(sharedReelsCol(linkId)).catch(() => ({}));
+  const r = s.data() as SharedReport;
+  return Object.keys(reels).length ? { ...r, reels } : r;
 }
 
 /** Saves numbers read from Meta's files. Only the fields that were found change; every other number stays as it is. */
@@ -115,7 +145,39 @@ export const TYPED_FORMATS: [string, string][] = [['fmt_reels', 'Reels'], ['fmt_
 export const DECIMAL_FIELDS = new Set(['yt_watch_hours', 'yt_ctr']);
 /** YouTube's uploads are typed as long videos and Shorts; their sum is the YouTube posts count the report uses. */
 export const YT_UPLOADS: [string, string][] = [['yt_videos_published', 'Videos published'], ['yt_shorts_published', 'Shorts published']];
-export const typedFields = (p: TypedPlatform): { title: string; hint?: string; fields: [string, string, string?][] }[] => p === 'yt' ? [
+/** Likes to reposts, as Instagram and Facebook name them. Facebook has reactions instead of likes, and no saves or reposts. */
+export const ENGAGEMENT: Record<'ig' | 'fb', [string, string][]> = {
+  ig: [['ig_likes', 'Likes'], ['ig_comments', 'Comments'], ['ig_shares', 'Shares'], ['ig_saves', 'Saves'], ['ig_reposts', 'Reposts']],
+  fb: [['fb_reactions', 'Reactions'], ['fb_comments', 'Comments'], ['fb_shares', 'Shares']],
+};
+export const AGE_BANDS: [string, string][] = [['13_17', '13-17'], ['18_24', '18-24'], ['25_34', '25-34'], ['35_44', '35-44'], ['45_54', '45-54'], ['55_64', '55-64'], ['65', '65+']];
+export const ageKey = (p: 'ig' | 'fb', band: string) => `${p}_age_${band}`;
+/** Audience numbers are percentages and keep one or two decimals, like 48.2. */
+export const isPercent = (k: string) => /^(ig|fb)_(aud_|age_)/.test(k);
+export const isDecimal = (k: string) => DECIMAL_FIELDS.has(k) || isPercent(k);
+export const TOP_LISTS: [string, string, string][] = [['top_cities', 'Top cities', 'City'], ['top_countries', 'Top countries', 'Country']];
+export type TopRow = [string, number];
+/** A top-five list, saved as text like [["Ahmedabad",24.6],["Surat",11]] so it fits the month's record. */
+export function topList(d: MonthData | undefined, key: string): TopRow[] {
+  const raw = d?.[key];
+  if (typeof raw !== 'string' || !raw) return [];
+  try {
+    const rows = JSON.parse(raw) as unknown;
+    return Array.isArray(rows) ? rows.filter((r): r is TopRow => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'number' && !!r[0].trim()).slice(0, 5) : [];
+  } catch { return []; }
+}
+/** The dates a month's numbers cover when they aren't the whole calendar month, like a 30-day window from Instagram. */
+export function periodOf(d: MonthData | undefined): { from: string; to: string; days: number } | null {
+  const from = d?.period_from, to = d?.period_to;
+  if (typeof from !== 'string' || typeof to !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) return null;
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5);
+  return { from, to, days };
+}
+export const fmtDay = (iso: string, year = false) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
+export const fmtPeriod = (p: { from: string; to: string; days: number }) => `${fmtDay(p.from, p.from.slice(0, 4) !== p.to.slice(0, 4))} to ${fmtDay(p.to, true)}`;
+export const followersTotal = (d: MonthData | undefined) => num(d, 'ig_followers_total') + num(d, 'fb_followers_total');
+
+export const typedFields = (p: TypedPlatform): { title: string; hint?: string; ages?: boolean; fields: [string, string, string?][] }[] => p === 'yt' ? [
   { title: 'From YouTube Studio', hint: 'Open Analytics in YouTube Studio, pick the whole month and copy each number.', fields: [
     ['yt_views', 'Views'], ['yt_watch_hours', 'Watch time', 'hours'], ['yt_subscribers', 'New subscribers'],
     ['yt_impressions', 'Impressions'], ['yt_ctr', 'Impressions click-through rate', '%'], ['yt_shorts_views', 'Shorts views'],
@@ -127,6 +189,12 @@ export const typedFields = (p: TypedPlatform): { title: string; hint?: string; f
     [`${p}_reach`, 'Reach', 'Viewers card'], [`${p}_views`, 'Views'], [`${p}_interactions`, 'Interactions'],
     [`${p}_link_clicks`, 'Link clicks'], [`${p}_profile_visits`, p === 'ig' ? 'Profile visits' : 'Page visits'], [`${p}_follows`, 'New follows'],
   ] },
+  { title: 'Followers', hint: 'The total on the last day. The report works out the change from the month before.', fields: [[`${p}_followers_total`, 'Total followers']] },
+  { title: p === 'ig' ? 'Likes, comments, shares, saves and reposts' : 'Reactions, comments and shares',
+    hint: p === 'ig' ? 'For the same dates. Edits rounds big numbers (9.7K), so type the exact number from Insights when you have it.' : 'From Business Suite, Content, for the same dates.',
+    fields: ENGAGEMENT[p] },
+  { title: 'Women and men', hint: `${p === 'ig' ? 'Follower insights in Edits or Instagram' : 'Insights, then Audience, in Business Suite'}, as percentages.`, fields: [[`${p}_aud_women`, 'Women', '%'], [`${p}_aud_men`, 'Men', '%']] },
+  { title: 'Age', hint: 'Percentages of followers.', ages: true, fields: AGE_BANDS.map(([k, l]) => [ageKey(p, k), l] as [string, string]) },
   { title: 'Posts', fields: [[`posts_${p}`, 'Posts published'], ...TYPED_FORMATS.map(([k, l]) => [`${k}_${p}`, l] as [string, string])] },
 ];
 
@@ -150,11 +218,33 @@ export function typedChanges(p: TypedPlatform, typed: Record<string, number>, ha
   return out;
 }
 
-export async function saveTyped(by: string, cid: string, month: string, p: TypedPlatform, typed: Record<string, number>, had: MonthData | undefined) {
+/**
+ * Saves what was typed for one platform and month. Numbers as typedChanges says; text (the dates and the top
+ * lists) only when given; top Reels replace that month's Reels for the platform, and an empty list removes them.
+ */
+export async function saveTyped(by: string, cid: string, month: string, p: TypedPlatform, typed: Record<string, number>, had: MonthData | undefined,
+  extra: { text?: Record<string, string>; reels?: TopReel[] | null } = {}) {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Pick a month.');
-  const fields = typedChanges(p, typed, had);
-  if (!Object.keys(fields).length) throw new Error('Type at least one number.');
-  await setDoc(doc(db, 'reports', cid, 'months', month), fields, { merge: true });
+  const fields: Record<string, number | string> = { ...typedChanges(p, typed, had), ...(extra.text ?? {}) };
+  if (!Object.keys(fields).length && extra.reels == null) throw new Error('Type at least one number.');
+  if (Object.keys(fields).length) await setDoc(doc(db, 'reports', cid, 'months', month), fields, { merge: true });
+  if (extra.reels != null && p !== 'yt') {
+    const ref = doc(db, 'reports', cid, 'reels', reelKey(month, p));
+    if (extra.reels.length) await setDoc(ref, { month, platform: p, items: extra.reels.slice(0, MAX_REELS) });
+    else await deleteDoc(ref);
+  }
   await logActivity(by, `typed ${TYPED_NAME[p]} report numbers`, `${cid} ${month}`);
   return fields;
+}
+
+export const MAX_REELS = 6;
+/** Makes a Reel's picture small enough that six of them fit in one record: 360 pixels tall, as a JPEG. */
+export async function reelPicture(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error(`${file.name} isn't a picture.`);
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error(`${file.name} couldn't be read. Try a JPEG or PNG.`); });
+  const scale = Math.min(1, 360 / bmp.height, 240 / bmp.width);
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
+  const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  for (const q of [0.82, 0.72, 0.6]) { const d = c.toDataURL('image/jpeg', q); if (d.length <= 120_000) return d; }
+  throw new Error(`${file.name} is too large to keep.`);
 }

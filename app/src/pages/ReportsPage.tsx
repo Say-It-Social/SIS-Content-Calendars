@@ -14,8 +14,8 @@ import MetaImport from '../components/MetaImport';
 import TypeNumbers from '../components/TypeNumbers';
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
-const same = (a: ReportData, b: ReportData) => JSON.stringify([a.months, a.ads]) === JSON.stringify([b.months, b.ads]);
-const sortKeys = (r: ReportData): ReportData => ({ ads: r.ads, months: Object.fromEntries(Object.keys(r.months).sort().map((k) => [k, Object.fromEntries(Object.entries(r.months[k]!).sort())])) });
+const same = (a: ReportData, b: ReportData) => JSON.stringify([a.months, a.ads, a.reels ?? {}]) === JSON.stringify([b.months, b.ads, b.reels ?? {}]);
+const sortKeys = (r: ReportData): ReportData => ({ ads: r.ads, reels: Object.fromEntries(Object.keys(r.reels ?? {}).sort().map((k) => [k, r.reels![k]!])), months: Object.fromEntries(Object.keys(r.months).sort().map((k) => [k, Object.fromEntries(Object.entries(r.months[k]!).sort())])) });
 
 export default function ReportsPage() {
   const { slug = '' } = useParams();
@@ -124,7 +124,7 @@ export default function ReportsPage() {
             <div className="card stack"><p style={{ margin: 0 }}>No numbers for {client.name} yet.</p>{canEdit && <div className="row"><button className="btn btn-primary" onClick={() => setTyping('ig')}>Type numbers</button><button className="btn" onClick={() => setImporting(true)}>Import from Meta</button><button className="btn" onClick={() => openEdit(thisMonth())}>Add a month by hand</button></div>}</div>
           )}
           {Object.keys(data.months).length > 0 && (
-            <ReportView data={data} platform={plat} onPlatform={setPlat} actions={(cur, plat) => canEdit && (
+            <ReportView data={data} clientName={client.name} platform={plat} onPlatform={setPlat} actions={(cur, plat) => canEdit && (
               <div className="row no-print" style={{ gap: 8 }}>
                 <button className="btn btn-primary" onClick={() => setTyping(plat === 'yt' ? 'yt' : 'ig')}>Type numbers</button>
                 <button className="btn" onClick={() => setImporting(true)}>Import from Meta</button>

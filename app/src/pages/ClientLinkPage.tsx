@@ -51,7 +51,7 @@ export default function ClientLinkPage() {
       {showReport ? (
         <>
           <div><h1 style={{ fontSize: 28, lineHeight: '34px' }}>Performance report</h1></div>
-          <ReportView data={data.report!} />
+          <ReportView data={data.report!} clientName={data.link.clientName} />
         </>
       ) : cals.length === 0 ? (
         <div className="card"><p style={{ margin: 0 }}>Nothing has been shared here yet.</p></div>

@@ -84,6 +84,7 @@ export async function deleteClient(by: string, id: string) {
   if (linkId) {
     const shared = await getDocs(collection(db, 'client_links', linkId, 'reports'));
     for (const d of shared.docs) await deleteDoc(d.ref);
+    for (const d of (await getDocs(collection(db, 'client_links', linkId, 'report_reels'))).docs) await deleteDoc(d.ref);
     await deleteDoc(doc(db, 'client_links', linkId));
   }
   await deleteBrandKit(id);
