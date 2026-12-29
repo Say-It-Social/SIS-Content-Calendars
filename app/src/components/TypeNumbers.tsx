@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Modal from './Modal';
 import { toNum } from '../data/metaImport';
 import {
-  fmtMonth, fmtPeriod, isDecimal, isPercent, loadReport, MAX_REELS, periodOf, reelKey, reelPicture, saveTyped, TOP_LISTS, topList,
-  TYPED_FORMATS, TYPED_NAME, typedChanges, typedFields, type MonthData, type ReportData, type TopReel, type TypedPlatform,
+  adTotals, campaignsOf, fmtMonth, fmtPeriod, isDecimal, isPercent, loadReport, MAX_CAMPAIGNS, MAX_REELS, periodOf, reelKey, reelPicture, saveTyped, TOP_LISTS, topList,
+  TYPED_FORMATS, TYPED_NAME, typedChanges, typedFields, type AdCampaign, type MonthData, type ReportData, type TopReel, type TypedPlatform,
 } from '../data/reports';
 import type { Client } from '../data/clients';
 import '../pages/work.css';
@@ -18,6 +18,8 @@ const unit = (k: string) => (k === 'yt_ctr' || isPercent(k) ? '%' : k === 'yt_wa
 const money = (k: string, n: number) => (k === 'ad_spend' || k === 'ad_cpr' || k === 'ad_cpc' ? `₹${inr(n)}` : `${inr(n)}${unit(k)}`);
 type ListRows = [string, string][];
 type ReelRow = { pic: string; views: string; link: string };
+type CampRow = { name: string; spend: string; reach: string; cpc: string; leads: string };
+const CAMP_BOXES: [keyof CampRow, string, string?][] = [['spend', 'Ad spend', '₹'], ['reach', 'Total reach'], ['cpc', 'Cost per click', '₹'], ['leads', 'Leads']];
 const emptyList = (): ListRows => Array.from({ length: 5 }, () => ['', '']);
 const listOf = (d: MonthData | undefined, key: string): ListRows => { const r = topList(d, key).map(([n, v]) => [n, String(v)] as [string, string]); return [...r, ...emptyList()].slice(0, 5); };
 const listJson = (rows: ListRows) => { const ok = rows.map(([n, v]) => [n.trim(), read(v, true)] as const).filter(([n, v]) => n && typeof v === 'number'); return ok.length ? JSON.stringify(ok) : ''; };
@@ -57,6 +59,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
   const [reels, setReels] = useState<ReelRow[] | null>(null);
   const [picErr, setPicErr] = useState('');
   const [words, setWords] = useState<Record<string, string>>({});
+  const [camps, setCamps] = useState<CampRow[] | null>(null);
 
   useEffect(() => {
     if (!cid) { setData(null); return; }
@@ -74,7 +77,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
     const per = periodOf(had);
     setRange(per ? { mode: 'other', from: per.from, to: per.to } : { mode: 'month', from: '', to: '' });
     setLists(p === 'ig' ? Object.fromEntries(TOP_LISTS.map(([k]) => [`${p}_${k}`, listOf(had, `${p}_${k}`)])) : {});
-    setReels(null); setPicErr('');
+    setReels(null); setPicErr(''); setCamps(null);
     setWords(Object.fromEntries(typedFields(p).flatMap((g) => (g.text ? [[g.text[0], typeof had?.[g.text[0]] === 'string' ? String(had[g.text[0]]) : '']] : []))));
   }, [cid, month, p, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, read(v, isDecimal(k))])), [vals]);
@@ -97,16 +100,28 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
   const reelItems: TopReel[] | null = reels && !reelBad.length ? reels.map((r) => ({ pic: r.pic, views: (read(r.views) as number | null) ?? 0, ...(r.link.trim() ? { link: r.link.trim() } : {}) })) : null;
   const reelsChanged = !!reelItems && JSON.stringify(reelItems) !== JSON.stringify(savedReels);
 
-  const blockers = bad.length + badLists.length + reelBad.length + (rangeBad ? 1 : 0);
-  const count = Object.keys(typed).length + Object.keys(text).filter((k) => k !== 'period_to').length + (reelsChanged ? 1 : 0);
-  const onlyNumbers = !Object.keys(text).length && !reelsChanged;
+  // Ads: one row per campaign, saved with the month's totals.
+  const savedCamps = campaignsOf(had);
+  const campRows: CampRow[] = camps ?? savedCamps.map((c) => ({ name: c.name, spend: c.spend ? inr(c.spend) : '', reach: c.reach ? inr(c.reach) : '', cpc: c.cpc ? inr(c.cpc) : '', leads: c.leads ? inr(c.leads) : '' }));
+  const campBad = camps ? camps.flatMap((c, i) => [
+    !c.name.trim() ? `Add a name for campaign ${i + 1}, or take it off.` : '',
+    ...CAMP_BOXES.map(([k, l]) => (read(c[k], k === 'spend' || k === 'cpc') === 'bad' ? `Campaign ${i + 1}'s ${l.toLowerCase()} isn't a number.` : '')),
+  ]).filter(Boolean) : [];
+  const campItems: AdCampaign[] | null = camps && !campBad.length ? camps.map((c) => ({ name: c.name.trim(), ...Object.fromEntries(CAMP_BOXES.map(([k]) => [k, (read(c[k], k === 'spend' || k === 'cpc') as number | null) ?? 0])) }) as AdCampaign) : null;
+  const campsChanged = !!campItems && JSON.stringify(campItems) !== JSON.stringify(savedCamps);
+  const campTotals = adTotals(campItems ?? savedCamps);
+  const adOut: Record<string, string | number> = campsChanged ? { ad_campaigns: JSON.stringify(campItems), ad_spend: campTotals.spend, ad_reach: campTotals.reach, ad_leads: campTotals.leads, ad_cpc: campTotals.cpc, ...(had?.ad_campaign ? { ad_campaign: '' } : {}) } : {};
+
+  const blockers = bad.length + badLists.length + reelBad.length + campBad.length + (rangeBad ? 1 : 0);
+  const count = Object.keys(typed).length + Object.keys(text).filter((k) => k !== 'period_to').length + (reelsChanged ? 1 : 0) + (campsChanged ? 1 : 0);
+  const onlyNumbers = !Object.keys(text).length && !reelsChanged && !campsChanged;
   const client = clients.find((c) => c.id === cid);
 
   const switchPlatform = (next: TypedPlatform) => { if (next !== p) { setP(next); setVals({}); } };
   const save = async () => {
     if (!cid || !count || blockers) return;
     setBusy(true); setErr('');
-    try { await saveTyped(me, cid, month, p, typed, had, { text, reels: reelsChanged ? reelItems : null }); onSaved(cid, month, p, count); }
+    try { await saveTyped(me, cid, month, p, typed, had, { text: { ...text, ...adOut }, reels: reelsChanged ? reelItems : null }); onSaved(cid, month, p, count); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); }
   };
   const setReel = (i: number, patch: Partial<ReelRow>) => setReels(reelRows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -199,6 +214,38 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
 
             {groups.filter((g) => g.title !== 'Posts').map(numberGroup)}
 
+            {meta && (
+              <fieldset className="stack tn-group">
+                <legend>Ads</legend>
+                <p className="small muted" style={{ margin: '0 0 2px' }}>One row for each campaign, from Ads Manager for the same dates, Instagram and Facebook together. Typing them on either platform saves the same campaigns.</p>
+                {campRows.map((c, i) => (
+                  <div key={i} className="tn-camp stack">
+                    <div className="row between" style={{ alignItems: 'flex-end', gap: 10 }}>
+                      <label className="field tn-field" style={{ flex: 1 }}><span>Campaign {i + 1} name</span>
+                        <input className="input" autoComplete="off" maxLength={120} value={c.name} onChange={(e) => setCamps(campRows.map((r, j) => (j === i ? { ...r, name: e.target.value } : r)))} /></label>
+                      <button type="button" className="btn btn-ghost small" onClick={() => setCamps(campRows.filter((_, j) => j !== i))}>Take off</button>
+                    </div>
+                    <div className="tn-grid tn-camp-grid">
+                      {CAMP_BOXES.map(([k, label, note]) => {
+                        const v = read(c[k], k === 'spend' || k === 'cpc');
+                        return (
+                          <label key={k} className="field tn-field">
+                            <span>{label}{note && <span className="tn-note"> · {note}</span>}</span>
+                            <input className={`input${v === 'bad' ? ' tn-bad' : ''}`} inputMode="decimal" autoComplete="off" value={c[k]} aria-invalid={v === 'bad'}
+                              onChange={(e) => setCamps(campRows.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)))} />
+                            {v === 'bad' && <span className="tn-now"><span className="tn-err">Not a number</span></span>}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                {campRows.length < MAX_CAMPAIGNS && <button type="button" className="btn btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setCamps([...campRows, { name: '', spend: '', reach: '', cpc: '', leads: '' }])}>Add a campaign</button>}
+                {campBad.length > 0 && <p className="small tn-err" style={{ margin: 0 }}>{campBad[0]}</p>}
+                {campRows.length > 1 && !campBad.length && <p className="small muted" style={{ margin: 0 }}>All campaigns together: {money('ad_spend', campTotals.spend)} spent, reach {inr(campTotals.reach)}, {inr(campTotals.leads)} leads{campTotals.cpc ? `, ${money('ad_cpc', campTotals.cpc)} per click` : ''}.</p>}
+              </fieldset>
+            )}
+
             {p === 'ig' && (
               <fieldset className="stack tn-group">
                 <legend>Top cities and countries</legend>
@@ -265,7 +312,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
                     const now = +(had?.[k] ?? 0) || 0;
                     return <tr key={k} className="changed"><td>{label}</td><td>{now ? money(k, now) : '—'}</td><td>{changes[k] ? money(k, changes[k]!) : 'Cleared'}</td></tr>;
                   })}
-                  {'ad_campaign' in text && <tr className="changed"><td>Ads campaign name</td><td>{typeof had?.ad_campaign === 'string' && had.ad_campaign ? String(had.ad_campaign) : '—'}</td><td>{text.ad_campaign || 'Cleared'}</td></tr>}
+                  {campsChanged && <tr className="changed"><td>Ads campaigns</td><td>{savedCamps.length ? `${savedCamps.length} · ${money('ad_spend', adTotals(savedCamps).spend)}` : '—'}</td><td>{campItems!.length ? `${campItems!.length} · ${money('ad_spend', campTotals.spend)} spent, ${inr(campTotals.leads)} leads` : 'Cleared'}</td></tr>}
                   {'period_from' in text && <tr className="changed"><td>Dates</td><td>{per ? fmtPeriod(per) : 'Whole month'}</td><td>{text.period_from ? fmtPeriod({ from: text.period_from, to: text.period_to!, days: 0 }) : 'Whole month'}</td></tr>}
                   {TOP_LISTS.map(([key, title]) => `${p}_${key}` in text && <tr key={key} className="changed"><td>{PLATFORM_NAME[p]} {title.toLowerCase()}</td><td>{topList(had, `${p}_${key}`).length || '—'}</td><td>{text[`${p}_${key}`] ? `${(JSON.parse(text[`${p}_${key}`]!) as unknown[]).length} listed` : 'Cleared'}</td></tr>)}
                   {reelsChanged && <tr className="changed"><td>{PLATFORM_NAME[p]} top Reels</td><td>{savedReels.length || '—'}</td><td>{reelItems!.length || 'Cleared'}</td></tr>}

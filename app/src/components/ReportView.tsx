@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  both, change, engagementRate, fmtMonth, fmtNum, fmtPeriod, followersTotal, num, periodOf, postsTotal, PLATFORM_TABS,
+  adTotals, both, campaignsOf, change, engagementRate, fmtMonth, fmtNum, fmtPeriod, followersTotal, num, periodOf, postsTotal, PLATFORM_TABS,
   type MonthData, type Platform, type ReportData,
 } from '../data/reports';
 import { AudienceCard, audiencePlatforms, EngagementCard, hasEngagement, heroGender, HERO_LABELS, reelPlatforms, ReportHero, TopReelsCard } from './ReportExtras';
@@ -15,13 +15,13 @@ const pctFmt = (n: number) => `${n.toFixed(2)}%`;
 const rupee = (n: number) => `₹${fmtNum(n)}`;
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
-const rs = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-/** The month's ads, as typed: campaign name, spend, total reach, cost per click and leads. Results and cost per result saved before 29 Dec still count. */
-const adsOf = (d: MonthData) => ({
-  campaign: typeof d.ad_campaign === 'string' ? d.ad_campaign : '', spend: num(d, 'ad_spend'), reach: num(d, 'ad_reach'),
-  cpc: num(d, 'ad_cpc'), leads: num(d, 'ad_leads'), results: num(d, 'ad_results'), cpr: num(d, 'ad_cpr'),
-});
-const hasAds = (d: MonthData) => { const a = adsOf(d); return !!(a.campaign || a.spend || a.reach || a.cpc || a.leads || a.results); };
+const rs = (n: number) => `₹${n.toLocaleString('en-IN', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** The month's ads: its campaigns and their totals. Results and cost per result saved before 29 Dec still count. */
+const adsOf = (d: MonthData) => {
+  const campaigns = campaignsOf(d); const t = adTotals(campaigns);
+  return { campaigns, ...(campaigns.length ? t : { spend: num(d, 'ad_spend'), reach: num(d, 'ad_reach'), cpc: num(d, 'ad_cpc'), leads: num(d, 'ad_leads') }), results: num(d, 'ad_results'), cpr: num(d, 'ad_cpr') };
+};
+const hasAds = (d: MonthData) => { const a = adsOf(d); return !!(a.campaigns.length || a.spend || a.reach || a.results); };
 const adHint = (d: MonthData) => {
   const a = adsOf(d);
   return [a.leads ? `${whole(a.leads)} leads` : a.results ? `${whole(a.results)} results` : '', a.cpc ? `${rs(a.cpc)} per click` : a.cpr ? `${rs(a.cpr)} per result` : '', a.reach ? `reach ${fmtNum(a.reach)}` : ''].filter(Boolean).join(' · ');
@@ -295,9 +295,19 @@ export default function ReportView({ data, actions, platform, onPlatform, client
         ];
         return (
           <section className="card stack">
-            <div className="row between"><h2 style={{ fontSize: 18 }}>Ads in {fmtMonth(cur)}</h2>{a.campaign && <span className="small muted">Campaign: <strong>{a.campaign}</strong></span>}</div>
+            <div className="row between"><h2 style={{ fontSize: 18 }}>Ads in {fmtMonth(cur)}</h2>{a.campaigns.length === 1 && a.campaigns[0]!.name ? <span className="small muted">Campaign: <strong>{a.campaigns[0]!.name}</strong></span> : a.campaigns.length > 1 ? <span className="small muted">{a.campaigns.length} campaigns together</span> : null}</div>
             <div className="rp-kpis ads-kpis">{cells.map(([l, v]) => <div key={l} className="card rp-kpi"><span className="small muted">{l}</span><span className="rp-val">{v}</span></div>)}</div>
             {a.spend > 0 && a.leads > 0 && <p className="small muted" style={{ margin: 0 }}>Each lead cost about {rs(Math.round(a.spend / a.leads))}.</p>}
+            {a.campaigns.length > 1 && (
+              <div className="table-wrap">
+                <table className="rp-table">
+                  <thead><tr><th>Campaign</th><th>Ad spend</th><th>Total reach</th><th>Cost per click</th><th>Leads</th><th>Cost per lead</th></tr></thead>
+                  <tbody>{a.campaigns.map((c, i) => (
+                    <tr key={i}><td>{c.name}</td><td>{c.spend ? rs(c.spend) : '—'}</td><td>{c.reach ? whole(c.reach) : '—'}</td><td>{c.cpc ? rs(c.cpc) : '—'}</td><td>{c.leads ? whole(c.leads) : '—'}</td><td>{c.spend && c.leads ? rs(Math.round(c.spend / c.leads)) : '—'}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
           </section>
         );
       })()}

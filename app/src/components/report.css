@@ -232,3 +232,8 @@
 
 /* The month's Ads card: four numbers, two by two on a phone. */
 @media (max-width: 640px) { .rp-kpis.ads-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Type numbers: one box group per ad campaign. */
+.tn-camp { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.tn-camp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .tn-camp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

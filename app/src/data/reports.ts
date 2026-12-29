@@ -200,11 +200,6 @@ export const typedFields = (p: TypedPlatform): { title: string; hint?: string; a
     { title: 'Women and men', hint: 'Follower insights in Edits or Instagram, as percentages.', fields: [['ig_aud_women', 'Women', '%'], ['ig_aud_men', 'Men', '%']] as [string, string, string?][] },
     { title: 'Age', hint: 'Percentages of followers.', ages: true, fields: AGE_BANDS.map(([k, l]) => [ageKey('ig', k), l] as [string, string, string?]) },
   ] : []),
-  // Kept simple on the user's word (29 Dec): campaign name, spend, total reach, cost per click and leads.
-  // Results and cost per result saved earlier stay saved and still show on the report.
-  { title: 'Ads', hint: 'From Ads Manager for the same dates, Instagram and Facebook together. Typing them on either platform saves the same numbers.', text: ['ad_campaign', 'Campaign name'] as [string, string], fields: [
-    ['ad_spend', 'Ad spend', '₹'], ['ad_reach', 'Total reach'], ['ad_cpc', 'Cost per click', '₹'], ['ad_leads', 'Leads'],
-  ] },
   { title: 'Posts', fields: [[`posts_${p}`, 'Posts published'], ...TYPED_FORMATS.map(([k, l]) => [`${k}_${p}`, l] as [string, string])] },
 ];
 
@@ -233,7 +228,7 @@ export function typedChanges(p: TypedPlatform, typed: Record<string, number>, ha
  * lists) only when given; top Reels replace that month's Reels for the platform, and an empty list removes them.
  */
 export async function saveTyped(by: string, cid: string, month: string, p: TypedPlatform, typed: Record<string, number>, had: MonthData | undefined,
-  extra: { text?: Record<string, string>; reels?: TopReel[] | null } = {}) {
+  extra: { text?: Record<string, string | number>; reels?: TopReel[] | null } = {}) {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Pick a month.');
   const fields: Record<string, number | string> = { ...typedChanges(p, typed, had), ...(extra.text ?? {}) };
   if (!Object.keys(fields).length && extra.reels == null) throw new Error('Type at least one number.');
@@ -248,6 +243,34 @@ export async function saveTyped(by: string, cid: string, month: string, p: Typed
 }
 
 export const MAX_REELS = 6;
+
+/**
+ * Ads, typed in Type numbers as one row per campaign (the user's word, 29 Dec): name, spend, total reach,
+ * cost per click and leads. Saved as ad_campaigns (JSON text) with the month's totals in ad_spend, ad_reach,
+ * ad_leads and ad_cpc, so older parts of the report keep working. A month typed before that, with one set of
+ * boxes, reads as its first campaign.
+ */
+export interface AdCampaign { name: string; spend: number; reach: number; cpc: number; leads: number }
+export const MAX_CAMPAIGNS = 10;
+export function campaignsOf(d: MonthData | undefined): AdCampaign[] {
+  if (!d) return [];
+  if (typeof d.ad_campaigns === 'string') {
+    try {
+      const a = JSON.parse(d.ad_campaigns || '[]') as unknown;
+      if (Array.isArray(a)) return a.filter((c): c is AdCampaign => !!c && typeof c === 'object').map((c) => ({ name: String(c.name ?? ''), spend: +c.spend || 0, reach: +c.reach || 0, cpc: +c.cpc || 0, leads: +c.leads || 0 }));
+    } catch { /* fall through to the single set */ }
+  }
+  const one = { name: typeof d.ad_campaign === 'string' ? d.ad_campaign : '', spend: num(d, 'ad_spend'), reach: num(d, 'ad_reach'), cpc: num(d, 'ad_cpc'), leads: num(d, 'ad_leads') };
+  return one.name || one.spend || one.reach || one.cpc || one.leads ? [one] : [];
+}
+/** The month's totals. Cost per click for all campaigns is the spend on campaigns with a cost per click, divided by their clicks. */
+export function adTotals(cs: AdCampaign[]) {
+  const spend = cs.reduce((t, c) => t + c.spend, 0), reach = cs.reduce((t, c) => t + c.reach, 0), leads = cs.reduce((t, c) => t + c.leads, 0);
+  const paid = cs.filter((c) => c.cpc > 0 && c.spend > 0);
+  const clicks = paid.reduce((t, c) => t + c.spend / c.cpc, 0);
+  const cpc = paid.length === 1 ? paid[0]!.cpc : clicks ? Math.round((paid.reduce((t, c) => t + c.spend, 0) / clicks) * 100) / 100 : (cs.find((c) => c.cpc > 0)?.cpc ?? 0);
+  return { spend, reach, leads, cpc };
+}
 /** Makes a Reel's picture small enough that six of them fit in one record: 360 pixels tall, as a JPEG. */
 export async function reelPicture(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error(`${file.name} isn't a picture.`);
