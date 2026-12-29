@@ -186,6 +186,7 @@ export function ReportHero({ d, prev, prevMonth, month, period }: { d: MonthData
       </div>
       <div className="hero-body">
         <div className="hero-ring-side">
+          <span className="hero-label">Followers</span>
           <div className="hero-ring">
             <svg viewBox="0 0 42 42" role="img" aria-label={g ? `${whole(ringMid)} ${gp === 'fb' ? 'Facebook' : 'Instagram'} followers: women ${pct(g.w)}, men ${pct(g.m)}` : `${whole(total)} followers`}>
               <circle cx="21" cy="21" r={r} fill="none" stroke="var(--cloud)" strokeWidth="2.6" />
@@ -195,7 +196,7 @@ export function ReportHero({ d, prev, prevMonth, month, period }: { d: MonthData
                 off -= share; return el;
               })}
             </svg>
-            <div className="hero-ring-mid"><b><CountUp n={ringMid} fmt={whole} /></b><span>{gp && fb && ig ? `${gp === 'ig' ? 'Instagram' : 'Facebook'} followers` : 'Followers'}</span></div>
+            <div className="hero-ring-mid"><b><CountUp n={ringMid} fmt={whole} /></b><span>{gp && fb && ig ? `on ${gp === 'ig' ? 'Instagram' : 'Facebook'}` : 'followers'}</span></div>
           </div>
           {pt > 0 && prevMonth && <span className={`rp-badge ${diff >= 0 ? 'up' : 'down'}`}>{diff >= 0 ? '▲ +' : '▼ −'}{whole(Math.abs(diff))} since {fmtMonth(prevMonth)}</span>}
           {g && (
@@ -206,9 +207,9 @@ export function ReportHero({ d, prev, prevMonth, month, period }: { d: MonthData
           )}
           {ig > 0 && fb > 0 && <span className="small muted">Instagram {whole(ig)} · Facebook {whole(fb)} · {whole(total)} in all</span>}
         </div>
-        <div className="hero-nums">
-          {big.length > 0 && <div className="hero-big">{big.map(([l, v]) => <div key={l}><span className="hero-label">{l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}</div>}
-          {small.length > 0 && <div className="hero-small">{small.map(([l, v]) => <div key={l}><span className="hero-label">{l === 'Likes' && num(d, 'fb_reactions') ? 'Likes and reactions' : l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}</div>}
+        <div className={`hero-nums${big.length === 1 ? ' one-big' : ''}`}>
+          {big.map(([l, v]) => <div key={l} className="hero-big"><span className="hero-label">{l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}
+          {small.map(([l, v]) => <div key={l} className="hero-small"><span className="hero-label">{l === 'Likes' && num(d, 'fb_reactions') ? 'Likes and reactions' : l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}
         </div>
       </div>
     </section>
