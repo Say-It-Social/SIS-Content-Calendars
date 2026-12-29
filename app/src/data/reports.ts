@@ -175,7 +175,8 @@ export function periodOf(d: MonthData | undefined): { from: string; to: string; 
 }
 export const fmtDay = (iso: string, year = false) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
 export const fmtPeriod = (p: { from: string; to: string; days: number }) => `${fmtDay(p.from, p.from.slice(0, 4) !== p.to.slice(0, 4))} to ${fmtDay(p.to, true)}`;
-export const followersTotal = (d: MonthData | undefined) => num(d, 'ig_followers_total') + num(d, 'fb_followers_total');
+/** Followers shown on reports and the Dashboard: Instagram's only (the user's choice, 29 Dec). Facebook's total stays saved. */
+export const followersTotal = (d: MonthData | undefined) => num(d, 'ig_followers_total');
 
 export const typedFields = (p: TypedPlatform): { title: string; hint?: string; ages?: boolean; fields: [string, string, string?][] }[] => p === 'yt' ? [
   { title: 'From YouTube Studio', hint: 'Open Analytics in YouTube Studio, pick the whole month and copy each number.', fields: [

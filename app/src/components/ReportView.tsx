@@ -16,16 +16,15 @@ const rupee = (n: number) => `₹${fmtNum(n)}`;
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
 
-/** Total followers, Instagram and Facebook together, with the change since the month before when it has a total too. */
+/** Instagram's total followers, with the change since the month before when it has a total too. */
 function followersKpi(d: MonthData, prev: MonthData | null, prevKey: string | null, series: MonthData[]): Kpi | null {
   const t = followersTotal(d);
   if (!t) return null;
   const pt = prev ? followersTotal(prev) : 0;
-  const ig = num(d, 'ig_followers_total'), fb = num(d, 'fb_followers_total');
   const diff = t - pt;
   return {
     label: 'Followers', value: whole(t), n: t, fmt: whole, ch: pt ? change(t, pt) : null,
-    ...(ig && fb ? { ig: whole(ig), fb: whole(fb), split: [ig, fb] as [number, number] } : { hint: ig ? 'Instagram' : 'Facebook' }),
+    hint: 'Instagram',
     ...(pt && prevKey ? { gain: `${diff >= 0 ? '+' : '−'}${whole(Math.abs(diff))} since ${fmtMonth(prevKey)}` } : {}),
     spark: series.map(followersTotal),
   };

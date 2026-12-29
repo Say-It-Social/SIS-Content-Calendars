@@ -177,14 +177,14 @@ export const HERO_LABELS = new Set(['Views', 'Reach', 'New follows']);
  * on the month before and a small trend line. Shown when the month has a follower total.
  */
 export function ReportHero({ d, prev, prevMonth, period, clientName, days, series }: { d: MonthData; prev: MonthData | null; prevMonth: string | null; period: string; clientName?: string; days?: number; series: MonthData[] }) {
-  const ig = num(d, 'ig_followers_total'), fb = num(d, 'fb_followers_total');
-  const total = ig + fb;
-  const pt = prev ? num(prev, 'ig_followers_total') + num(prev, 'fb_followers_total') : 0;
+  const ig = num(d, 'ig_followers_total');
+  const total = ig;
+  const pt = prev ? num(prev, 'ig_followers_total') : 0;
   const diff = total - pt;
   const gp = heroGender(d);
   const g = gp ? gender(d, gp) : null;
   const ringMid = gp ? num(d, `${gp}_followers_total`) : total;
-  const parts = g ? [{ v: g.w, c: '#F15A40' }, { v: g.m, c: '#14A3A0' }] : [{ v: ig, c: '#E1306C' }, { v: fb, c: '#1877F2' }];
+  const parts = g ? [{ v: g.w, c: '#F15A40' }, { v: g.m, c: '#14A3A0' }] : [{ v: ig, c: '#14A3A0' }];
   const pTot = parts.reduce((s, x) => s + x.v, 0) || 1;
   const r = 15.915; let off = 25;
   const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
@@ -218,7 +218,7 @@ export function ReportHero({ d, prev, prevMonth, period, clientName, days, serie
             </svg>
             <div className="hero-ring-mid">
               <b><CountUp n={ringMid} fmt={whole} /></b>
-              <span>{gp && fb && ig ? `${gp === 'ig' ? 'Instagram' : 'Facebook'} followers` : 'Followers'}</span>
+              <span>Instagram followers</span>
               {pt > 0 && prevMonth && <em className={diff >= 0 ? 'up' : 'down'}>{diff >= 0 ? '▲ +' : '▼ −'}{whole(Math.abs(diff))} since {fmtMonth(prevMonth).split(' ')[0]}</em>}
             </div>
           </div>
@@ -231,7 +231,6 @@ export function ReportHero({ d, prev, prevMonth, period, clientName, days, serie
               </div>
             </div>
           )}
-          {ig > 0 && fb > 0 && <span className="small muted">Instagram {whole(ig)} · Facebook {whole(fb)} · {whole(total)} in all</span>}
         </div>
         {cells.length > 0 && (
           <div className="hero-grid">
