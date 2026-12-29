@@ -176,42 +176,42 @@
 .reel b { font-family: var(--font-head); font-size: 16px; line-height: 22px; color: var(--navy); }
 @media (max-width: 640px) { .reels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* The top band: followers large in a ring, the month's main numbers in large type (like Instagram's Edits export).
-   Everything sits on one grid: the left column and the number grid start on the same line, and the big numbers
-   line up with the columns of the small ones (Views over Likes, Reach over Shares). */
-.hero { padding: 28px 32px 32px; display: flex; flex-direction: column; gap: 28px; }
-.hero-label { display: block; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 18px; letter-spacing: .04em; color: var(--ink-2); }
-.hero-when { font-family: var(--font-head); font-weight: 600; font-size: 18px; line-height: 26px; color: var(--navy); margin-top: 2px; }
-.hero-body { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 32px 64px; align-items: stretch; }
-.hero-ring-side { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
-.hero-ring { position: relative; width: 240px; height: 240px; margin-top: 4px; }
-.hero-ring svg { width: 100%; height: 100%; display: block; }
+/* The top band, like Instagram's Edits follower insights: the follower total large in a ring with the women
+   and men split under it, and every other number the same size in one even grid beside it. */
+.hero { --hero-a: #262a33; --hero-b: #a3a9b3; padding: 28px 32px 32px; display: flex; flex-direction: column; gap: 32px; }
+:root[data-theme='dark'] .hero { --hero-a: #e8edf5; --hero-b: #7d8796; }
+.hero-head { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; align-items: start; }
+.hero-title { font-family: var(--font-head); font-weight: 600; font-size: 20px; line-height: 28px; color: var(--navy); }
+.hero-sub { font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.hero-label { display: block; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 14px; line-height: 20px; letter-spacing: .04em; color: var(--ink-2); }
+.hero-body { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: stretch; }
+.hero-left { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.hero-ring { position: relative; width: 280px; max-width: 100%; aspect-ratio: 1; }
+.hero-ring svg { width: 100%; height: 100%; display: block; transform: rotate(0deg); }
 .hero-ring-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.hero-ring-mid b { font-family: var(--font-head); font-size: 44px; line-height: 50px; font-weight: 700; color: var(--navy); }
-.hero-ring-mid span { font-size: 15px; line-height: 20px; color: var(--ink-2); }
-.hero-ring-side .rp-badge { width: 240px; justify-content: center; }
-.hero-gender { display: grid; grid-template-columns: 1fr 1fr; width: 240px; gap: 16px; }
-.hero-gender b { display: block; font-family: var(--font-head); font-size: 34px; line-height: 40px; font-weight: 700; color: var(--navy); }
-.hero-gender span { font-size: 14px; line-height: 20px; color: var(--ink-2); display: inline-flex; align-items: center; }
-.hero-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 36px 24px; align-content: space-between; min-width: 0; }
-/* With two rows, the big numbers start on the Followers line and the small ones end on the women and men line. */
-.hero-big { grid-column: span 2; }
-.hero-big + .hero-big { grid-column: span 3; }
-.hero-nums.one-big .hero-big { grid-column: 1 / -1; }
-.hero-big b { display: block; font-family: var(--font-head); font-size: 64px; line-height: 72px; font-weight: 700; color: var(--navy); letter-spacing: -.01em; margin-top: 6px; }
-.hero-small b { display: block; font-family: var(--font-head); font-size: 36px; line-height: 44px; font-weight: 700; color: var(--navy); margin-top: 6px; }
-.hero-big, .hero-small { min-width: 0; }
-@media (max-width: 1100px) { .hero-body { grid-template-columns: 1fr; } .hero-nums { align-content: start; } }
+.hero-ring-mid b { font-family: var(--font-head); font-size: 48px; line-height: 54px; font-weight: 700; color: var(--navy); }
+.hero-ring-mid span { font-size: 16px; line-height: 22px; color: var(--navy); }
+.hero-gender { display: flex; flex-direction: column; gap: 6px; }
+.hero-gender-row { display: flex; gap: 40px; }
+.hero-gender b { display: block; font-family: var(--font-head); font-size: 40px; line-height: 46px; font-weight: 700; color: var(--navy); }
+.hero-gender span { font-size: 15px; line-height: 20px; color: var(--ink-2); display: inline-flex; align-items: center; padding-left: 4px; }
+/* Same size for every number, in rows of three that run from the top of the ring to the bottom of the split. */
+.hero-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 24px; align-content: space-between; padding: 8px 0; }
+.hero-cell { min-width: 0; }
+.hero-cell b { display: block; font-family: var(--font-head); font-size: 36px; line-height: 44px; font-weight: 700; color: var(--navy); margin-top: 4px; }
+@media (max-width: 1100px) { .hero-body { grid-template-columns: 1fr; } .hero-grid { align-content: start; } }
+/* Phone: the same order as the Edits export, top to bottom. */
 @media (max-width: 640px) {
-  .hero { padding: 20px 18px 24px; gap: 22px; }
-  .hero-ring { width: 200px; height: 200px; }
-  .hero-ring-side .rp-badge { width: 200px; }
-  .hero-gender { width: auto; grid-template-columns: auto auto; gap: 28px; }
-  .hero-gender b { font-size: 30px; line-height: 36px; }
-  .hero-ring-mid b { font-size: 36px; line-height: 42px; }
-  .hero-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
-  .hero-big, .hero-big + .hero-big { grid-column: span 1; }
-  .hero-big b { font-size: 40px; line-height: 48px; }
-  .hero-small b { font-size: 28px; line-height: 34px; }
+  .hero { padding: 20px 18px 24px; gap: 24px; }
+  .hero-head { grid-template-columns: 1fr; gap: 10px; }
+  .hero-title { font-size: 17px; line-height: 24px; }
+  .hero-left { align-items: center; width: 100%; }
+  .hero-ring { width: 230px; }
+  .hero-ring-mid b { font-size: 40px; line-height: 46px; }
+  .hero-gender { align-self: stretch; }
+  .hero-gender-row { gap: 0; display: grid; grid-template-columns: 1fr 1fr; }
+  .hero-gender b { font-size: 34px; line-height: 40px; }
+  .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; padding: 0; }
+  .hero-cell b { font-size: 30px; line-height: 36px; }
 }
 @media print { .hero { break-inside: avoid; } }

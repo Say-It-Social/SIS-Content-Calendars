@@ -158,59 +158,65 @@ export function TopReelsCard({ reels, month, reelsCount }: { reels: Record<strin
 }
 
 /**
- * The top of the report, set out like Instagram's Edits export: the follower total large in a ring, and the
- * month's main numbers in large type beside it. Shown when the month has a follower total.
+ * The top of the report, set out like Instagram's Edits follower insights: the follower total large in a ring
+ * with the women and men split under it, and the month's numbers beside it in one even grid, all the same size.
+ * Shown when the month has a follower total.
  */
-export function ReportHero({ d, prev, prevMonth, month, period }: { d: MonthData; prev: MonthData | null; prevMonth: string | null; month: string; period: string }) {
+export function ReportHero({ d, prev, prevMonth, period, clientName, days }: { d: MonthData; prev: MonthData | null; prevMonth: string | null; period: string; clientName?: string; days?: number }) {
   const ig = num(d, 'ig_followers_total'), fb = num(d, 'fb_followers_total');
   const total = ig + fb;
   const pt = prev ? num(prev, 'ig_followers_total') + num(prev, 'fb_followers_total') : 0;
   const diff = total - pt;
   // The ring splits by women and men where the audience is known (Instagram first), otherwise by platform.
-  const gp = (['ig', 'fb'] as Meta[]).find((p) => gender(d, p).w + gender(d, p).m > 0 && num(d, `${p}_followers_total`) > 0);
+  const gp = heroGender(d);
   const g = gp ? gender(d, gp) : null;
   const ringMid = gp ? num(d, `${gp}_followers_total`) : total;
-  const parts = g ? [{ v: g.w, c: '#F15A40' }, { v: g.m, c: '#14A3A0' }] : [{ v: ig, c: '#E1306C' }, { v: fb, c: '#1877F2' }];
+  const parts = g ? [{ v: g.w, c: 'var(--hero-a)' }, { v: g.m, c: 'var(--hero-b)' }] : [{ v: ig, c: '#E1306C' }, { v: fb, c: '#1877F2' }];
   const pTot = parts.reduce((s, x) => s + x.v, 0) || 1;
   const r = 15.915; let off = 25;
   const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
-  const big = [
+  const cells = ([
     ['Views', num(d, 'ig_views') + num(d, 'fb_views')],
     ['Reach', num(d, 'ig_reach') + num(d, 'fb_reach')],
-  ].filter(([, v]) => (v as number) > 0) as [string, number][];
-  const small = ENG_ROWS.map((e) => [e.label, (e.ig ? num(d, e.ig) : 0) + (e.fb ? num(d, e.fb) : 0)] as [string, number]).filter(([, v]) => v > 0);
+    ['New follows', num(d, 'ig_follows') + num(d, 'fb_follows')],
+    ...ENG_ROWS.map((e) => [e.label === 'Likes' && num(d, 'fb_reactions') ? 'Likes and reactions' : e.label, (e.ig ? num(d, e.ig) : 0) + (e.fb ? num(d, e.fb) : 0)]),
+  ] as [string, number][]).filter(([, v]) => v > 0);
   return (
     <section className="card hero rp-rise">
       <div className="hero-head">
-        <div><span className="hero-label">Followers and reach</span><div className="hero-when">{period}{period !== fmtMonth(month) ? ` · ${fmtMonth(month)} report` : ''}</div></div>
+        <div><div className="hero-title">{clientName || 'Follower insights'}</div><div className="hero-sub">Follower insights</div></div>
+        <div className="hero-dates"><div className="hero-title">{period}</div>{days ? <div className="hero-sub">{days} days</div> : null}</div>
       </div>
       <div className="hero-body">
-        <div className="hero-ring-side">
-          <span className="hero-label">Followers</span>
+        <div className="hero-left">
           <div className="hero-ring">
             <svg viewBox="0 0 42 42" role="img" aria-label={g ? `${whole(ringMid)} ${gp === 'fb' ? 'Facebook' : 'Instagram'} followers: women ${pct(g.w)}, men ${pct(g.m)}` : `${whole(total)} followers`}>
-              <circle cx="21" cy="21" r={r} fill="none" stroke="var(--cloud)" strokeWidth="2.6" />
               {parts.map((x, i) => {
-                const share = (x.v / pTot) * 100; const gap = parts.length > 1 && x.v > 0 ? 1.2 : 0;
-                const el = <circle key={i} cx="21" cy="21" r={r} fill="none" stroke={x.c} strokeWidth="2.6" strokeLinecap="round" strokeDasharray={`${Math.max(0, share - gap)} ${100 - Math.max(0, share - gap)}`} strokeDashoffset={off - gap / 2} className="rp-ring" style={{ animationDelay: `${i * 200}ms` }} />;
+                const share = (x.v / pTot) * 100; const gap = parts.length > 1 && x.v > 0 ? 1.6 : 0;
+                const len = Math.max(0, share - gap);
+                const el = <circle key={i} cx="21" cy="21" r={r} fill="none" stroke={x.c} strokeWidth="1.6" strokeDasharray={`${len} ${100 - len}`} strokeDashoffset={off - gap / 2} className="rp-ring" style={{ animationDelay: `${i * 200}ms` }} />;
                 off -= share; return el;
               })}
             </svg>
-            <div className="hero-ring-mid"><b><CountUp n={ringMid} fmt={whole} /></b><span>{gp && fb && ig ? `on ${gp === 'ig' ? 'Instagram' : 'Facebook'}` : 'followers'}</span></div>
+            <div className="hero-ring-mid"><b><CountUp n={ringMid} fmt={whole} /></b><span>{gp && fb && ig ? `${gp === 'ig' ? 'Instagram' : 'Facebook'} followers` : 'Followers'}</span></div>
           </div>
-          {pt > 0 && prevMonth && <span className={`rp-badge ${diff >= 0 ? 'up' : 'down'}`}>{diff >= 0 ? '▲ +' : '▼ −'}{whole(Math.abs(diff))} since {fmtMonth(prevMonth)}</span>}
+          {pt > 0 && prevMonth && <span className={`rp-badge hero-change ${diff >= 0 ? 'up' : 'down'}`}>{diff >= 0 ? '▲ +' : '▼ −'}{whole(Math.abs(diff))} since {fmtMonth(prevMonth)}</span>}
           {g && (
             <div className="hero-gender">
-              <div><b>{pct(g.w)}</b><span><i className="rp-dot" style={{ background: '#F15A40' }} />Women</span></div>
-              <div><b>{pct(g.m)}</b><span><i className="rp-dot" style={{ background: '#14A3A0' }} />Men</span></div>
+              <span className="hero-label">Gender</span>
+              <div className="hero-gender-row">
+                <div><b>{pct(g.w)}</b><span><i className="rp-dot" style={{ background: 'var(--hero-a)' }} />Women</span></div>
+                <div><b>{pct(g.m)}</b><span><i className="rp-dot" style={{ background: 'var(--hero-b)' }} />Men</span></div>
+              </div>
             </div>
           )}
           {ig > 0 && fb > 0 && <span className="small muted">Instagram {whole(ig)} · Facebook {whole(fb)} · {whole(total)} in all</span>}
         </div>
-        <div className={`hero-nums${big.length === 1 ? ' one-big' : ''}`}>
-          {big.map(([l, v]) => <div key={l} className="hero-big"><span className="hero-label">{l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}
-          {small.map(([l, v]) => <div key={l} className="hero-small"><span className="hero-label">{l === 'Likes' && num(d, 'fb_reactions') ? 'Likes and reactions' : l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}
-        </div>
+        {cells.length > 0 && (
+          <div className="hero-grid">
+            {cells.map(([l, v]) => <div key={l} className="hero-cell"><span className="hero-label">{l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}
+          </div>
+        )}
       </div>
     </section>
   );

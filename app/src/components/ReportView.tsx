@@ -215,7 +215,7 @@ export default function ReportView({ data, actions, platform, onPlatform, client
         {PLATFORM_TABS.map((t) => <button key={t.value} aria-pressed={plat === t.value} onClick={() => setPlat(t.value)}>{t.label}</button>)}
       </div>
 
-      {hero && <ReportHero key={`h-${cur}`} d={d} prev={prev} prevMonth={idx > 0 ? keys[idx - 1]! : null} month={cur} period={periodText} />}
+      {hero && <ReportHero key={`h-${cur}`} d={d} prev={prev} prevMonth={idx > 0 ? keys[idx - 1]! : null} period={periodText} clientName={clientName} days={per?.days} />}
       <div className="rp-kpis" key={`${cur}-${plat}`}>
         {kpis.map((k, i) => (
           <div key={k.label} className="card rp-kpi rp-rise" style={{ animationDelay: `${i * 45}ms` }}>
