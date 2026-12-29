@@ -56,7 +56,8 @@ export function EngagementCard({ d, month, compact }: { d: MonthData; month: str
 const gender = (d: MonthData, p: Meta) => ({ w: num(d, `${p}_aud_women`), m: num(d, `${p}_aud_men`) });
 const ages = (d: MonthData, p: Meta) => AGE_BANDS.map(([k, l]) => ({ l, v: num(d, ageKey(p, k)) }));
 const hasAudienceFor = (d: MonthData, p: Meta) => { const g = gender(d, p); return g.w + g.m > 0 || ages(d, p).some((a) => a.v > 0) || TOP_LISTS.some(([k]) => topList(d, `${p}_${k}`).length > 0); };
-export const audiencePlatforms = (d: MonthData) => (['ig', 'fb'] as Meta[]).filter((p) => hasAudienceFor(d, p));
+/** Audience shows for Instagram only (the user's choice, 29 Dec): Facebook audience saved earlier stays saved but isn't shown. */
+export const audiencePlatforms = (d: MonthData) => (['ig'] as Meta[]).filter((p) => hasAudienceFor(d, p));
 
 function Bar({ label, v, max, color }: { label: string; v: number; max: number; color: string }) {
   return (
@@ -255,4 +256,4 @@ export function ReportHero({ d, prev, prevMonth, period, clientName, days, serie
 }
 
 /** The platform whose women and men split the top band's ring shows, if any. */
-export const heroGender = (d: MonthData): Meta | null => (['ig', 'fb'] as Meta[]).find((p) => gender(d, p).w + gender(d, p).m > 0 && num(d, `${p}_followers_total`) > 0) ?? null;
+export const heroGender = (d: MonthData): Meta | null => (['ig'] as Meta[]).find((p) => gender(d, p).w + gender(d, p).m > 0 && num(d, `${p}_followers_total`) > 0) ?? null;
