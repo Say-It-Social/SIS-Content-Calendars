@@ -3,7 +3,7 @@ import {
   AGE_BANDS, ageKey, ENGAGEMENT, fmtMonth, fmtNum, num, reelKey, TOP_LISTS, topList,
   type MonthData, type ReelSet,
 } from '../data/reports';
-import { CountUp } from './viz';
+import { ChangeBadge, CountUp, Spark } from './viz';
 
 type Meta = 'ig' | 'fb';
 const NAME: Record<Meta, string> = { ig: 'Instagram', fb: 'Facebook' };
@@ -157,56 +157,76 @@ export function TopReelsCard({ reels, month, reelsCount }: { reels: Record<strin
   );
 }
 
+const HERO_CELLS: { label: string; keys: string[]; color: string }[] = [
+  { label: 'Views', keys: ['ig_views', 'fb_views'], color: '#14A3A0' },
+  { label: 'Reach', keys: ['ig_reach', 'fb_reach'], color: '#14A3A0' },
+  { label: 'Follows', keys: ['ig_follows', 'fb_follows'], color: '#14A3A0' },
+  { label: 'Likes', keys: ['ig_likes', 'fb_reactions'], color: '#F15A40' },
+  { label: 'Comments', keys: ['ig_comments', 'fb_comments'], color: '#F15A40' },
+  { label: 'Shares', keys: ['ig_shares', 'fb_shares'], color: '#F15A40' },
+  { label: 'Saves', keys: ['ig_saves'], color: '#F15A40' },
+  { label: 'Reposts', keys: ['ig_reposts'], color: '#F15A40' },
+];
+/** The numbers the top band shows, so the small cards under it can leave them out. */
+export const HERO_LABELS = new Set(['Views', 'Reach', 'New follows']);
+
 /**
- * The top of the report, set out like Instagram's Edits follower insights: the follower total large in a ring
- * with the women and men split under it, and the month's numbers beside it in one even grid, all the same size.
- * Shown when the month has a follower total.
+ * The top of the report, after Instagram's Edits follower insights: the follower total large in a teal and
+ * coral ring with the women and men split, and beside it the month's numbers as tiles, each with its change
+ * on the month before and a small trend line. Shown when the month has a follower total.
  */
-export function ReportHero({ d, prev, prevMonth, period, clientName, days }: { d: MonthData; prev: MonthData | null; prevMonth: string | null; period: string; clientName?: string; days?: number }) {
+export function ReportHero({ d, prev, prevMonth, period, clientName, days, series }: { d: MonthData; prev: MonthData | null; prevMonth: string | null; period: string; clientName?: string; days?: number; series: MonthData[] }) {
   const ig = num(d, 'ig_followers_total'), fb = num(d, 'fb_followers_total');
   const total = ig + fb;
   const pt = prev ? num(prev, 'ig_followers_total') + num(prev, 'fb_followers_total') : 0;
   const diff = total - pt;
-  // The ring splits by women and men where the audience is known (Instagram first), otherwise by platform.
   const gp = heroGender(d);
   const g = gp ? gender(d, gp) : null;
   const ringMid = gp ? num(d, `${gp}_followers_total`) : total;
-  const parts = g ? [{ v: g.w, c: 'var(--hero-a)' }, { v: g.m, c: 'var(--hero-b)' }] : [{ v: ig, c: '#E1306C' }, { v: fb, c: '#1877F2' }];
+  const parts = g ? [{ v: g.w, c: '#F15A40' }, { v: g.m, c: '#14A3A0' }] : [{ v: ig, c: '#E1306C' }, { v: fb, c: '#1877F2' }];
   const pTot = parts.reduce((s, x) => s + x.v, 0) || 1;
   const r = 15.915; let off = 25;
   const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
-  const cells = ([
-    ['Views', num(d, 'ig_views') + num(d, 'fb_views')],
-    ['Reach', num(d, 'ig_reach') + num(d, 'fb_reach')],
-    ['New follows', num(d, 'ig_follows') + num(d, 'fb_follows')],
-    ...ENG_ROWS.map((e) => [e.label === 'Likes' && num(d, 'fb_reactions') ? 'Likes and reactions' : e.label, (e.ig ? num(d, e.ig) : 0) + (e.fb ? num(d, e.fb) : 0)]),
-  ] as [string, number][]).filter(([, v]) => v > 0);
+  const sum = (m: MonthData | null | undefined, ks: string[]) => (m ? ks.reduce((t, k) => t + num(m, k), 0) : 0);
+  const cells = HERO_CELLS.map((c) => {
+    const v = sum(d, c.keys), pv = sum(prev, c.keys);
+    return { ...c, label: c.label === 'Likes' && num(d, 'fb_reactions') ? 'Likes and reactions' : c.label, v, ch: pv && v ? Math.round(((v - pv) / pv) * 100) : null, line: series.map((m) => sum(m, c.keys)) };
+  }).filter((c) => c.v > 0);
+  const engTotal = cells.filter((c) => c.color === '#F15A40').reduce((t, c) => t + c.v, 0);
+  // One line that says what moved most, so the band starts with a comparison and not just numbers.
+  const movers = cells.filter((c) => c.ch != null).sort((x, y) => Math.abs(y.ch!) - Math.abs(x.ch!)).slice(0, 2);
   return (
     <section className="card hero rp-rise">
       <div className="hero-head">
-        <div><div className="hero-title">{clientName || 'Follower insights'}</div><div className="hero-sub">Follower insights</div></div>
-        <div className="hero-dates"><div className="hero-title">{period}</div>{days ? <div className="hero-sub">{days} days</div> : null}</div>
+        <div><div className="hero-title">{clientName || 'Follower insights'}</div><div className="hero-sub">Follower insights · {period}{days ? ` · ${days} days` : ''}</div></div>
+        {movers.length > 0 && prevMonth && (
+          <div className="hero-movers">{movers.map((m) => <span key={m.label} className={`hero-mover ${m.ch! >= 0 ? 'up' : 'down'}`}>{m.label} {m.ch! >= 0 ? '▲' : '▼'} {Math.abs(m.ch!)}%</span>)}<span className="hero-sub">on {fmtMonth(prevMonth)}</span></div>
+        )}
       </div>
       <div className="hero-body">
         <div className="hero-left">
           <div className="hero-ring">
             <svg viewBox="0 0 42 42" role="img" aria-label={g ? `${whole(ringMid)} ${gp === 'fb' ? 'Facebook' : 'Instagram'} followers: women ${pct(g.w)}, men ${pct(g.m)}` : `${whole(total)} followers`}>
+              <circle cx="21" cy="21" r={r} fill="none" stroke="var(--hero-track)" strokeWidth="3.4" />
               {parts.map((x, i) => {
-                const share = (x.v / pTot) * 100; const gap = parts.length > 1 && x.v > 0 ? 1.6 : 0;
+                const share = (x.v / pTot) * 100; const gap = parts.length > 1 && x.v > 0 ? 1.4 : 0;
                 const len = Math.max(0, share - gap);
-                const el = <circle key={i} cx="21" cy="21" r={r} fill="none" stroke={x.c} strokeWidth="1.6" strokeDasharray={`${len} ${100 - len}`} strokeDashoffset={off - gap / 2} className="rp-ring" style={{ animationDelay: `${i * 200}ms` }} />;
+                const el = <circle key={i} cx="21" cy="21" r={r} fill="none" stroke={x.c} strokeWidth="3.4" strokeDasharray={`${len} ${100 - len}`} strokeDashoffset={off - gap / 2} className="rp-ring" style={{ animationDelay: `${i * 200}ms` }} />;
                 off -= share; return el;
               })}
             </svg>
-            <div className="hero-ring-mid"><b><CountUp n={ringMid} fmt={whole} /></b><span>{gp && fb && ig ? `${gp === 'ig' ? 'Instagram' : 'Facebook'} followers` : 'Followers'}</span></div>
+            <div className="hero-ring-mid">
+              <b><CountUp n={ringMid} fmt={whole} /></b>
+              <span>{gp && fb && ig ? `${gp === 'ig' ? 'Instagram' : 'Facebook'} followers` : 'Followers'}</span>
+              {pt > 0 && prevMonth && <em className={diff >= 0 ? 'up' : 'down'}>{diff >= 0 ? '▲ +' : '▼ −'}{whole(Math.abs(diff))} since {fmtMonth(prevMonth).split(' ')[0]}</em>}
+            </div>
           </div>
-          {pt > 0 && prevMonth && <span className={`rp-badge hero-change ${diff >= 0 ? 'up' : 'down'}`}>{diff >= 0 ? '▲ +' : '▼ −'}{whole(Math.abs(diff))} since {fmtMonth(prevMonth)}</span>}
           {g && (
             <div className="hero-gender">
-              <span className="hero-label">Gender</span>
+              <div className="hero-gender-bar" aria-hidden="true"><i className="rp-grow" style={{ width: `${(g.w / (g.w + g.m)) * 100}%`, background: '#F15A40' }} /><i className="rp-grow" style={{ width: `${(g.m / (g.w + g.m)) * 100}%`, background: '#14A3A0', animationDelay: '120ms' }} /></div>
               <div className="hero-gender-row">
-                <div><b>{pct(g.w)}</b><span><i className="rp-dot" style={{ background: 'var(--hero-a)' }} />Women</span></div>
-                <div><b>{pct(g.m)}</b><span><i className="rp-dot" style={{ background: 'var(--hero-b)' }} />Men</span></div>
+                <div><b style={{ color: '#F15A40' }}>{pct(g.w)}</b><span>Women</span></div>
+                <div style={{ textAlign: 'right' }}><b style={{ color: '#14A3A0' }}>{pct(g.m)}</b><span>Men</span></div>
               </div>
             </div>
           )}
@@ -214,7 +234,19 @@ export function ReportHero({ d, prev, prevMonth, period, clientName, days }: { d
         </div>
         {cells.length > 0 && (
           <div className="hero-grid">
-            {cells.map(([l, v]) => <div key={l} className="hero-cell"><span className="hero-label">{l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}
+            {cells.map((c, i) => (
+              <div key={c.label} className="hero-tile rp-rise" style={{ animationDelay: `${i * 50}ms`, ['--tile' as string]: c.color }}>
+                <div className="hero-tile-top"><span className="hero-label">{c.label}</span>{c.ch != null && <ChangeBadge c={c.ch} />}</div>
+                <b><CountUp n={c.v} fmt={fmtNum} /></b>
+                {c.line.filter((v) => v > 0).length > 1 ? <Spark values={c.line} color={c.color} w={140} h={30} />
+                  : c.color === '#F15A40' && engTotal > 0 ? (
+                    <div className="hero-share" title={`${c.label}: ${Math.round((c.v / engTotal) * 100)}% of likes, comments, shares, saves and reposts`}>
+                      <div className="rp-track"><div className="rp-grow" style={{ width: `${(c.v / engTotal) * 100}%`, background: c.color }} /></div>
+                      <span>{Math.round((c.v / engTotal) * 100)}% of all actions</span>
+                    </div>
+                  ) : null}
+              </div>
+            ))}
           </div>
         )}
       </div>

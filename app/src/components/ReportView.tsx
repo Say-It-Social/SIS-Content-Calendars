@@ -3,7 +3,7 @@ import {
   both, change, engagementRate, fmtMonth, fmtNum, fmtPeriod, followersTotal, num, periodOf, postsTotal, PLATFORM_TABS,
   type MonthData, type Platform, type ReportData,
 } from '../data/reports';
-import { AudienceCard, audiencePlatforms, EngagementCard, hasEngagement, heroGender, reelPlatforms, ReportHero, TopReelsCard } from './ReportExtras';
+import { AudienceCard, audiencePlatforms, EngagementCard, hasEngagement, heroGender, HERO_LABELS, reelPlatforms, ReportHero, TopReelsCard } from './ReportExtras';
 import '../pages/calendar.css';
 import '../pages/work.css';
 import { ChangeBadge, CountUp, Donut, Spark } from './viz';
@@ -191,7 +191,7 @@ export default function ReportView({ data, actions, platform, onPlatform, client
   // With a follower total the month opens with the large Followers band, so the small Followers card isn't repeated.
   const hero = plat === 'all' && followersTotal(d) > 0;
   const fk = plat === 'all' && !hero ? followersKpi(d, prev, idx > 0 ? keys[idx - 1]! : null, series) : null;
-  const kpis = [...(fk ? [fk] : []), ...kpisFor(plat, d, prev, series)];
+  const kpis = [...(fk ? [fk] : []), ...kpisFor(plat, d, prev, series).filter((k) => !hero || !HERO_LABELS.has(k.label))];
   const per = periodOf(d);
   const showFollowers = keys.some((k) => followersTotal(data.months[k]) > 0);
   const periodText = per ? fmtPeriod(per) : fmtMonth(cur);
@@ -215,7 +215,7 @@ export default function ReportView({ data, actions, platform, onPlatform, client
         {PLATFORM_TABS.map((t) => <button key={t.value} aria-pressed={plat === t.value} onClick={() => setPlat(t.value)}>{t.label}</button>)}
       </div>
 
-      {hero && <ReportHero key={`h-${cur}`} d={d} prev={prev} prevMonth={idx > 0 ? keys[idx - 1]! : null} period={periodText} clientName={clientName} days={per?.days} />}
+      {hero && <ReportHero key={`h-${cur}`} d={d} prev={prev} prevMonth={idx > 0 ? keys[idx - 1]! : null} period={periodText} clientName={clientName} days={per?.days} series={series} />}
       <div className="rp-kpis" key={`${cur}-${plat}`}>
         {kpis.map((k, i) => (
           <div key={k.label} className="card rp-kpi rp-rise" style={{ animationDelay: `${i * 45}ms` }}>
