@@ -3,7 +3,7 @@ import {
   both, change, engagementRate, fmtMonth, fmtNum, fmtPeriod, followersTotal, num, periodOf, postsTotal, PLATFORM_TABS,
   type MonthData, type Platform, type ReportData,
 } from '../data/reports';
-import { AudienceCard, audiencePlatforms, EngagementCard, hasEngagement, reelPlatforms, TopReelsCard } from './ReportExtras';
+import { AudienceCard, audiencePlatforms, EngagementCard, hasEngagement, heroGender, reelPlatforms, ReportHero, TopReelsCard } from './ReportExtras';
 import '../pages/calendar.css';
 import '../pages/work.css';
 import { ChangeBadge, CountUp, Donut, Spark } from './viz';
@@ -188,7 +188,9 @@ export default function ReportView({ data, actions, platform, onPlatform, client
   const idx = keys.indexOf(cur);
   const prev = idx > 0 ? data.months[keys[idx - 1]!]! : null;
   const series = keys.slice(0, idx + 1).map((k) => data.months[k]!);
-  const fk = plat === 'all' ? followersKpi(d, prev, idx > 0 ? keys[idx - 1]! : null, series) : null;
+  // With a follower total the month opens with the large Followers band, so the small Followers card isn't repeated.
+  const hero = plat === 'all' && followersTotal(d) > 0;
+  const fk = plat === 'all' && !hero ? followersKpi(d, prev, idx > 0 ? keys[idx - 1]! : null, series) : null;
   const kpis = [...(fk ? [fk] : []), ...kpisFor(plat, d, prev, series)];
   const per = periodOf(d);
   const showFollowers = keys.some((k) => followersTotal(data.months[k]) > 0);
@@ -213,6 +215,7 @@ export default function ReportView({ data, actions, platform, onPlatform, client
         {PLATFORM_TABS.map((t) => <button key={t.value} aria-pressed={plat === t.value} onClick={() => setPlat(t.value)}>{t.label}</button>)}
       </div>
 
+      {hero && <ReportHero key={`h-${cur}`} d={d} prev={prev} prevMonth={idx > 0 ? keys[idx - 1]! : null} month={cur} period={periodText} />}
       <div className="rp-kpis" key={`${cur}-${plat}`}>
         {kpis.map((k, i) => (
           <div key={k.label} className="card rp-kpi rp-rise" style={{ animationDelay: `${i * 45}ms` }}>
@@ -229,8 +232,8 @@ export default function ReportView({ data, actions, platform, onPlatform, client
         ))}
       </div>
 
-      {plat === 'all' && hasEngagement(d) && <EngagementCard key={`e-${cur}`} d={d} month={cur} />}
-      {audience && <AudienceCard key={`a-${cur}`} d={d} clientName={clientName} period={periodText} />}
+      {plat === 'all' && hasEngagement(d) && <EngagementCard key={`e-${cur}`} d={d} month={cur} compact={hero} />}
+      {audience && <AudienceCard key={`a-${cur}`} d={d} clientName={clientName} period={periodText} noGender={hero ? heroGender(d) : null} />}
       {topReels && <TopReelsCard key={`r-${cur}`} reels={data.reels!} month={cur} reelsCount={num(d, 'fmt_reels_ig') || undefined} />}
 
       {d.notes && <div className="card stack" style={{ gap: 6 }}><h2 style={{ fontSize: 18 }}>Notes for {fmtMonth(cur)}</h2><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{String(d.notes)}</p></div>}

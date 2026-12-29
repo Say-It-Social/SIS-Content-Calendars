@@ -21,7 +21,7 @@ const engOf = (d: MonthData, p: Meta) => ENGAGEMENT[p].reduce((s, [k]) => s + nu
 export const hasEngagement = (d: MonthData) => engOf(d, 'ig') + engOf(d, 'fb') > 0;
 
 /** Likes, comments, shares, saves and reposts, Instagram and Facebook together, with how Instagram's split up. */
-export function EngagementCard({ d, month }: { d: MonthData; month: string }) {
+export function EngagementCard({ d, month, compact }: { d: MonthData; month: string; compact?: boolean }) {
   const rows = ENG_ROWS.map((r) => ({ ...r, i: r.ig ? num(d, r.ig) : 0, f: r.fb ? num(d, r.fb) : 0 })).filter((r) => r.i + r.f > 0);
   const igTot = rows.reduce((s, r) => s + r.i, 0), fbTot = rows.reduce((s, r) => s + r.f, 0);
   const shareOf: Meta = igTot ? 'ig' : 'fb';
@@ -30,8 +30,8 @@ export function EngagementCard({ d, month }: { d: MonthData; month: string }) {
   const both = igTot > 0 && fbTot > 0;
   return (
     <section className="card stack">
-      <div className="row between"><h2 style={{ fontSize: 18 }}>What people did in {fmtMonth(month)}</h2><span className="small muted">{both ? 'Instagram and Facebook together' : NAME[shareOf]}</span></div>
-      <div className="eng-tiles">
+      <div className="row between"><h2 style={{ fontSize: 18 }}>{compact ? 'How people engaged' : `What people did in ${fmtMonth(month)}`}</h2><span className="small muted">{both ? 'Instagram and Facebook together' : NAME[shareOf]}</span></div>
+      {compact ? both && <p className="small muted" style={{ margin: 0 }}>{rows.map((r) => `${r.label} ${fmtNum(r.i)}${r.f ? ` + ${fmtNum(r.f)}` : ''}`).join(' · ')} (Instagram + Facebook)</p> : <div className="eng-tiles">
         {rows.map((r) => (
           <div key={r.label} className="eng-tile rp-rise">
             <span className="small muted">{r.label === 'Likes' && r.f && !r.i ? 'Reactions' : r.label === 'Likes' && r.f ? 'Likes and reactions' : r.label}</span>
@@ -39,7 +39,7 @@ export function EngagementCard({ d, month }: { d: MonthData; month: string }) {
             {both && <span className="small muted">{r.f ? `Instagram ${fmtNum(r.i)} · Facebook ${fmtNum(r.f)}` : 'Instagram only'}</span>}
           </div>
         ))}
-      </div>
+      </div>}
       {rows.filter((r) => part(r) > 0).length > 1 && (
         <div className="stack" style={{ gap: 8 }}>
           <span className="small" style={{ fontWeight: 600 }}>How {NAME[shareOf]}'s add up</span>
@@ -83,7 +83,7 @@ function GenderRing({ w, m, mid, midLabel }: { w: number; m: number; mid: string
 }
 
 /** Who follows the client: women and men, age, and the top cities and countries. Parts with no numbers are left out. */
-export function AudienceCard({ d, clientName, period }: { d: MonthData; clientName?: string; period: string }) {
+export function AudienceCard({ d, clientName, period, noGender }: { d: MonthData; clientName?: string; period: string; noGender?: Meta | null }) {
   const plats = audiencePlatforms(d);
   const [pick, setPick] = useState<Meta | null>(null);
   const p = pick && plats.includes(pick) ? pick : plats[0]!;
@@ -99,7 +99,7 @@ export function AudienceCard({ d, clientName, period }: { d: MonthData; clientNa
       </div>
       <p className="small muted" style={{ margin: '-6px 0 0' }}>{NAME[p]} followers, {period}</p>
       <div className="aud" key={p}>
-        {g.w + g.m > 0 && (
+        {g.w + g.m > 0 && noGender !== p && (
           <div>
             <h3>Women and men</h3>
             <GenderRing w={g.w} m={g.m} mid={followers ? fmtNum(followers) : pct(g.w)} midLabel={followers ? 'followers' : 'women'} />
@@ -156,3 +156,64 @@ export function TopReelsCard({ reels, month, reelsCount }: { reels: Record<strin
     </section>
   );
 }
+
+/**
+ * The top of the report, set out like Instagram's Edits export: the follower total large in a ring, and the
+ * month's main numbers in large type beside it. Shown when the month has a follower total.
+ */
+export function ReportHero({ d, prev, prevMonth, month, period }: { d: MonthData; prev: MonthData | null; prevMonth: string | null; month: string; period: string }) {
+  const ig = num(d, 'ig_followers_total'), fb = num(d, 'fb_followers_total');
+  const total = ig + fb;
+  const pt = prev ? num(prev, 'ig_followers_total') + num(prev, 'fb_followers_total') : 0;
+  const diff = total - pt;
+  // The ring splits by women and men where the audience is known (Instagram first), otherwise by platform.
+  const gp = (['ig', 'fb'] as Meta[]).find((p) => gender(d, p).w + gender(d, p).m > 0 && num(d, `${p}_followers_total`) > 0);
+  const g = gp ? gender(d, gp) : null;
+  const ringMid = gp ? num(d, `${gp}_followers_total`) : total;
+  const parts = g ? [{ v: g.w, c: '#F15A40' }, { v: g.m, c: '#14A3A0' }] : [{ v: ig, c: '#E1306C' }, { v: fb, c: '#1877F2' }];
+  const pTot = parts.reduce((s, x) => s + x.v, 0) || 1;
+  const r = 15.915; let off = 25;
+  const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
+  const big = [
+    ['Views', num(d, 'ig_views') + num(d, 'fb_views')],
+    ['Reach', num(d, 'ig_reach') + num(d, 'fb_reach')],
+  ].filter(([, v]) => (v as number) > 0) as [string, number][];
+  const small = ENG_ROWS.map((e) => [e.label, (e.ig ? num(d, e.ig) : 0) + (e.fb ? num(d, e.fb) : 0)] as [string, number]).filter(([, v]) => v > 0);
+  return (
+    <section className="card hero rp-rise">
+      <div className="hero-head">
+        <div><span className="hero-label">Followers and reach</span><div className="hero-when">{period}{period !== fmtMonth(month) ? ` · ${fmtMonth(month)} report` : ''}</div></div>
+      </div>
+      <div className="hero-body">
+        <div className="hero-ring-side">
+          <div className="hero-ring">
+            <svg viewBox="0 0 42 42" role="img" aria-label={g ? `${whole(ringMid)} ${gp === 'fb' ? 'Facebook' : 'Instagram'} followers: women ${pct(g.w)}, men ${pct(g.m)}` : `${whole(total)} followers`}>
+              <circle cx="21" cy="21" r={r} fill="none" stroke="var(--cloud)" strokeWidth="2.6" />
+              {parts.map((x, i) => {
+                const share = (x.v / pTot) * 100; const gap = parts.length > 1 && x.v > 0 ? 1.2 : 0;
+                const el = <circle key={i} cx="21" cy="21" r={r} fill="none" stroke={x.c} strokeWidth="2.6" strokeLinecap="round" strokeDasharray={`${Math.max(0, share - gap)} ${100 - Math.max(0, share - gap)}`} strokeDashoffset={off - gap / 2} className="rp-ring" style={{ animationDelay: `${i * 200}ms` }} />;
+                off -= share; return el;
+              })}
+            </svg>
+            <div className="hero-ring-mid"><b><CountUp n={ringMid} fmt={whole} /></b><span>{gp && fb && ig ? `${gp === 'ig' ? 'Instagram' : 'Facebook'} followers` : 'Followers'}</span></div>
+          </div>
+          {pt > 0 && prevMonth && <span className={`rp-badge ${diff >= 0 ? 'up' : 'down'}`}>{diff >= 0 ? '▲ +' : '▼ −'}{whole(Math.abs(diff))} since {fmtMonth(prevMonth)}</span>}
+          {g && (
+            <div className="hero-gender">
+              <div><b>{pct(g.w)}</b><span><i className="rp-dot" style={{ background: '#F15A40' }} />Women</span></div>
+              <div><b>{pct(g.m)}</b><span><i className="rp-dot" style={{ background: '#14A3A0' }} />Men</span></div>
+            </div>
+          )}
+          {ig > 0 && fb > 0 && <span className="small muted">Instagram {whole(ig)} · Facebook {whole(fb)} · {whole(total)} in all</span>}
+        </div>
+        <div className="hero-nums">
+          {big.length > 0 && <div className="hero-big">{big.map(([l, v]) => <div key={l}><span className="hero-label">{l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}</div>}
+          {small.length > 0 && <div className="hero-small">{small.map(([l, v]) => <div key={l}><span className="hero-label">{l === 'Likes' && num(d, 'fb_reactions') ? 'Likes and reactions' : l}</span><b><CountUp n={v} fmt={fmtNum} /></b></div>)}</div>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The platform whose women and men split the top band's ring shows, if any. */
+export const heroGender = (d: MonthData): Meta | null => (['ig', 'fb'] as Meta[]).find((p) => gender(d, p).w + gender(d, p).m > 0 && num(d, `${p}_followers_total`) > 0) ?? null;
