@@ -229,3 +229,6 @@
   .hero-tile b { font-size: 24px; line-height: 30px; }
 }
 @media print { .hero { break-inside: avoid; } }
+
+/* The month's Ads card: four numbers, two by two on a phone. */
+@media (max-width: 640px) { .rp-kpis.ads-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

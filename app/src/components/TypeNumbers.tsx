@@ -15,7 +15,7 @@ const PLATFORM_NAME = TYPED_NAME;
 const PLATFORMS: TypedPlatform[] = ['ig', 'fb', 'yt'];
 const unit = (k: string) => (k === 'yt_ctr' || isPercent(k) ? '%' : k === 'yt_watch_hours' ? ' hours' : '');
 /** Rupees go in front: ₹4,500. */
-const money = (k: string, n: number) => (k === 'ad_spend' || k === 'ad_cpr' ? `₹${inr(n)}` : `${inr(n)}${unit(k)}`);
+const money = (k: string, n: number) => (k === 'ad_spend' || k === 'ad_cpr' || k === 'ad_cpc' ? `₹${inr(n)}` : `${inr(n)}${unit(k)}`);
 type ListRows = [string, string][];
 type ReelRow = { pic: string; views: string; link: string };
 const emptyList = (): ListRows => Array.from({ length: 5 }, () => ['', '']);
@@ -56,6 +56,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
   const [lists, setLists] = useState<Record<string, ListRows>>({});
   const [reels, setReels] = useState<ReelRow[] | null>(null);
   const [picErr, setPicErr] = useState('');
+  const [words, setWords] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!cid) { setData(null); return; }
@@ -74,6 +75,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
     setRange(per ? { mode: 'other', from: per.from, to: per.to } : { mode: 'month', from: '', to: '' });
     setLists(p === 'ig' ? Object.fromEntries(TOP_LISTS.map(([k]) => [`${p}_${k}`, listOf(had, `${p}_${k}`)])) : {});
     setReels(null); setPicErr('');
+    setWords(Object.fromEntries(typedFields(p).flatMap((g) => (g.text ? [[g.text[0], typeof had?.[g.text[0]] === 'string' ? String(had[g.text[0]]) : '']] : []))));
   }, [cid, month, p, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, read(v, isDecimal(k))])), [vals]);
   const bad = Object.entries(parsed).filter(([, v]) => v === 'bad').map(([k]) => k);
@@ -87,6 +89,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
   const text: Record<string, string> = {};
   if (range.mode === 'other' && !rangeBad && (range.from !== per?.from || range.to !== per?.to)) { text.period_from = range.from; text.period_to = range.to; }
   if (range.mode === 'month' && per) { text.period_from = ''; text.period_to = ''; }
+  for (const [k, w] of Object.entries(words)) { const was = typeof had?.[k] === 'string' ? String(had[k]) : ''; if (w.trim() !== was) text[k] = w.trim(); }
   const badLists = Object.entries(lists).filter(([, rows]) => listBad(rows)).map(([k]) => k);
   for (const [k, rows] of Object.entries(lists)) { const j = listJson(rows); if (!listBad(rows) && j !== (typeof had?.[k] === 'string' ? had[k] : '') && (j || had?.[k])) text[k] = j; }
   const reelRows = reels ?? savedReels.map((r) => ({ pic: r.pic, views: String(r.views || ''), link: r.link ?? '' }));
@@ -117,6 +120,12 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
     <fieldset key={g.title} className="stack tn-group">
       <legend>{g.title}</legend>
       {g.hint && <p className="small muted" style={{ margin: '0 0 2px' }}>{g.hint}</p>}
+      {g.text && (
+        <label className="field tn-field">
+          <span>{g.text[1]}</span>
+          <input className="input" autoComplete="off" maxLength={120} value={words[g.text[0]] ?? ''} onChange={(e) => setWords({ ...words, [g.text![0]]: e.target.value })} />
+        </label>
+      )}
       <div className={`tn-grid${g.ages ? ' tn-ages' : ''}`}>
         {g.fields.map(([k, label, note]) => {
           const now = +(had?.[k] ?? 0) || 0; const v = parsed[k];
@@ -256,6 +265,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
                     const now = +(had?.[k] ?? 0) || 0;
                     return <tr key={k} className="changed"><td>{label}</td><td>{now ? money(k, now) : '—'}</td><td>{changes[k] ? money(k, changes[k]!) : 'Cleared'}</td></tr>;
                   })}
+                  {'ad_campaign' in text && <tr className="changed"><td>Ads campaign name</td><td>{typeof had?.ad_campaign === 'string' && had.ad_campaign ? String(had.ad_campaign) : '—'}</td><td>{text.ad_campaign || 'Cleared'}</td></tr>}
                   {'period_from' in text && <tr className="changed"><td>Dates</td><td>{per ? fmtPeriod(per) : 'Whole month'}</td><td>{text.period_from ? fmtPeriod({ from: text.period_from, to: text.period_to!, days: 0 }) : 'Whole month'}</td></tr>}
                   {TOP_LISTS.map(([key, title]) => `${p}_${key}` in text && <tr key={key} className="changed"><td>{PLATFORM_NAME[p]} {title.toLowerCase()}</td><td>{topList(had, `${p}_${key}`).length || '—'}</td><td>{text[`${p}_${key}`] ? `${(JSON.parse(text[`${p}_${key}`]!) as unknown[]).length} listed` : 'Cleared'}</td></tr>)}
                   {reelsChanged && <tr className="changed"><td>{PLATFORM_NAME[p]} top Reels</td><td>{savedReels.length || '—'}</td><td>{reelItems!.length || 'Cleared'}</td></tr>}

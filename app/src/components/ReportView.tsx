@@ -15,6 +15,17 @@ const pctFmt = (n: number) => `${n.toFixed(2)}%`;
 const rupee = (n: number) => `₹${fmtNum(n)}`;
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
+const rs = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+/** The month's ads, as typed: campaign name, spend, total reach, cost per click and leads. Results and cost per result saved before 29 Dec still count. */
+const adsOf = (d: MonthData) => ({
+  campaign: typeof d.ad_campaign === 'string' ? d.ad_campaign : '', spend: num(d, 'ad_spend'), reach: num(d, 'ad_reach'),
+  cpc: num(d, 'ad_cpc'), leads: num(d, 'ad_leads'), results: num(d, 'ad_results'), cpr: num(d, 'ad_cpr'),
+});
+const hasAds = (d: MonthData) => { const a = adsOf(d); return !!(a.campaign || a.spend || a.reach || a.cpc || a.leads || a.results); };
+const adHint = (d: MonthData) => {
+  const a = adsOf(d);
+  return [a.leads ? `${whole(a.leads)} leads` : a.results ? `${whole(a.results)} results` : '', a.cpc ? `${rs(a.cpc)} per click` : a.cpr ? `${rs(a.cpr)} per result` : '', a.reach ? `reach ${fmtNum(a.reach)}` : ''].filter(Boolean).join(' · ');
+};
 
 /** Instagram's total followers, with the change since the month before when it has a total too. */
 function followersKpi(d: MonthData, prev: MonthData | null, prevKey: string | null, series: MonthData[]): Kpi | null {
@@ -44,7 +55,7 @@ function kpisFor(p: Platform, d: MonthData, prev: MonthData | null, series: Mont
       igfb('views', 'Views'), igfb('reach', 'Reach'), igfb('interactions', 'Interactions'),
       { label: 'Engagement rate', value: pct(er), ...(er != null ? { n: er, fmt: pctFmt } : {}), ch: er && per ? Math.round(((er - per) / per) * 100) : null, ig: pct(engagementRate(d, 'ig')), fb: pct(engagementRate(d, 'fb')), hint: 'Interactions for each 100 people reached', spark: line((m) => engagementRate(m) ?? 0) },
       igfb('link_clicks', 'Link clicks'), igfb('profile_visits', 'Profile visits'), igfb('follows', 'New follows'),
-      { label: 'Ad spend', value: num(d, 'ad_spend') ? rupee(num(d, 'ad_spend')) : '—', ...(num(d, 'ad_spend') ? { n: num(d, 'ad_spend'), fmt: rupee } : {}), ...(num(d, 'ad_results') || num(d, 'ad_reach') ? { hint: [num(d, 'ad_results') ? `${fmtNum(num(d, 'ad_results'))} results` : '', num(d, 'ad_cpr') ? `₹${Math.round(num(d, 'ad_cpr')).toLocaleString('en-IN')} per result` : '', num(d, 'ad_reach') ? `reach ${fmtNum(num(d, 'ad_reach'))}` : ''].filter(Boolean).join(' · ') } : {}), ch: change(num(d, 'ad_spend'), prev ? num(prev, 'ad_spend') : null), spark: line((m) => num(m, 'ad_spend')) },
+      { label: 'Ad spend', value: num(d, 'ad_spend') ? rupee(num(d, 'ad_spend')) : '—', ...(num(d, 'ad_spend') ? { n: num(d, 'ad_spend'), fmt: rupee } : {}), ...(adHint(d) ? { hint: adHint(d) } : {}), ch: change(num(d, 'ad_spend'), prev ? num(prev, 'ad_spend') : null), spark: line((m) => num(m, 'ad_spend')) },
       { label: 'Posts published', value: fmtNum(postsTotal(d)), n: postsTotal(d), fmt: fmtNum, hint: 'Across all platforms', spark: line(postsTotal) },
     ];
   }
@@ -274,6 +285,22 @@ export default function ReportView({ data, actions, platform, onPlatform, client
           {fmtTotal > 0 && <section className="card stack"><h2 style={{ fontSize: 18 }}>Formats</h2><Bars rows={fmts} total={fmtTotal} />{d.fmt_best && <p className="small" style={{ margin: 0 }}>Best format this month: <strong>{String(d.fmt_best)}</strong></p>}</section>}
         </div>
       )}
+
+      {plat === 'all' && hasAds(d) && (() => {
+        const a = adsOf(d);
+        const cells: [string, string][] = [
+          ['Ad spend', a.spend ? rs(a.spend) : '—'], ['Total reach', a.reach ? whole(a.reach) : '—'],
+          a.cpc || !a.cpr ? ['Cost per click', a.cpc ? rs(a.cpc) : '—'] : ['Cost per result', rs(a.cpr)],
+          a.leads || !a.results ? ['Leads', a.leads ? whole(a.leads) : '—'] : ['Results', whole(a.results)],
+        ];
+        return (
+          <section className="card stack">
+            <div className="row between"><h2 style={{ fontSize: 18 }}>Ads in {fmtMonth(cur)}</h2>{a.campaign && <span className="small muted">Campaign: <strong>{a.campaign}</strong></span>}</div>
+            <div className="rp-kpis ads-kpis">{cells.map(([l, v]) => <div key={l} className="card rp-kpi"><span className="small muted">{l}</span><span className="rp-val">{v}</span></div>)}</div>
+            {a.spend > 0 && a.leads > 0 && <p className="small muted" style={{ margin: 0 }}>Each lead cost about {rs(Math.round(a.spend / a.leads))}.</p>}
+          </section>
+        );
+      })()}
 
       {data.ads && plat === 'all' && (
         <section className="card stack">

@@ -142,7 +142,7 @@ export type TypedPlatform = 'ig' | 'fb' | 'yt';
 export const TYPED_NAME: Record<TypedPlatform, string> = { ig: 'Instagram', fb: 'Facebook', yt: 'YouTube' };
 export const TYPED_FORMATS: [string, string][] = [['fmt_reels', 'Reels'], ['fmt_carousels', 'Carousels'], ['fmt_statics', 'Statics'], ['fmt_stories', 'Stories'], ['fmt_videos', 'Videos']];
 /** Numbers that keep their decimals: YouTube shows watch time in hours and click-through rate as a percentage. */
-export const DECIMAL_FIELDS = new Set(['yt_watch_hours', 'yt_ctr', 'ad_spend', 'ad_cpr']);
+export const DECIMAL_FIELDS = new Set(['yt_watch_hours', 'yt_ctr', 'ad_spend', 'ad_cpr', 'ad_cpc']);
 /** YouTube's uploads are typed as long videos and Shorts; their sum is the YouTube posts count the report uses. */
 export const YT_UPLOADS: [string, string][] = [['yt_videos_published', 'Videos published'], ['yt_shorts_published', 'Shorts published']];
 /** Likes to reposts, as Instagram and Facebook name them. Facebook has reactions instead of likes, and no saves or reposts. */
@@ -178,7 +178,7 @@ export const fmtPeriod = (p: { from: string; to: string; days: number }) => `${f
 /** Followers shown on reports and the Dashboard: Instagram's only (the user's choice, 29 Dec). Facebook's total stays saved. */
 export const followersTotal = (d: MonthData | undefined) => num(d, 'ig_followers_total');
 
-export const typedFields = (p: TypedPlatform): { title: string; hint?: string; ages?: boolean; fields: [string, string, string?][] }[] => p === 'yt' ? [
+export const typedFields = (p: TypedPlatform): { title: string; hint?: string; ages?: boolean; text?: [string, string]; fields: [string, string, string?][] }[] => p === 'yt' ? [
   { title: 'From YouTube Studio', hint: 'Open Analytics in YouTube Studio, pick the whole month and copy each number.', fields: [
     ['yt_views', 'Views'], ['yt_watch_hours', 'Watch time', 'hours'], ['yt_subscribers', 'New subscribers'],
     ['yt_impressions', 'Impressions'], ['yt_ctr', 'Impressions click-through rate', '%'], ['yt_shorts_views', 'Shorts views'],
@@ -200,8 +200,10 @@ export const typedFields = (p: TypedPlatform): { title: string; hint?: string; a
     { title: 'Women and men', hint: 'Follower insights in Edits or Instagram, as percentages.', fields: [['ig_aud_women', 'Women', '%'], ['ig_aud_men', 'Men', '%']] as [string, string, string?][] },
     { title: 'Age', hint: 'Percentages of followers.', ages: true, fields: AGE_BANDS.map(([k, l]) => [ageKey('ig', k), l] as [string, string, string?]) },
   ] : []),
-  { title: 'Ads', hint: 'Instagram and Facebook ads together, from Ads Manager for the same dates. Typing them on either platform saves the same numbers.', fields: [
-    ['ad_spend', 'Spend', '₹'], ['ad_reach', 'Reach'], ['ad_results', 'Results'], ['ad_cpr', 'Cost per result', '₹'],
+  // Kept simple on the user's word (29 Dec): campaign name, spend, total reach, cost per click and leads.
+  // Results and cost per result saved earlier stay saved and still show on the report.
+  { title: 'Ads', hint: 'From Ads Manager for the same dates, Instagram and Facebook together. Typing them on either platform saves the same numbers.', text: ['ad_campaign', 'Campaign name'] as [string, string], fields: [
+    ['ad_spend', 'Ad spend', '₹'], ['ad_reach', 'Total reach'], ['ad_cpc', 'Cost per click', '₹'], ['ad_leads', 'Leads'],
   ] },
   { title: 'Posts', fields: [[`posts_${p}`, 'Posts published'], ...TYPED_FORMATS.map(([k, l]) => [`${k}_${p}`, l] as [string, string])] },
 ];
