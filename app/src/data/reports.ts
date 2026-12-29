@@ -142,7 +142,7 @@ export type TypedPlatform = 'ig' | 'fb' | 'yt';
 export const TYPED_NAME: Record<TypedPlatform, string> = { ig: 'Instagram', fb: 'Facebook', yt: 'YouTube' };
 export const TYPED_FORMATS: [string, string][] = [['fmt_reels', 'Reels'], ['fmt_carousels', 'Carousels'], ['fmt_statics', 'Statics'], ['fmt_stories', 'Stories'], ['fmt_videos', 'Videos']];
 /** Numbers that keep their decimals: YouTube shows watch time in hours and click-through rate as a percentage. */
-export const DECIMAL_FIELDS = new Set(['yt_watch_hours', 'yt_ctr']);
+export const DECIMAL_FIELDS = new Set(['yt_watch_hours', 'yt_ctr', 'ad_spend', 'ad_cpr']);
 /** YouTube's uploads are typed as long videos and Shorts; their sum is the YouTube posts count the report uses. */
 export const YT_UPLOADS: [string, string][] = [['yt_videos_published', 'Videos published'], ['yt_shorts_published', 'Shorts published']];
 /** Likes to reposts, as Instagram and Facebook name them. Facebook has reactions instead of likes, and no saves or reposts. */
@@ -193,8 +193,15 @@ export const typedFields = (p: TypedPlatform): { title: string; hint?: string; a
   { title: p === 'ig' ? 'Likes, comments, shares, saves and reposts' : 'Reactions, comments and shares',
     hint: p === 'ig' ? 'For the same dates. Edits rounds big numbers (9.7K), so type the exact number from Insights when you have it.' : 'From Business Suite, Content, for the same dates.',
     fields: ENGAGEMENT[p] },
-  { title: 'Women and men', hint: `${p === 'ig' ? 'Follower insights in Edits or Instagram' : 'Insights, then Audience, in Business Suite'}, as percentages.`, fields: [[`${p}_aud_women`, 'Women', '%'], [`${p}_aud_men`, 'Men', '%']] },
-  { title: 'Age', hint: 'Percentages of followers.', ages: true, fields: AGE_BANDS.map(([k, l]) => [ageKey(p, k), l] as [string, string]) },
+  // Audience is typed for Instagram only: it's where most followers are, and one audience reads clearer in a report.
+  // Facebook audience numbers saved earlier stay saved and still show on the report.
+  ...(p === 'ig' ? [
+    { title: 'Women and men', hint: 'Follower insights in Edits or Instagram, as percentages.', fields: [['ig_aud_women', 'Women', '%'], ['ig_aud_men', 'Men', '%']] as [string, string, string?][] },
+    { title: 'Age', hint: 'Percentages of followers.', ages: true, fields: AGE_BANDS.map(([k, l]) => [ageKey('ig', k), l] as [string, string, string?]) },
+  ] : []),
+  { title: 'Ads', hint: 'Instagram and Facebook ads together, from Ads Manager for the same dates. Typing them on either platform saves the same numbers.', fields: [
+    ['ad_spend', 'Spend', '₹'], ['ad_reach', 'Reach'], ['ad_results', 'Results'], ['ad_cpr', 'Cost per result', '₹'],
+  ] },
   { title: 'Posts', fields: [[`posts_${p}`, 'Posts published'], ...TYPED_FORMATS.map(([k, l]) => [`${k}_${p}`, l] as [string, string])] },
 ];
 

@@ -45,7 +45,7 @@ function kpisFor(p: Platform, d: MonthData, prev: MonthData | null, series: Mont
       igfb('views', 'Views'), igfb('reach', 'Reach'), igfb('interactions', 'Interactions'),
       { label: 'Engagement rate', value: pct(er), ...(er != null ? { n: er, fmt: pctFmt } : {}), ch: er && per ? Math.round(((er - per) / per) * 100) : null, ig: pct(engagementRate(d, 'ig')), fb: pct(engagementRate(d, 'fb')), hint: 'Interactions for each 100 people reached', spark: line((m) => engagementRate(m) ?? 0) },
       igfb('link_clicks', 'Link clicks'), igfb('profile_visits', 'Profile visits'), igfb('follows', 'New follows'),
-      { label: 'Ad spend', value: num(d, 'ad_spend') ? rupee(num(d, 'ad_spend')) : '—', ...(num(d, 'ad_spend') ? { n: num(d, 'ad_spend'), fmt: rupee } : {}), ch: change(num(d, 'ad_spend'), prev ? num(prev, 'ad_spend') : null), spark: line((m) => num(m, 'ad_spend')) },
+      { label: 'Ad spend', value: num(d, 'ad_spend') ? rupee(num(d, 'ad_spend')) : '—', ...(num(d, 'ad_spend') ? { n: num(d, 'ad_spend'), fmt: rupee } : {}), ...(num(d, 'ad_results') || num(d, 'ad_reach') ? { hint: [num(d, 'ad_results') ? `${fmtNum(num(d, 'ad_results'))} results` : '', num(d, 'ad_cpr') ? `₹${Math.round(num(d, 'ad_cpr')).toLocaleString('en-IN')} per result` : '', num(d, 'ad_reach') ? `reach ${fmtNum(num(d, 'ad_reach'))}` : ''].filter(Boolean).join(' · ') } : {}), ch: change(num(d, 'ad_spend'), prev ? num(prev, 'ad_spend') : null), spark: line((m) => num(m, 'ad_spend')) },
       { label: 'Posts published', value: fmtNum(postsTotal(d)), n: postsTotal(d), fmt: fmtNum, hint: 'Across all platforms', spark: line(postsTotal) },
     ];
   }

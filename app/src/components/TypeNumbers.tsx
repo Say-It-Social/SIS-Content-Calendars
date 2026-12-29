@@ -14,6 +14,8 @@ const inr = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 
 const PLATFORM_NAME = TYPED_NAME;
 const PLATFORMS: TypedPlatform[] = ['ig', 'fb', 'yt'];
 const unit = (k: string) => (k === 'yt_ctr' || isPercent(k) ? '%' : k === 'yt_watch_hours' ? ' hours' : '');
+/** Rupees go in front: ₹4,500. */
+const money = (k: string, n: number) => (k === 'ad_spend' || k === 'ad_cpr' ? `₹${inr(n)}` : `${inr(n)}${unit(k)}`);
 type ListRows = [string, string][];
 type ReelRow = { pic: string; views: string; link: string };
 const emptyList = (): ListRows => Array.from({ length: 5 }, () => ['', '']);
@@ -70,7 +72,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
   useEffect(() => {
     const per = periodOf(had);
     setRange(per ? { mode: 'other', from: per.from, to: per.to } : { mode: 'month', from: '', to: '' });
-    setLists(meta ? Object.fromEntries(TOP_LISTS.map(([k]) => [`${p}_${k}`, listOf(had, `${p}_${k}`)])) : {});
+    setLists(p === 'ig' ? Object.fromEntries(TOP_LISTS.map(([k]) => [`${p}_${k}`, listOf(had, `${p}_${k}`)])) : {});
     setReels(null); setPicErr('');
   }, [cid, month, p, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, read(v, isDecimal(k))])), [vals]);
@@ -126,8 +128,8 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
                 onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
               <span className="tn-now">
                 {v === 'bad' ? <span className="tn-err">Not a number</span>
-                  : typeof v === 'number' ? <strong className="tn-will">{v ? `${g.ages ? '' : 'Saves as '}${inr(v)}${unit(k)}` : now ? 'Clears it' : 'Saves as 0'}</strong>
-                    : now ? <>Now {inr(now)}{unit(k)}</> : <>{g.ages ? '' : 'Empty now'}</>}
+                  : typeof v === 'number' ? <strong className="tn-will">{v ? `${g.ages ? '' : 'Saves as '}${money(k, v)}` : now ? 'Clears it' : 'Saves as 0'}</strong>
+                    : now ? <>Now {money(k, now)}</> : <>{g.ages ? '' : 'Empty now'}</>}
               </span>
             </label>
           );
@@ -188,7 +190,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
 
             {groups.filter((g) => g.title !== 'Posts').map(numberGroup)}
 
-            {meta && (
+            {p === 'ig' && (
               <fieldset className="stack tn-group">
                 <legend>Top cities and countries</legend>
                 <p className="small muted" style={{ margin: '0 0 2px' }}>Up to 5 of each, with the percentage of followers. Clear a row to take it off.</p>
@@ -249,9 +251,10 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
                     const fmt = TYPED_FORMATS.find(([f]) => f === k);
                     const label = fmt ? `${fmt[1]}, Instagram and Facebook together`
                       : k === 'posts_yt' ? 'YouTube posts, videos and Shorts together'
+                        : k.startsWith('ad_') ? `Ads ${(groups.flatMap((g) => g.fields).find(([f]) => f === k)?.[1] ?? k).toLowerCase()}`
                         : `${PLATFORM_NAME[p]} ${(groups.flatMap((g) => g.fields).find(([f]) => f === k)?.[1] ?? k).toLowerCase().replace('shorts', 'Shorts')}`;
                     const now = +(had?.[k] ?? 0) || 0;
-                    return <tr key={k} className="changed"><td>{label}</td><td>{now ? `${inr(now)}${unit(k)}` : '—'}</td><td>{changes[k] ? `${inr(changes[k]!)}${unit(k)}` : 'Cleared'}</td></tr>;
+                    return <tr key={k} className="changed"><td>{label}</td><td>{now ? money(k, now) : '—'}</td><td>{changes[k] ? money(k, changes[k]!) : 'Cleared'}</td></tr>;
                   })}
                   {'period_from' in text && <tr className="changed"><td>Dates</td><td>{per ? fmtPeriod(per) : 'Whole month'}</td><td>{text.period_from ? fmtPeriod({ from: text.period_from, to: text.period_to!, days: 0 }) : 'Whole month'}</td></tr>}
                   {TOP_LISTS.map(([key, title]) => `${p}_${key}` in text && <tr key={key} className="changed"><td>{PLATFORM_NAME[p]} {title.toLowerCase()}</td><td>{topList(had, `${p}_${key}`).length || '—'}</td><td>{text[`${p}_${key}`] ? `${(JSON.parse(text[`${p}_${key}`]!) as unknown[]).length} listed` : 'Cleared'}</td></tr>)}
