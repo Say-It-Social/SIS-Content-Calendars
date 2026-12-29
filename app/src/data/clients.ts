@@ -1,3 +1,4 @@
+import type { ClientMeta } from './metaPull';
 import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logActivity } from './activity';
@@ -16,6 +17,8 @@ export interface ClientInput {
   logo?: string | null;
   /** The client's WhatsApp number for approval reminders, as typed. Team only: it never goes on the client link. */
   whatsapp?: string | null;
+  /** The client's Facebook Page and Instagram account, for Pull from Meta. Team only: it never goes on the client link. */
+  meta?: ClientMeta | null;
   archived: boolean;
   legacyCalendars: LegacyCalendar[];
 }

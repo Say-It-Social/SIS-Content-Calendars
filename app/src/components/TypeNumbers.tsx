@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Modal from './Modal';
+import MetaFill from './MetaFill';
+import { picFile, type MetaPull } from '../data/metaPull';
 import { toNum } from '../data/metaImport';
 import {
   fmtMonth, fmtPeriod, isDecimal, isPercent, loadReport, MAX_REELS, periodOf, reelKey, reelPicture, saveTyped, TOP_LISTS, topList,
@@ -56,6 +58,8 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
   const [lists, setLists] = useState<Record<string, ListRows>>({});
   const [reels, setReels] = useState<ReelRow[] | null>(null);
   const [picErr, setPicErr] = useState('');
+  // Boxes the last Fill from Meta filled, and why Meta left others empty.
+  const [fromMeta, setFromMeta] = useState<{ keys: Set<string>; empty: Record<string, string>; notes: string[]; reels: number } | null>(null);
 
   useEffect(() => {
     if (!cid) { setData(null); return; }
@@ -73,7 +77,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
     const per = periodOf(had);
     setRange(per ? { mode: 'other', from: per.from, to: per.to } : { mode: 'month', from: '', to: '' });
     setLists(p === 'ig' ? Object.fromEntries(TOP_LISTS.map(([k]) => [`${p}_${k}`, listOf(had, `${p}_${k}`)])) : {});
-    setReels(null); setPicErr('');
+    setReels(null); setPicErr(''); setFromMeta(null);
   }, [cid, month, p, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, read(v, isDecimal(k))])), [vals]);
   const bad = Object.entries(parsed).filter(([, v]) => v === 'bad').map(([k]) => k);
@@ -100,6 +104,28 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
   const client = clients.find((c) => c.id === cid);
 
   const switchPlatform = (next: TypedPlatform) => { if (next !== p) { setP(next); setVals({}); } };
+  /** Puts what Meta sent into the boxes. Boxes Meta had nothing for keep what was typed. Nothing is saved yet. */
+  const applyMeta = async (pull: MetaPull) => {
+    const next = { ...vals };
+    for (const [k, n] of Object.entries(pull.fields)) next[k] = String(n);
+    setVals(next);
+    const nextLists = { ...lists };
+    for (const [key] of TOP_LISTS) {
+      const k = `${p}_${key}`;
+      if (typeof pull.text[k] === 'string') nextLists[k] = listOf({ [k]: pull.text[k] }, k);
+    }
+    setLists(nextLists);
+    if (pull.text.period_from && pull.text.period_to) setRange({ mode: 'other', from: pull.text.period_from, to: pull.text.period_to });
+    else setRange({ mode: 'month', from: '', to: '' });
+    if (pull.reels.length) {
+      const rows = await Promise.all(pull.reels.map(async (r) => ({
+        pic: r.pic ? await reelPicture(await picFile(r.pic)).catch(() => '') : '', views: String(r.views || ''), link: r.link ?? '',
+      })));
+      setReels(rows);
+    }
+    setFromMeta({ keys: new Set([...Object.keys(pull.fields), ...Object.keys(pull.text)]), empty: pull.empty, notes: pull.notes, reels: pull.reels.length });
+  };
+  const labelOf = (k: string) => groups.flatMap((g) => g.fields).find(([f]) => f === k)?.[1] ?? k;
   const save = async () => {
     if (!cid || !count || blockers) return;
     setBusy(true); setErr('');
@@ -122,7 +148,7 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
           const now = +(had?.[k] ?? 0) || 0; const v = parsed[k];
           return (
             <label key={k} className="field tn-field">
-              <span>{label}{note && <span className="tn-note"> · {note}</span>}</span>
+              <span>{label}{note && <span className="tn-note"> · {note}</span>}{fromMeta?.keys.has(k) && <span className="mf-tag">Meta</span>}</span>
               <input className={`input${v === 'bad' ? ' tn-bad' : ''}`} inputMode="decimal" autoComplete="off" value={vals[k] ?? ''}
                 aria-invalid={v === 'bad'}
                 onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
@@ -172,6 +198,19 @@ export default function TypeNumbers({ me, clients, cid: startCid, report, platfo
               {had ? `${fmtMonth(month)} already has numbers. ` : `${fmtMonth(month)} is a new month for ${client?.name}. `}
               Only the boxes you fill in are saved. Leave a box empty to keep what's there, or type 0 to clear it.
             </p>
+            {meta && client && <MetaFill me={me} client={client} month={month} p={p} onFilled={applyMeta} />}
+            {fromMeta && (
+              <div className="mf-done small" role="status">
+                <strong>Filled {fromMeta.keys.size + (fromMeta.reels ? 1 : 0)} from Meta, marked Meta below. Check them, then press Save.</strong>
+                {fromMeta.notes.map((n) => <span key={n}>{n}</span>)}
+                {Object.keys(fromMeta.empty).length > 0 && (
+                  <details>
+                    <summary>{Object.keys(fromMeta.empty).length} boxes Meta can't fill</summary>
+                    <ul>{Object.entries(fromMeta.empty).map(([k, why]) => <li key={k}><strong>{labelOf(k)}:</strong> {why}</li>)}</ul>
+                  </details>
+                )}
+              </div>
+            )}
             <fieldset className="stack tn-group">
               <legend>Dates these numbers cover</legend>
               <div className="tn-radio small" role="radiogroup">

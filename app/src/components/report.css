@@ -229,3 +229,12 @@
   .hero-tile b { font-size: 24px; line-height: 30px; }
 }
 @media print { .hero { break-inside: avoid; } }
+
+/* Fill from Meta, at the top of Type numbers */
+.mf { padding: 12px 14px; background: var(--cloud); border: 1px solid var(--line); box-shadow: none; }
+.mf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.mf-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 18px;
+  background: var(--teal-soft); color: var(--teal-text); vertical-align: 1px; }
+.mf-done { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--good-tint); }
+.mf-done ul { margin: 6px 0 0; padding-left: 18px; }
+.mf-done summary { cursor: pointer; font-weight: 600; }
