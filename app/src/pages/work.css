@@ -293,6 +293,6 @@ body.resizing-panel { cursor: col-resize; -webkit-user-select: none; user-select
 .act-text .act-client { display: inline-flex; vertical-align: middle; margin-left: 8px; font-size: 12px; }
 .act-time { font-size: 12px; color: var(--muted); white-space: nowrap; padding-top: 1px; }
 @media (max-width: 820px) {
-  .act-row { grid-template-columns: 26px 1fr; }
+  .act-row { grid-template-columns: 26px 1fr; row-gap: 2px; }
   .act-time { grid-column: 2; padding-top: 0; }
 }
