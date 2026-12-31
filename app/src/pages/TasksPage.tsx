@@ -13,10 +13,11 @@ import type { Member } from '../data/members';
 import Modal from '../components/Modal';
 import TaskForm from '../components/TaskForm';
 import TaskSource from '../components/TaskSource';
+import { RecentActivity, TaskHistory } from '../components/TaskActivity';
 import './calendar.css';
 import './work.css';
 
-type View = 'board' | 'list' | 'month';
+type View = 'board' | 'list' | 'month' | 'activity';
 type Quick = 'open' | 'overdue' | 'today' | 'week' | 'donemonth' | '';
 
 const blank = (me: string): TaskInput => ({ title: '', client: '', assignees: me ? [me] : [], due: '', priority: 'medium', status: 'todo', desc: '', recurring: false });
@@ -143,15 +144,15 @@ export default function TasksPage() {
 
       <div className="row between" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div className="tabs" role="tablist" aria-label="View">
-          {(['board', 'list', 'month'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}>{{ board: 'Board', list: 'List', month: 'Month' }[v]}</button>)}
+          {(['board', 'list', 'month', 'activity'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}>{{ board: 'Board', list: 'List', month: 'Month', activity: 'Activity' }[v]}</button>)}
         </div>
-        <div className="seg" aria-label="Whose tasks">
+        {view !== 'activity' && <div className="seg" aria-label="Whose tasks">
           <button aria-pressed={scope === 'mine'} disabled={!myEmail} title={myEmail ? '' : 'Pick who you are at the bottom of the menu first'} onClick={() => setScope('mine')}>Mine</button>
           <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Everyone</button>
-        </div>
+        </div>}
       </div>
 
-      {view !== 'month' && (
+      {view !== 'month' && view !== 'activity' && (
         <>
           <button className="btn mobile-only mobile-full" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>{showFilters ? 'Hide filters' : 'Filter'}</button>
           {clientChips.length > 1 || f.client ? (
@@ -227,6 +228,11 @@ export default function TasksPage() {
           )}
 
           {view === 'month' && <MonthView tasks={pool} members={members} />}
+
+          {view === 'activity' && (
+            <RecentActivity members={members} clientName={(id) => clientOf(id, cl, prospects)}
+              isLive={(id) => tasks.some((t) => t.id === id)} onOpen={open} />
+          )}
         </div>
 
         {(sel || mode === 'new') && (
@@ -245,9 +251,10 @@ export default function TasksPage() {
                 onSave={async (input) => { const ok = await run(() => updateTask(myEmail, sel, input), (d) => `Saved.${nextNote(d)}`); if (ok) setMode('view'); }} />
             ) : (
               <TaskView task={sel} canEdit={canEdit} members={members} client={clientOf(sel.client, cl, prospects)} clientSlug={clientOf(sel.client, cl, prospects)?.key}
+                clientName={(id) => clientOf(id, cl, prospects)}
                 onEdit={() => setMode('edit')} onMove={(s) => move(sel, s)}
-                onNote={(text) => run(() => addNote(myEmail, sel.id, text))}
-                onDelete={async () => { const ok = await run(() => deleteTask(sel.id), () => 'Task deleted.'); if (ok) close(); }} />
+                onNote={(text) => run(() => addNote(myEmail, sel, text))}
+                onDelete={async () => { const ok = await run(() => deleteTask(myEmail, sel), () => 'Task deleted.'); if (ok) close(); }} />
             )
           ) : null}
           </Modal>
@@ -263,8 +270,8 @@ function Who({ emails, members }: { emails: string[]; members: Member[] }) {
   return <span className="who" title={names.join(', ')} aria-label={names.join(', ')}>{names.slice(0, 3).map((n, i) => <span key={i} className="av">{initials(n)}</span>)}{names.length > 3 && <span className="av">+{names.length - 3}</span>}</span>;
 }
 
-function TaskView({ task, canEdit, members, client, clientSlug, onEdit, onMove, onNote, onDelete }: {
-  task: Task; canEdit: boolean; members: Member[]; client: TaskClientInfo | null; clientSlug?: string; onEdit: () => void;
+function TaskView({ task, canEdit, members, client, clientSlug, clientName, onEdit, onMove, onNote, onDelete }: {
+  task: Task; canEdit: boolean; members: Member[]; client: TaskClientInfo | null; clientSlug?: string; clientName: (id: string) => TaskClientInfo | null; onEdit: () => void;
   onMove: (s: TaskStatus) => void; onNote: (text: string) => Promise<boolean>; onDelete: () => void;
 }) {
   const [note, setNote] = useState('');
@@ -317,6 +324,7 @@ function TaskView({ task, canEdit, members, client, clientSlug, onEdit, onMove, 
           <div><button className="btn" disabled={sending || !note.trim()}>{sending ? 'Adding…' : 'Add note'}</button></div>
         </form>
       )}
+      <TaskHistory task={task} members={members} clientName={clientName} />
       {canEdit && (
         <div className="row between" style={{ flexWrap: 'wrap' }}>
           <button className="btn" onClick={onEdit}>Edit task</button>

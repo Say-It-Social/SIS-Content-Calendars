@@ -2,6 +2,7 @@ import { addDoc, arrayUnion, collection, deleteDoc, deleteField, doc, getDocs, o
 import { db } from '../firebase';
 import type { Client } from './clients';
 import { slugify } from './calendars';
+import { logTaskActivity, type TaskChange } from './activity';
 
 // Tasks keep the fields and formats that tasks.html reads and writes, so both pages work on the same list until switch-over.
 
@@ -166,12 +167,13 @@ export function createdMonth(t: Task): string | null {
 async function spawnNext(by: string, t: Task) {
   if (!t.recurring || t._spawnedFor) return null;
   const next = addDays(t.due, 1);
-  await addDoc(tasksCol, {
+  const ref = await addDoc(tasksCol, {
     title: t.title, client: t.client || '', ...assigneeFields(assigneesOf(t)), due: next, priority: t.priority || 'medium',
     status: 'todo', desc: t.desc || '', recurring: true, notes: [], createdBy: by, createdAt: serverTimestamp(),
     recurringParentId: t.recurringParentId || t.id,
   });
   await updateDoc(doc(tasksCol, t.id), { _spawnedFor: next });
+  await logTaskActivity(by, { taskAction: 'repeated', target: ref.id, title: t.title, client: t.client || '', changes: [{ field: 'due', from: '', to: next }] });
   return next;
 }
 
@@ -181,6 +183,7 @@ export async function createTask(by: string, input: TaskInput) {
   const data: Record<string, unknown> = { ...rest, title: rest.title.trim(), desc: rest.desc.trim(), ...assigneeFields(assignees), notes: [], createdBy: by, createdAt: serverTimestamp() };
   if (input.status === 'done') data.completedAt = new Date().toISOString();
   const ref = await addDoc(tasksCol, data);
+  await logTaskActivity(by, { taskAction: 'created', target: ref.id, title: data.title as string, client: input.client || '' });
   if (input.status === 'done') return spawnNext(by, { ...(data as unknown as Task), id: ref.id });
   return null;
 }
@@ -198,14 +201,39 @@ export async function updateTask(by: string, before: Task, patch: Partial<TaskIn
   const finishing = patch.status === 'done' && before.status !== 'done';
   if (finishing) data.completedAt = new Date().toISOString();
   await updateDoc(doc(tasksCol, before.id), data);
+  const changes = taskChanges(before, { ...patch, ...(typeof data.title === 'string' ? { title: data.title } : {}), ...(typeof data.desc === 'string' ? { desc: data.desc } : {}) });
+  const onlyStatus = changes.length === 1 && changes[0]!.field === 'status';
+  await logTaskActivity(by, { taskAction: onlyStatus ? 'moved' : 'changed', target: before.id, title: (data.title as string | undefined) ?? before.title, client: (data.client as string | undefined) ?? before.client ?? '', changes });
   return finishing ? spawnNext(by, { ...before, ...(data as Partial<Task>) }) : null;
 }
 
-export const deleteTask = (id: string) => deleteDoc(doc(tasksCol, id));
+/** What a save changed, field by field, as it reads before and after. */
+export function taskChanges(before: Task, patch: Partial<TaskInput>): TaskChange[] {
+  const out: TaskChange[] = [];
+  const add = (field: TaskChange['field'], from: string, to: string) => { if (from !== to) out.push({ field, from, to }); };
+  if (patch.title !== undefined) add('title', before.title ?? '', patch.title);
+  if (patch.client !== undefined) add('client', before.client ?? '', patch.client);
+  if (patch.assignees) add('assignees', assigneesOf(before).join(','), [...new Set(patch.assignees.filter(Boolean))].join(','));
+  if (patch.due !== undefined) add('due', before.due ?? '', patch.due);
+  if (patch.priority !== undefined) add('priority', before.priority ?? '', patch.priority);
+  if (patch.status !== undefined) add('status', before.status ?? '', patch.status);
+  // Details can be long, so only the fact that they changed is kept.
+  if (patch.desc !== undefined && (before.desc ?? '').trim() !== patch.desc.trim()) out.push({ field: 'desc', from: '', to: '' });
+  if (patch.recurring !== undefined) add('recurring', before.recurring ? 'yes' : 'no', patch.recurring ? 'yes' : 'no');
+  if (LINK_KEYS.some((k) => k in patch && (patch[k] || '') !== (before[k] || ''))) add('link', before.postTitle || (before.postCid ? 'a calendar post' : ''), patch.postTitle || (patch.postCid ? 'a calendar post' : ''));
+  return out;
+}
 
-export async function addNote(by: string, id: string, text: string) {
+export async function deleteTask(by: string, t: Task) {
+  await deleteDoc(doc(tasksCol, t.id));
+  await logTaskActivity(by, { taskAction: 'deleted', target: t.id, title: t.title, client: t.client || '' });
+}
+
+export async function addNote(by: string, t: Task, text: string) {
   const note: Note = { author: by, text: text.trim(), ts: new Date().toISOString() };
-  await updateDoc(doc(tasksCol, id), { notes: arrayUnion(note) });
+  await updateDoc(doc(tasksCol, t.id), { notes: arrayUnion(note) });
+  const short = note.text.length > 80 ? `${note.text.slice(0, 77)}…` : note.text;
+  await logTaskActivity(by, { taskAction: 'noted', target: t.id, title: t.title, client: t.client || '', note: short });
 }
 
 /**
