@@ -373,7 +373,7 @@ export default function CalendarPage() {
           {shownView === 'report' && <ClientReport slug={slug} name={client?.name ?? campaign.title} canEdit={canEdit} />}
           {shownView !== 'report' && filtered.length === 0 && <div className="card empty muted">{items.length ? 'No posts match these filters.' : 'No posts yet. Add the first one, or paste rows from a spreadsheet.'}</div>}
           {shownView === 'month' && filtered.length > 0 && <MonthCalendar items={filtered.map((i) => ({ ...i, status: i.effStatus, flag: flagOf(i.id), extra: !!i.extra, kind: i.kind }))} shoots={campaign.shoots} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} onMove={canEdit ? moveTo : undefined}
-            onAddOn={canEdit ? (date, what) => (what === 'shoot' ? setShootForm({ date }) : what === 'extra' ? setAddingExtra({ date }) : void addOne(date)) : undefined} renderShoot={shootModal} />}
+            onAddOn={canEdit ? (date, what) => (what === 'shoot' ? setShootForm({ date }) : what === 'extra' ? setAddingExtra({ date }) : void addOne(date)) : undefined} renderShoot={shootModal} festivals />}
           {shownView === 'list' && filtered.length > 0 && <ListView items={filtered} notes={campaign.groupNotes ?? {}} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
           {shownView === 'board' && filtered.length > 0 && <BoardView items={filtered} selected={selected} onPick={(id) => { setSelected(id); setEditing(false); }} />}
         </div>

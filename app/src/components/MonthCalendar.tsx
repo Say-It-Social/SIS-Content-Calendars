@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type R
 import { formatLabel, statusInfo, type Shoot, type Status } from '../data/calendars';
 import { priorityLabel, shootDate, ShootPopup } from './ShootDays';
 import Modal from './Modal';
+import { festivalsOn } from '../data/festivals';
+import '../pages/festivals.css';
 
 /** What a day cell needs to show a post. The team's posts and the client's published copy both fit. */
 export interface MonthItem {
@@ -21,7 +23,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const chipLabel = (i: MonthItem) => (i.extra ? `Extra · ${formatLabel(i.format)}` : formatLabel(i.format));
 
 /** A month grid with arrows between months, and the posts with no date listed under it. */
-export default function MonthCalendar({ items, selected, onPick, label = (s) => statusInfo(s).label, shoots = [], onMove, onAddOn, renderShoot }: {
+export default function MonthCalendar({ items, selected, onPick, label = (s) => statusInfo(s).label, shoots = [], onMove, onAddOn, renderShoot, festivals = false }: {
   items: MonthItem[]; selected: string | null; onPick: (id: string) => void; label?: (s: Status) => string; shoots?: Shoot[];
   /** When given, the team can drag a post onto another day to move it there. */
   onMove?: (id: string, date: string) => void;
@@ -29,6 +31,8 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
   onAddOn?: (date: string, what: 'post' | 'extra' | 'shoot') => void;
   /** When given, draws the shoot day's pop-up in place of the plain one (the team's has tasks). */
   renderShoot?: (s: Shoot, close: () => void) => ReactNode;
+  /** Names the festivals on each day. For the team only: the client's link leaves them out. */
+  festivals?: boolean;
 }) {
   const months = [...new Set([...items.filter((i) => i.date).map((i) => i.date!.slice(0, 7)), ...shoots.map((s) => s.date.slice(0, 7))])].sort();
   const [idx, setIdx] = useState(0);
@@ -64,7 +68,7 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
           <p className="small muted drag-hint no-print">{onMove ? 'Tap a day to see everything on it. Drag a post onto another day to move it; on a phone, press and hold the post first.' : 'Tap a day to see everything on it.'}</p>
           <MonthGrid month={month} items={items.filter((i) => i.date?.startsWith(month))} selected={selected} label={label}
             shoots={shoots.filter((s) => s.date.startsWith(month))} onShoot={(s) => (narrowScreen() ? openDay(s.date) : setShoot(s))} chipDrag={chipDrag} over={drag.over}
-            onPickPost={pickInGrid} onDay={openDay} />
+            onPickPost={pickInGrid} onDay={openDay} festivals={festivals} />
         </div>
       )}
       {drag.dragging && (
@@ -73,7 +77,7 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
         </div>
       )}
       {shoot && (renderShoot ? renderShoot(shoot, () => setShoot(null)) : <ShootPopup shoot={shoot} onClose={() => setShoot(null)} />)}
-      {day && <DayView date={day} items={items.filter((i) => i.date === day)} shoots={shoots.filter((s) => s.date === day)} label={label}
+      {day && <DayView date={day} items={items.filter((i) => i.date === day)} shoots={shoots.filter((s) => s.date === day)} label={label} festivals={festivals}
         onClose={() => setDay(null)}
         onPick={(id) => { backTo.current = day; setDay(null); onPick(id); }}
         onShoot={(s) => { backTo.current = day; setDay(null); setShoot(s); }}
@@ -96,9 +100,9 @@ export default function MonthCalendar({ items, selected, onPick, label = (s) => 
   );
 }
 
-function MonthGrid({ month, items, selected, onPickPost: onPick, label, shoots, onShoot, chipDrag, over, onDay }: {
+function MonthGrid({ month, items, selected, onPickPost: onPick, label, shoots, onShoot, chipDrag, over, onDay, festivals }: {
   month: string; items: MonthItem[]; selected: string | null; onPickPost: (id: string) => void; label: (s: Status) => string; shoots: Shoot[]; onShoot: (s: Shoot) => void;
-  chipDrag: (i: MonthItem) => object; over: string | null; onDay: (date: string) => void;
+  chipDrag: (i: MonthItem) => object; over: string | null; onDay: (date: string) => void; festivals: boolean;
 }) {
   const first = new Date(month + '-01T00:00:00');
   const lead = (first.getDay() + 6) % 7; // Monday first
@@ -114,10 +118,12 @@ function MonthGrid({ month, items, selected, onPickPost: onPick, label, shoots, 
         const date = `${month}-${String(n).padStart(2, '0')}`;
         const here = items.filter((i) => i.date === date);
         const shootsHere = shoots.filter((s) => s.date === date);
+        const fests = festivals ? festivalsOn(date) : [];
         return (
           <div key={k} data-date={date} onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) onDay(date); }} className={`cell${date === today ? ' today' : ''}${over === date ? ' drop-here' : ''}${shootsHere.length ? ` shoot-day pr-${shootsHere.some((s) => s.priority === 'essential') ? 'essential' : 'optional'}` : ''}`}>
             <button className="cell-num" onClick={() => onDay(date)}
-              aria-label={`${shootDate(date, true)}: ${here.length ? plural(here.length, 'item', 'items') : 'nothing planned'}${shootsHere.length ? ', shoot day' : ''}. Open the day`}>{n}</button>
+              aria-label={`${shootDate(date, true)}: ${here.length ? plural(here.length, 'item', 'items') : 'nothing planned'}${shootsHere.length ? ', shoot day' : ''}${fests.length ? `, ${fests.map((f) => f.name).join(', ')}` : ''}. Open the day`}>{n}</button>
+            {fests.map((f) => <span key={f.name} className={`fv-chip k-${f.kind}`} title={f.name}>{f.name}</span>)}
             {shootsHere.map((s) => (
               <button key={s.title} className={`chip-shoot pr-${s.priority}`} onClick={() => onShoot(s)} aria-label={`Shoot day, ${priorityLabel(s.priority)}: ${s.title}`}>
                 <strong>Shoot · {priorityLabel(s.priority)}</strong><span className="chip-title">{s.title}</span>
@@ -138,8 +144,8 @@ function MonthGrid({ month, items, selected, onPickPost: onPick, label, shoots, 
 }
 
 /** Everything on one day: the shoot, then posts, Reels and Stories, each opening its own details. */
-function DayView({ date, items, shoots, label, onClose, onPick, onShoot, onAdd }: {
-  date: string; items: MonthItem[]; shoots: Shoot[]; label: (s: Status) => string; onClose: () => void;
+function DayView({ date, items, shoots, label, onClose, onPick, onShoot, onAdd, festivals }: {
+  date: string; items: MonthItem[]; shoots: Shoot[]; label: (s: Status) => string; onClose: () => void; festivals: boolean;
   onPick: (id: string) => void; onShoot: (s: Shoot) => void; onAdd?: (what: 'post' | 'extra' | 'shoot') => void;
 }) {
   const groups = [
@@ -147,6 +153,7 @@ function DayView({ date, items, shoots, label, onClose, onPick, onShoot, onAdd }
     { name: 'Reels and videos', one: 'Reel', many: 'Reels', list: items.filter(isReel) },
     { name: 'Stories', one: 'Story', many: 'Stories', list: items.filter(isStory) },
   ].filter((g) => g.list.length);
+  const fests = festivals ? festivalsOn(date) : [];
   const summary = groups.map((g) => plural(g.list.length, g.one, g.many)).join(', ');
   return (
     <Modal title={shootDate(date, true)} onClose={onClose}
@@ -159,6 +166,7 @@ function DayView({ date, items, shoots, label, onClose, onPick, onShoot, onAdd }
       ) : undefined}>
       <div className="stack day-view" style={{ gap: 14 }}>
         <p className="muted" style={{ margin: 0 }}>{summary || 'Nothing planned on this day yet.'}</p>
+        {fests.length > 0 && <div className="row" style={{ gap: 6 }}>{fests.map((f) => <span key={f.name} className={`pill fv-pill k-${f.kind}`}>{f.name}</span>)}</div>}
         {shoots.length > 0 && (
           <section className="stack" style={{ gap: 6 }}>
             <h3 className="day-group">Shoot</h3>

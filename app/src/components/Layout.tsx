@@ -41,6 +41,7 @@ export default function Layout() {
           <NavLink to="/tasks" className="side-link" title="Tasks"><Icon name="tasks" /><span className="side-label">Tasks</span></NavLink>
           {(member.role === 'admin' || member.leads) && <NavLink to="/leads" className="side-link" title="Leads"><Icon name="leads" /><span className="side-label">Leads</span></NavLink>}
           <NavLink to="/briefs" className="side-link" title="Briefs"><Icon name="briefs" /><span className="side-label">Briefs</span></NavLink>
+          <NavLink to="/festivals" className="side-link" title="Festivals"><Icon name="festival" /><span className="side-label">Festivals</span></NavLink>
           <NavLink to="/leaves" className="side-link" title="Leaves"><Icon name="leave" /><span className="side-label">Leaves</span></NavLink>
           <NavLink to="/reports" className="side-link" title="Reports"><Icon name="reports" /><span className="side-label">Reports</span></NavLink>
           <NavLink to="/dashboard" className="side-link" title="Dashboard"><Icon name="dashboard" /><span className="side-label">Dashboard</span></NavLink>
