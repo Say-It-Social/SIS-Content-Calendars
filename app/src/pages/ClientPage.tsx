@@ -6,6 +6,7 @@ import { deleteClient, setArchived, updateClient } from '../data/clients';
 import Modal from '../components/Modal';
 import ClientMark from '../components/ClientMark';
 import ClientForm from '../components/ClientForm';
+import ImportCalendar from '../components/ImportCalendar';
 import { useClient } from '../data/useCalendar';
 import Icon from '../components/Icon';
 import { priorityRank, watchTasks, type Task } from '../data/tasks';
@@ -26,6 +27,7 @@ export default function ClientPage() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [form, setForm] = useState<{ title: string; type: string; month: string; copyFrom: string } | null>(null);
+  const [importing, setImporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -75,7 +77,8 @@ export default function ClientPage() {
         </div>
         {canEdit && <div className="row mobile-full" style={{ gap: 10 }}>
           <button className="btn mobile-full" onClick={() => { setErr(''); setEditing(true); }}>Edit client</button>
-          {!form && <button className="btn btn-primary mobile-full" onClick={() => setForm({ title: '', type: CAMPAIGN_TYPES[0]!.value, month: nextMonth(), copyFrom: '' })}>New calendar</button>}
+          {!form && !importing && <button className="btn mobile-full" onClick={() => setImporting(true)}>Import a calendar file</button>}
+          {!form && !importing && <button className="btn btn-primary mobile-full" onClick={() => setForm({ title: '', type: CAMPAIGN_TYPES[0]!.value, month: nextMonth(), copyFrom: '' })}>New calendar</button>}
         </div>}
       </div>
       {client.archived && <div className="card small" style={{ background: 'var(--sun-tint)' }}>{client.name} is archived, so it's hidden from the client list. Use Edit client to restore it.</div>}
@@ -129,6 +132,9 @@ export default function ClientPage() {
         </Modal>
       )}
       {err && !editing && !calEdit && <div className="error" role="alert">{err}</div>}
+
+      {importing && canEdit && <ImportCalendar me={me} client={slug} clientName={client.name} existing={cals}
+        onCancel={() => setImporting(false)} onDone={(id) => { setImporting(false); nav(`/clients/${slug}/${id}`); }} />}
 
       {form && (
         <div className="card stack">
