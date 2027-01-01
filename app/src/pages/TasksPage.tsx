@@ -12,6 +12,7 @@ import { DueChip, PriorityBadge, StagePill, TaskClient, taskTone, type TaskClien
 import type { Member } from '../data/members';
 import Modal from '../components/Modal';
 import TaskForm from '../components/TaskForm';
+import ImportTasks from '../components/ImportTasks';
 import TaskSource from '../components/TaskSource';
 import { RecentActivity, TaskHistory } from '../components/TaskActivity';
 import './calendar.css';
@@ -46,6 +47,7 @@ export default function TasksPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [mode, setMode] = useState<'view' | 'edit' | 'new'>('view');
+  const [importing, setImporting] = useState(false);
 
   // Opened from a calendar post: /tasks?task=<id> shows that task straight away.
   const askedTask = params.get('task');
@@ -133,7 +135,10 @@ export default function TasksPage() {
     <>
       <div className="work-head">
         <div><h1>Tasks</h1><p className="muted" style={{ margin: '4px 0 0' }}>{scope === 'mine' ? `Tasks for ${member.name || 'you'}` : 'Everyone\'s tasks'}</p></div>
-        {canEdit && <button className="btn btn-primary" onClick={() => { setSelected(null); setMode('new'); }}>New task</button>}
+        {canEdit && <div className="row" style={{ gap: 8 }}>
+          <button className="btn" onClick={() => setImporting(true)}>Import tasks</button>
+          <button className="btn btn-primary" onClick={() => { setSelected(null); setMode('new'); }}>New task</button>
+        </div>}
       </div>
       {err && <div className="error" role="alert">{err}</div>}
       {toast && <div className="notice" role="status">{toast}</div>}
@@ -234,6 +239,14 @@ export default function TasksPage() {
               isLive={(id) => tasks.some((t) => t.id === id)} onOpen={open} />
           )}
         </div>
+
+        {importing && (
+          <Modal title="Import tasks" onClose={() => setImporting(false)}>
+            <ImportTasks me={myEmail} opts={opts} tasks={tasks ?? []} members={members} people={people}
+              onCancel={() => setImporting(false)}
+              onDone={(n) => { setImporting(false); setScope('all'); setToast(`${n === 1 ? '1 task' : `${n} tasks`} added.`); }} />
+          </Modal>
+        )}
 
         {(sel || mode === 'new') && (
           <Modal title={mode === 'new' ? 'New task' : mode === 'edit' ? 'Edit task' : sel?.title || 'Untitled task'} onClose={close} wide={mode === 'view' && !!sel?.postCid}>
