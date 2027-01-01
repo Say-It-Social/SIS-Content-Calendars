@@ -5,11 +5,12 @@ import { useMembers } from '../data/useCalendar';
 import { initials, personName, sameEmail } from '../data/people';
 import { addDays, todayStr } from '../data/tasks';
 import {
-  addApprovedLeave, addHoliday, cancelLeave, datesBetween, daysTaken, decideLeave, deleteLeave, fmtDays, isSunday, leaveDays,
+  addApprovedLeave, addHoliday, addHolidays, cancelLeave, datesBetween, daysTaken, decideLeave, deleteLeave, fmtDays, isSunday, leaveDays,
   leaveStatusLabel, leaveTypeLabel, LEAVE_TYPES, removeHoliday, requestLeave, useLeaves, type Leave,
 } from '../data/leaves';
 import { LeaveDetail, LeaveForm, leaveWhen } from '../components/LeaveParts';
 import Modal from '../components/Modal';
+import { BANK_HOLIDAYS } from '../data/bankHolidays';
 import '../pages/work.css';
 import './leaves.css';
 
@@ -49,6 +50,41 @@ function HolidayForm({ onSave, onClose }: { onSave: (date: string, name: string)
   );
 }
 
+/** Shows the year's bank holidays for Ahmedabad and adds the ones not on the hub yet, in one press. */
+function BankHolidays({ year, have, onAdd, onClose }: { year: number; have: Set<string>; onAdd: () => Promise<void>; onClose: () => void }) {
+  const list = BANK_HOLIDAYS[year] ?? [];
+  const todo = list.filter((h) => !have.has(h.date));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const add = async () => {
+    setErr(''); setBusy(true);
+    try { await onAdd(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); }
+  };
+  return (
+    <Modal title={`Bank holidays in ${year}`} onClose={() => { if (!busy) onClose(); }}
+      footer={<>
+        <button className="btn btn-primary" disabled={busy || !todo.length} onClick={() => void add()}>{busy ? 'Adding…' : todo.length ? `Add ${todo.length} office holiday${todo.length === 1 ? '' : 's'}` : 'All added already'}</button>
+        <button className="btn" disabled={busy} onClick={onClose}>Cancel</button>
+      </>}>
+      <div className="stack" style={{ gap: 10 }}>
+        <p className="small muted" style={{ margin: 0 }}>
+          From the Reserve Bank of India's {year} list for Ahmedabad. Banks' second and fourth Saturdays and the 1 April accounts closing are left out.
+          Eid and Muharram depend on the moon and can move by a day.
+        </p>
+        <div className="lv-rows">
+          {list.map((h) => (
+            <div key={h.date} className="lv-hrow">
+              <span><b>{longDay(h.date)}</b> · {h.name}</span>
+              {have.has(h.date) && <span className="small muted">Already added</span>}
+            </div>
+          ))}
+        </div>
+        {err && <div className="error" role="alert">{err}</div>}
+      </div>
+    </Modal>
+  );
+}
+
 /**
  * Team leave: anyone asks for leave, the admin approves or declines it, and everyone sees who is off on a
  * month calendar. Also the days each person has taken this year, and the office holidays.
@@ -64,7 +100,7 @@ export default function LeavesPage() {
   const [month, setMonth] = useState(() => (params.get('day') ?? today).slice(0, 7));
   const [year, setYear] = useState(() => Number(today.slice(0, 4)));
   const [who, setWho] = useState('');
-  const [form, setForm] = useState<'ask' | 'someone' | 'holiday' | null>(null);
+  const [form, setForm] = useState<'ask' | 'someone' | 'holiday' | 'bank' | null>(null);
   const [ok, setOk] = useState('');
   const [err, setErr] = useState('');
   const openId = params.get('leave');
@@ -202,7 +238,10 @@ export default function LeavesPage() {
         </section>
 
         <section className="card stack">
-          <h2 style={{ fontSize: 18 }}>Office holidays in {year}</h2>
+          <div className="row between">
+            <h2 style={{ fontSize: 18 }}>Office holidays in {year}</h2>
+            {isAdmin && BANK_HOLIDAYS[year] && <button className="btn-link small" onClick={() => setForm('bank')}>Add {year} bank holidays</button>}
+          </div>
           {hols.filter((h) => h.date.startsWith(`${year}-`)).length ? (
             <div className="lv-rows">
               {hols.filter((h) => h.date.startsWith(`${year}-`)).map((h) => (
@@ -244,6 +283,10 @@ export default function LeavesPage() {
       )}
       {form === 'holiday' && (
         <HolidayForm onClose={() => setForm(null)} onSave={async (d, n) => { await run(() => addHoliday(me, d, n), `Added ${n.trim()} as an office holiday.`); setForm(null); }} />
+      )}
+      {form === 'bank' && (
+        <BankHolidays year={year} have={new Set(hols.map((h) => h.date))} onClose={() => setForm(null)}
+          onAdd={async () => { let n = 0; await run(async () => { n = await addHolidays(me, BANK_HOLIDAYS[year] ?? [], hols); }, ''); setOk(`Added ${n} bank holiday${n === 1 ? '' : 's'} as office holidays.`); setForm(null); }} />
       )}
       {open && (
         <LeaveDetail leave={open} holidays={hols} members={members} me={me} isAdmin={isAdmin} onClose={() => setParam('leave', null)}

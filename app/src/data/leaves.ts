@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, type Timestamp } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from '../firebase';
 import { logActivity } from './activity';
@@ -129,6 +129,18 @@ export async function addHoliday(by: string, date: string, name: string) {
   if (!name.trim()) throw new Error('Give the holiday a name, like "Republic Day".');
   await setDoc(doc(holidaysCol, date), { date, name: name.trim().slice(0, 80), addedBy: memberId(by), addedAt: serverTimestamp() });
   await logActivity(by, 'added an office holiday', date);
+}
+
+/** Adds the given office holidays in one go, leaving out dates that already have one. Returns how many were added. */
+export async function addHolidays(by: string, list: { date: string; name: string }[], existing: Holiday[]) {
+  const have = new Set(existing.map((h) => h.date));
+  const todo = list.filter((h) => ISO.test(h.date) && !have.has(h.date));
+  if (!todo.length) return 0;
+  const batch = writeBatch(db);
+  for (const h of todo) batch.set(doc(holidaysCol, h.date), { date: h.date, name: h.name.slice(0, 80), addedBy: memberId(by), addedAt: serverTimestamp() });
+  await batch.commit();
+  await logActivity(by, `added ${todo.length} office holidays`, todo.map((h) => h.date).join(','));
+  return todo.length;
 }
 
 export async function removeHoliday(by: string, date: string) {
