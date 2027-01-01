@@ -49,8 +49,10 @@ export function ShootPopup({ shoot: s, onClose, children, footer }: { shoot: Sho
  * Adds a shoot day or changes one: the date, what it's for, whether the team must be there, and what to shoot.
  * The last box is for the whole calendar: whether its client link shows the shoot days.
  */
-export function ShootForm({ shoot, date: startDate, onClientLink, published, onSave, onClose }: {
+export function ShootForm({ shoot, date: startDate, onClientLink, published, onSave, onClose, clash }: {
   shoot?: Shoot; date?: string; onClientLink: boolean; published: boolean;
+  /** A warning for the picked date, such as who is on leave then. */
+  clash?: (date: string) => ReactNode;
   onSave: (s: Shoot, onClientLink: boolean) => Promise<void>; onClose: () => void;
 }) {
   const [date, setDate] = useState(shoot?.date ?? startDate ?? '');
@@ -77,6 +79,7 @@ export function ShootForm({ shoot, date: startDate, onClientLink, published, onS
       <form className="stack" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <p className="small muted" style={{ margin: 0 }}>A day the team has to be at the client's place to shoot. It shows on the calendar, on the Today page and on tasks made from it.</p>
         <label className="field">Date<input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} autoFocus={!shoot} /></label>
+        {clash?.(date)}
         <label className="field">What it's for<input className="input" placeholder="For example: Attend Open House" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend style={{ marginBottom: 6 }}>Does the team have to be there?</legend>

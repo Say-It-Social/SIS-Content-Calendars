@@ -116,6 +116,36 @@ service cloud.firestore {
       }
     }
 
+    // Team leave: anyone on the team asks for their own leave, which waits for the admin. The admin
+    // approves or declines it, adds approved leave for anyone, and deletes records. People can cancel
+    // their own leave, and change nothing else about it.
+    function validLeave() {
+      let d = request.resource.data;
+      return d.email is string && d.name is string && d.name.size() <= 120
+        && d.type in ['casual', 'sick', 'earned']
+        && d.from is string && d.to is string && d.from.size() == 10 && d.to.size() == 10 && d.to >= d.from
+        && d.part in ['full', 'morning', 'afternoon'] && (d.part == 'full' || d.from == d.to)
+        && d.reason is string && d.reason.size() <= 500
+        && d.status in ['pending', 'approved', 'declined', 'cancelled'];
+    }
+    match /leaves/{id} {
+      allow read: if isMember();
+      allow create: if validLeave() && (
+        (canWrite() && request.resource.data.email == me() && request.resource.data.createdBy == me()
+          && request.resource.data.status == 'pending')
+        || (isAdmin() && request.resource.data.createdBy == me() && request.resource.data.status == 'approved'));
+      allow update: if (isAdmin() && validLeave())
+        || (canWrite() && resource.data.email == me()
+          && resource.data.status in ['pending', 'approved'] && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledBy', 'cancelledAt']));
+      allow delete: if isAdmin();
+    }
+    // Office holidays: everyone sees them, only the admin adds or removes them.
+    match /holidays/{date} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
     match /activity/{id} {
       allow read: if isMember();
       allow create: if canWrite() && request.resource.data.by == me();

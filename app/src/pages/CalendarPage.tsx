@@ -22,6 +22,7 @@ import { PhotoGrid } from '../components/Photos';
 import { watchPhotos, type Photo } from '../data/photos';
 import { approvals, feedbackTime, watchFeedback, type Feedback } from '../data/feedback';
 import TaskForm from '../components/TaskForm';
+import { LeaveClash } from '../components/LeaveParts';
 import LinkedTasks from '../components/LinkedTasks';
 import { addProspect, clientOptions, createTask, relinkShootTasks, todayStr, watchProspects, watchTasksForCalendar, type Prospect, type Task, type TaskInput } from '../data/tasks';
 import { fmtDay } from '../data/people';
@@ -173,7 +174,8 @@ export default function CalendarPage() {
   };
   const taskForm = (input: TaskInput, onCancel: () => void) => (
     <TaskForm key={`${input.postId ?? input.shootDate}`} initial={input} opts={taskOpts} people={taskPeople} onCancel={onCancel} onSave={saveNewTask}
-      onAddClient={(name) => addProspect(me, name, taskOpts.flatMap((o) => [o.id, o.name]))} />
+      onAddClient={(name) => addProspect(me, name, taskOpts.flatMap((o) => [o.id, o.name]))}
+      clash={(due, who) => <LeaveClash day={due} emails={who} members={members} what="on the due date" />} />
   );
   const saveShoot = async (s: Shoot, onLink: boolean) => {
     const before = shootForm?.shoot;
@@ -197,7 +199,7 @@ export default function CalendarPage() {
   };
   const shootModal = (sh: Shoot, close: () => void) => {
     const done = () => { close(); setNewTask(null); setAskDeleteShoot(false); };
-    if (!canEdit) return <ShootPopup shoot={sh} onClose={done} />;
+    if (!canEdit) return <ShootPopup shoot={sh} onClose={done}><LeaveClash day={sh.date} members={members} what="on the shoot day" /></ShootPopup>;
     return newTask?.shootDate === sh.date ? (
       <Modal title="New task" onClose={done}>
         {err && <div className="error" role="alert" style={{ marginBottom: 8 }}>{err}</div>}
@@ -219,6 +221,7 @@ export default function CalendarPage() {
       )}>
         {err && <div className="error" role="alert">{err}</div>}
         {taskNote && <div className="notice" role="status">{taskNote}</div>}
+        <LeaveClash day={sh.date} members={members} what="on the shoot day" />
         <LinkedTasks tasks={calTasks.filter((t) => t.shootDate === sh.date)} members={members} canEdit={canEdit} onMake={() => setNewTask(taskFromShoot(sh))} />
       </ShootPopup>
     );
@@ -300,6 +303,7 @@ export default function CalendarPage() {
       {shoot && shootModal(shoot, () => setShoot(null))}
       {shootForm && <ShootForm key={shootForm.shoot ? shootForm.shoot.date + shootForm.shoot.title : 'new'} shoot={shootForm.shoot} date={shootForm.date ?? defaultShootDate()}
         onClientLink={campaign.shoots?.length ? !!campaign.shootsOnClientLink : campaign.shootsOnClientLink ?? true} published={!!campaign.publishedTo}
+        clash={(d) => <LeaveClash day={d} members={members} what="on the shoot day" />}
         onSave={saveShoot} onClose={() => { const back = shootForm.shoot; setShootForm(null); if (back && campaign.shoots?.some((x) => sameShoot(x, back))) setShoot(back); }} />}
       {shootNote && <div className="notice row between no-print" role="status"><span className="small">{shootNote}</span><button className="btn-link small" onClick={() => setShootNote('')}>Hide</button></div>}
       {deletedShoot && (

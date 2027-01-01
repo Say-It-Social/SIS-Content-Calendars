@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { GENERAL, PRIORITIES, TASK_STATUSES, type clientOptions, type TaskInput, type TaskStatus } from '../data/tasks';
 import { isNarrow, sameEmail } from '../data/people';
 
 /** The add/edit task form, used on Tasks and from a calendar post's pop-up. */
-export default function TaskForm({ initial, opts, people, onSave, onCancel, onAddClient }: {
+export default function TaskForm({ initial, opts, people, onSave, onCancel, onAddClient, clash }: {
   initial: TaskInput; opts: ReturnType<typeof clientOptions>; people: { email: string; name: string }[];
+  /** A warning for the due date and the people on it, such as who is on leave then. */
+  clash?: (due: string, assignees: string[]) => ReactNode;
   onSave: (t: TaskInput) => Promise<void>; onCancel: () => void; onAddClient: (name: string) => Promise<string>;
 }) {
   const [t, setT] = useState(initial);
@@ -55,6 +57,7 @@ export default function TaskForm({ initial, opts, people, onSave, onCancel, onAd
         <label className="field"><span>Priority</span><select className="input" value={t.priority} onChange={(e) => setT({ ...t, priority: e.target.value as TaskInput['priority'] })}>{PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></label>
         <label className="field"><span>Status</span><select className="input" value={t.status} onChange={(e) => setT({ ...t, status: e.target.value as TaskStatus })}>{TASK_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
       </div>
+      {clash?.(t.due, t.assignees)}
       <label className="field"><span>Details</span><textarea className="input" value={t.desc} onChange={(e) => setT({ ...t, desc: e.target.value })} /></label>
       {(t.postCid || t.shootDate) && (
         <div className="row small" style={{ flexWrap: 'wrap', gap: 8 }}>

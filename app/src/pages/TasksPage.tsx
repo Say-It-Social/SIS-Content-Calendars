@@ -12,6 +12,7 @@ import { DueChip, PriorityBadge, StagePill, TaskClient, taskTone, type TaskClien
 import type { Member } from '../data/members';
 import Modal from '../components/Modal';
 import TaskForm from '../components/TaskForm';
+import { LeaveClash } from '../components/LeaveParts';
 import ImportTasks from '../components/ImportTasks';
 import TaskSource from '../components/TaskSource';
 import { RecentActivity, TaskHistory } from '../components/TaskActivity';
@@ -254,6 +255,7 @@ export default function TasksPage() {
           {mode === 'new' ? (
             <TaskForm initial={blank(myEmail)} opts={opts} people={people} onCancel={close}
               onAddClient={(name) => addProspect(myEmail, name, opts.flatMap((o) => [o.id, o.name]))}
+              clash={(due, who) => <LeaveClash day={due} emails={who} members={members} what="on the due date" />}
               onSave={async (input) => { const ok = await run(() => createTask(myEmail, input), (d) => `Task added.${nextNote(d)}`); if (ok) close(); }} />
           ) : sel ? (
             mode === 'edit' ? (
@@ -261,6 +263,7 @@ export default function TasksPage() {
                 postCid: sel.postCid, postId: sel.postId, postTitle: sel.postTitle, shootDate: sel.shootDate }}
                 opts={opts} people={people} onCancel={() => setMode('view')}
                 onAddClient={(name) => addProspect(myEmail, name, opts.flatMap((o) => [o.id, o.name]))}
+                clash={(due, who) => <LeaveClash day={due} emails={who} members={members} what="on the due date" />}
                 onSave={async (input) => { const ok = await run(() => updateTask(myEmail, sel, input), (d) => `Saved.${nextNote(d)}`); if (ok) setMode('view'); }} />
             ) : (
               <TaskView task={sel} canEdit={canEdit} members={members} client={clientOf(sel.client, cl, prospects)} clientSlug={clientOf(sel.client, cl, prospects)?.key}
@@ -307,6 +310,7 @@ function TaskView({ task, canEdit, members, client, clientSlug, clientName, onEd
         <div><dt className="sec-label">Priority</dt><dd style={{ margin: 0 }}><PriorityBadge priority={task.priority} /></dd></div>
         <div><dt className="sec-label">Who</dt><dd style={{ margin: 0 }}>{assigneesOf(task).map((e) => personName(e, members)).join(', ') || 'No one yet'}</dd></div>
       </dl>
+      {task.status !== 'done' && <LeaveClash day={task.due} emails={assigneesOf(task)} members={members} what="on the due date" />}
       {task.postCid && (
         <div className="small">
           {clientSlug ? (

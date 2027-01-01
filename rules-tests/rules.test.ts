@@ -267,3 +267,53 @@ describe('activity log', () => {
     await assertFails(updateDoc(doc(db, 'activity/a1'), { action: 'z' }));
   });
 });
+
+describe('team leave', () => {
+  beforeEach(async () => {
+    await seed();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'leaves/mine'), leave(MEMBER, 'pending'));
+      await setDoc(doc(ctx.firestore(), 'leaves/theirs'), leave(LEADS, 'pending'));
+    });
+  });
+  const leave = (email: string, status: string, extra: Record<string, unknown> = {}) => ({
+    email, name: email.split('@')[0], type: 'casual', from: '2027-01-12', to: '2027-01-13', part: 'full', reason: 'Family function',
+    status, createdBy: email, ...extra,
+  });
+
+  it('lets team members ask for their own leave, which waits for the admin', async () => {
+    await assertSucceeds(addDoc(collection(as(MEMBER), 'leaves'), leave(MEMBER, 'pending')));
+    await assertFails(addDoc(collection(as(MEMBER), 'leaves'), leave(MEMBER, 'approved')));
+    await assertFails(addDoc(collection(as(MEMBER), 'leaves'), leave(LEADS, 'pending')));
+    await assertFails(addDoc(collection(as(MEMBER), 'leaves'), leave(MEMBER, 'pending', { part: 'morning' })));
+    await assertFails(addDoc(collection(as(MEMBER), 'leaves'), leave(MEMBER, 'pending', { type: 'holiday' })));
+    await assertFails(addDoc(collection(as(MEMBER), 'leaves'), leave(MEMBER, 'pending', { to: '2027-01-01' })));
+    await assertFails(addDoc(collection(as(VIEWER), 'leaves'), leave(VIEWER, 'pending')));
+    await assertFails(addDoc(collection(as(STRANGER), 'leaves'), leave(STRANGER, 'pending')));
+  });
+
+  it('lets people cancel their own leave and nothing else', async () => {
+    await assertFails(updateDoc(doc(as(MEMBER), 'leaves/mine'), { status: 'approved' }));
+    await assertFails(updateDoc(doc(as(MEMBER), 'leaves/mine'), { from: '2027-01-11' }));
+    await assertFails(updateDoc(doc(as(MEMBER), 'leaves/theirs'), { status: 'cancelled', cancelledBy: MEMBER }));
+    await assertFails(deleteDoc(doc(as(MEMBER), 'leaves/mine')));
+    await assertSucceeds(updateDoc(doc(as(MEMBER), 'leaves/mine'), { status: 'cancelled', cancelledBy: MEMBER, cancelledAt: serverTimestamp() }));
+  });
+
+  it('lets the admin approve, decline, add approved leave and delete', async () => {
+    await assertSucceeds(updateDoc(doc(as(ADMIN), 'leaves/mine'), { status: 'approved', decidedBy: ADMIN, decisionNote: '' }));
+    await assertSucceeds(updateDoc(doc(as(ADMIN), 'leaves/theirs'), { status: 'declined', decidedBy: ADMIN }));
+    await assertSucceeds(addDoc(collection(as(ADMIN), 'leaves'), leave(MEMBER, 'approved', { createdBy: ADMIN })));
+    await assertSucceeds(deleteDoc(doc(as(ADMIN), 'leaves/theirs')));
+  });
+
+  it('is read by the team only, and office holidays are set by the admin only', async () => {
+    await assertSucceeds(getDocs(collection(as(VIEWER), 'leaves')));
+    await assertFails(getDocs(collection(anon(), 'leaves')));
+    await assertFails(getDocs(collection(as(STRANGER), 'leaves')));
+    await assertSucceeds(setDoc(doc(as(ADMIN), 'holidays/2027-01-26'), { date: '2027-01-26', name: 'Republic Day', addedBy: ADMIN }));
+    await assertFails(setDoc(doc(as(MEMBER), 'holidays/2027-03-14'), { date: '2027-03-14', name: 'Holi', addedBy: MEMBER }));
+    await assertSucceeds(getDoc(doc(as(MEMBER), 'holidays/2027-01-26')));
+    await assertFails(getDoc(doc(anon(), 'holidays/2027-01-26')));
+  });
+});

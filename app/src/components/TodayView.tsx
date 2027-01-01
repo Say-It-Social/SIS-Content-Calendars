@@ -12,6 +12,8 @@ import StatusPill from './StatusPill';
 import ClientMark from './ClientMark';
 import { DueChip, PriorityBadge, StagePill, TaskClient, taskTone } from './TaskBadges';
 import RemindTeam from './RemindTeam';
+import { joinNames, WhoIsOff } from './LeaveParts';
+import { clashes, onLeave, useLeaves, type Leave } from '../data/leaves';
 import '../pages/calendar.css';
 import '../pages/work.css';
 import '../pages/today.css';
@@ -87,7 +89,7 @@ function ClientGroup({ list, members }: { list: DayItem[]; members: Member[] }) 
   );
 }
 
-function ShootRow({ s, today }: { s: DayShoot; today: string }) {
+function ShootRow({ s, today, off }: { s: DayShoot; today: string; off: string[] }) {
   return (
     <Link to={`/clients/${s.client.id}/${s.campaign.id}`} className="td-row">
       <span className="td-kind k-shoot">Shoot</span>
@@ -98,6 +100,7 @@ function ShootRow({ s, today }: { s: DayShoot; today: string }) {
       <span className="td-tags">
         <span className={`td-flag ${s.shoot.date === today ? 'late' : 'soon'}`}>{relWord(s.shoot.date, today) || shortDay(s.shoot.date)}</span>
         {s.shoot.priority === 'optional' ? <span className="pill">Optional</span> : <span className="pill pill-waiting">Must go</span>}
+        {off.length > 0 && <span className="lv-flag">{joinNames(off)} on leave</span>}
       </span>
     </Link>
   );
@@ -172,6 +175,10 @@ export default function TodayView() {
   const { clients } = useClients();
   const members = useMembers();
   const plan = useDayPlan(clients, day, ahead);
+  const { leaves } = useLeaves();
+  const leaveName = (l: Leave) => (l.name || personName(l.email, members)).split(/\s+/)[0] ?? '';
+  const offOn = (d: string) => onLeave(leaves ?? [], d).map(leaveName);
+  const taskOff = (t: Task) => (t.due ? clashes(leaves ?? [], t.due, assigneesOf(t)).map(leaveName) : []);
   const [prospects, setProspects] = useState<Prospect[]>([]);
   useEffect(() => watchProspects(setProspects, () => setProspects([])), []);
 
@@ -267,9 +274,10 @@ export default function TodayView() {
       </section>
 
       <aside className="stack td-col-side">
+        <WhoIsOff day={day} today={realToday} members={members} />
         <div className="card stack td-side-card">
           <h2 className="td-side-title">Shoot days</h2>
-          {plan.shoots.length ? <div className="td-rows">{[...shootsToday, ...shootsSoon].map((s) => <ShootRow key={`${s.campaign.id}-${s.shoot.date}-${s.shoot.title}`} s={s} today={day} />)}</div>
+          {plan.shoots.length ? <div className="td-rows">{[...shootsToday, ...shootsSoon].map((s) => <ShootRow key={`${s.campaign.id}-${s.shoot.date}-${s.shoot.title}`} s={s} today={day} off={offOn(s.shoot.date)} />)}</div>
             : <p className="small muted" style={{ margin: 0 }}>No shoots {rel ? rel.toLowerCase() : 'that day'} or in the next {ahead} days.</p>}
         </div>
         <div className="card stack td-side-card">
@@ -280,7 +288,7 @@ export default function TodayView() {
                 <Link key={t.id} to={`/tasks?task=${encodeURIComponent(t.id)}`} className={`td-task ${taskTone(t, day)}`}>
                   <TaskClient client={clientOf(t.client, clients ?? [], prospects)} size={20} />
                   <span className="td-title">{t.title}</span>
-                  <span className="row" style={{ gap: 6 }}><PriorityBadge priority={t.priority} quiet={t.priority === 'medium' || t.priority === 'low'} /><StagePill status={t.status} /><DueChip task={t} today={day} short /></span>
+                  <span className="row" style={{ gap: 6 }}><PriorityBadge priority={t.priority} quiet={t.priority === 'medium' || t.priority === 'low'} /><StagePill status={t.status} /><DueChip task={t} today={day} short />{taskOff(t).length > 0 && <span className="lv-flag">{joinNames(taskOff(t))} on leave</span>}</span>
                   <People emails={assigneesOf(t)} members={members} />
                 </Link>
               ))}
