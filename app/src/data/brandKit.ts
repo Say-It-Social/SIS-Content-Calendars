@@ -30,6 +30,8 @@ export interface Asset {
   /** A day (2026-12-19) or month (2026-12), if it has one. */
   date: string;
   platform: string;
+  /** For a colour: primary, secondary or neutral ('' for older colours added before groups). */
+  group?: string;
   /** The uploaded file, if there is one. Its contents are in asset_files. */
   file?: AssetFile | null;
   /** A small preview picture of the uploaded file. */
@@ -65,11 +67,20 @@ export async function saveNotes(by: string, client: string, text: string) {
   await logActivity(by, 'changed brand notes', client);
 }
 
-export type AssetInput = Pick<Asset, 'kind' | 'label' | 'value' | 'note' | 'date' | 'platform'>;
+export type AssetInput = Pick<Asset, 'kind' | 'label' | 'value' | 'note' | 'date' | 'platform'> & { group?: string };
+
+/** The colour groups, in the order the brand kit shows them. */
+export const COLOR_GROUPS = [
+  { key: 'primary', one: 'Primary', title: 'Primary colours' },
+  { key: 'secondary', one: 'Secondary', title: 'Secondary colours' },
+  { key: 'neutral', one: 'Neutral', title: 'Neutrals' },
+] as const;
+export const groupRank = (g?: string) => { const i = COLOR_GROUPS.findIndex((x) => x.key === g); return i < 0 ? COLOR_GROUPS.length : i; };
 
 const clean = (a: AssetInput): AssetInput => ({
   kind: a.kind, label: a.label.trim().slice(0, 120), value: a.value.trim().slice(0, 2000),
   note: a.note.trim().slice(0, 2000), date: a.date.trim().slice(0, 10), platform: a.platform.trim().slice(0, 60),
+  group: a.kind === 'color' && COLOR_GROUPS.some((g) => g.key === a.group) ? a.group : '',
 });
 
 export const HEX = /^#[0-9a-f]{6}$/i;

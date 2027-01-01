@@ -10,7 +10,7 @@ import { useClient } from '../data/useCalendar';
 import Icon from '../components/Icon';
 import { priorityRank, watchTasks, type Task } from '../data/tasks';
 import { DueChip, PriorityBadge } from '../components/TaskBadges';
-import { watchAssets, watchNotes, type Asset } from '../data/brandKit';
+import { groupRank, watchAssets, watchNotes, type Asset } from '../data/brandKit';
 import './calendar.css';
 import './brandkit.css';
 
@@ -201,7 +201,7 @@ export default function ClientPage() {
 /** A short look at the client's brand kit, with the way in. */
 function BrandKitCard({ slug, kit, hasNotes }: { slug: string; kit: Asset[] | null; hasNotes: boolean }) {
   const logos = (kit ?? []).filter((a) => a.kind === 'logo' && a.thumb);
-  const colors = (kit ?? []).filter((a) => a.kind === 'color');
+  const colors = (kit ?? []).filter((a) => a.kind === 'color').sort((a, b) => groupRank(a.group) - groupRank(b.group));
   const count = (k: Asset['kind'], one: string, many: string) => { const n = (kit ?? []).filter((a) => a.kind === k).length; return n ? `${n} ${n === 1 ? one : many}` : ''; };
   const parts = [count('guide', 'guidelines file', 'guidelines files'), count('logo', 'logo', 'logos'), count('color', 'colour', 'colours'), count('font', 'font', 'fonts'), count('link', 'footage link', 'footage links'), count('creative', 'past creative', 'past creatives'), hasNotes ? 'notes' : ''].filter(Boolean);
   return (

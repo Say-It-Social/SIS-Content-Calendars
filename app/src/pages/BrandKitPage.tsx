@@ -6,6 +6,7 @@ import {
   addAsset, deleteAsset, inkOn, isWebAddress, MAX_FILE_KB, normalHex, normalUrl, prepareImage, readAssetFile, saveNotes, updateAsset, addGuide, updateGuide, preparePdf, readGuide, MAX_PDF_MB,
   watchAssets, watchNotes, type Asset, type AssetInput, type AssetKind, type BrandNotes, type PreparedFile, type PreparedPdf,
 } from '../data/brandKit';
+import { COLOR_GROUPS } from '../data/brandKit';
 import ClientMark from '../components/ClientMark';
 import Modal from '../components/Modal';
 import Icon from '../components/Icon';
@@ -20,7 +21,7 @@ const KINDS: Record<AssetKind, { title: string; one: string; add: string; empty:
   link: { title: 'Raw footage and folders', one: 'link', add: 'Add a link', empty: 'No links yet. Add Drive folders with raw footage, shoot photos or originals.' },
   creative: { title: 'Past creatives', one: 'creative', add: 'Add a creative', empty: 'No past creatives yet. Add posts and designs that worked well, as a reference.' },
 };
-const blank = (kind: AssetKind): AssetInput => ({ kind, label: '', value: kind === 'color' ? '#' : '', note: '', date: '', platform: '' });
+const blank = (kind: AssetKind): AssetInput => ({ kind, label: '', value: kind === 'color' ? '#' : '', note: '', date: '', platform: '', group: kind === 'color' ? 'primary' : '' });
 const kb = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 const typeName = (mime: string) => ({ 'image/svg+xml': 'SVG', 'image/png': 'PNG', 'image/jpeg': 'JPG', 'image/webp': 'WebP', 'image/gif': 'GIF' }[mime] ?? 'File');
 const fmtDate = (d: string) => {
@@ -29,6 +30,13 @@ const fmtDate = (d: string) => {
   return new Date((day ? d : d + '-01') + 'T00:00:00').toLocaleDateString('en-IN', day ? { day: 'numeric', month: 'short', year: 'numeric' } : { month: 'long', year: 'numeric' });
 };
 const logoBg = (a: Asset, bg: string) => (bg === 'auto' ? (a.file?.light ? 'dark' : 'light') : bg);
+/** Colours in their groups (primary, secondary, neutrals). Colours with no group come last, headed "Other colours" only when other groups are shown. */
+function colorGroups(colors: Asset[]) {
+  const out: { key: string; title: string; items: Asset[] }[] = COLOR_GROUPS.map((g) => ({ key: g.key as string, title: g.title as string, items: colors.filter((c) => c.group === g.key) })).filter((g) => g.items.length);
+  const rest = colors.filter((c) => !COLOR_GROUPS.some((g) => g.key === c.group));
+  if (rest.length) out.push({ key: 'other', title: out.length ? 'Other colours' : '', items: rest });
+  return out;
+}
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
 async function download(client: string, a: Asset) {
@@ -84,7 +92,7 @@ export default function BrandKitPage() {
     setBusy(label); setErr('');
     try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(''); }
   };
-  const open = (a: Asset) => setForm({ id: a.id, input: { kind: a.kind, label: a.label, value: a.value, note: a.note, date: a.date, platform: a.platform }, asset: a });
+  const open = (a: Asset) => setForm({ id: a.id, input: { kind: a.kind, label: a.label, value: a.value, note: a.note, date: a.date, platform: a.platform, group: a.group ?? '' }, asset: a });
   const head = (k: AssetKind, extra?: React.ReactNode) => (
     <div className="row between kit-head">
       <h2 style={{ fontSize: 18 }}>{KINDS[k].title}{of(k).length > 0 && <span className="muted kit-count"> {of(k).length}</span>}</h2>
@@ -153,9 +161,11 @@ export default function BrandKitPage() {
 
       <section className="card stack">
         {head('color', of('color').length > 1 && <button className="btn-link small" onClick={() => copy('all', of('color').map((c) => `${c.label} ${c.value}`).join('\n'))}>{copied === 'all' ? 'Copied all' : 'Copy all codes'}</button>)}
-        {of('color').length ? (
+        {of('color').length ? colorGroups(of('color')).map(({ key, title, items }) => (
+          <div key={key} className="stack" style={{ gap: 8 }}>
+          {title && <div className="sec-label">{title}</div>}
           <div className="kit-colors">
-            {of('color').map((a) => (
+            {items.map((a) => (
               <div key={a.id} className="kit-color">
                 <button type="button" className="kit-swatch" style={{ background: a.value, color: inkOn(a.value) }} onClick={() => copy(a.id, a.value)} aria-label={`Copy ${a.value}`}>
                   <span>{copied === a.id ? 'Copied' : a.value}</span>
@@ -167,7 +177,8 @@ export default function BrandKitPage() {
               </div>
             ))}
           </div>
-        ) : empty('color')}
+          </div>
+        )) : empty('color')}
       </section>
 
       <div className="kit-two">
@@ -320,6 +331,14 @@ function AssetForm({ client, me, initial, onClose }: { client: string; me: strin
                 <input type="color" aria-label="Pick the colour" value={hex || '#000000'} onChange={(e) => setD({ ...d, value: e.target.value.toUpperCase() })} className="kit-picker" />
               </div>
             </label>
+          )}
+          {k === 'color' && (
+            <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend style={{ padding: 0, marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Type</legend>
+              <div className="seg kit-seg" role="radiogroup" aria-label="Colour type">
+                {COLOR_GROUPS.map((g) => <button key={g.key} type="button" role="radio" aria-checked={d.group === g.key} aria-pressed={d.group === g.key} onClick={() => setD({ ...d, group: g.key })}>{g.one}</button>)}
+              </div>
+            </fieldset>
           )}
           {(k === 'link' || k === 'font' || k === 'logo' || k === 'creative') && (
             <label className="field"><span>{{ link: 'Link', font: 'Download link (optional)', logo: 'Link to the original (optional)', creative: file || initial.asset?.thumb ? 'Link to the post (optional)' : 'Link (if no picture)' }[k]}</span>

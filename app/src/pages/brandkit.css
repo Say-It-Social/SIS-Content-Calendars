@@ -74,3 +74,8 @@
   .kit-swatch, .kit-logo, .kit-dots i, .bg-dark, .kit-pdf { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .kit-grid, .kit-colors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Colour type picker in the colour form */
+.kit-seg { display: inline-flex; gap: 2px; background: var(--soft-2); padding: 3px; border-radius: 10px; align-self: flex-start; }
+.kit-seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 8px; font: 600 13px var(--font-body); color: var(--navy); cursor: pointer; min-height: 38px; }
+.kit-seg button[aria-checked='true'] { background: var(--navy); color: var(--white); }
