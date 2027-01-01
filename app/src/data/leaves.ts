@@ -1,9 +1,10 @@
-import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch, type Timestamp } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, type Timestamp } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from '../firebase';
 import { logActivity } from './activity';
 import { memberId } from './members';
 import { addDays } from './tasks';
+import { BANK_HOLIDAYS } from './bankHolidays';
 
 // ── Team leave ──
 // Anyone on the team asks for leave; the admin approves or declines it. Approved leave shows on the Leaves
@@ -44,7 +45,8 @@ export interface Leave {
   decisionNote?: string;
 }
 
-export interface Holiday { id: string; date: string; name: string; addedBy: string }
+/** builtIn: a bank holiday that comes with the hub (see bankHolidays.ts), not one saved in the database. */
+export interface Holiday { id: string; date: string; name: string; addedBy: string; builtIn?: boolean }
 
 const leavesCol = collection(db, 'leaves');
 const holidaysCol = collection(db, 'holidays');
@@ -55,9 +57,18 @@ export function watchLeaves(onChange: (l: Leave[]) => void, onError: (e: Error) 
     .sort((a, b) => a.from.localeCompare(b.from) || a.name.localeCompare(b.name))), onError);
 }
 
+/** The bank holidays that come with the hub, for every year on file. */
+export const BUILT_IN_HOLIDAYS: Holiday[] = Object.values(BANK_HOLIDAYS).flat()
+  .map((h) => ({ id: `bank-${h.date}`, date: h.date, name: h.name, addedBy: '', builtIn: true }));
+
+/** Saved office holidays plus the built-in bank holidays. A saved holiday on the same date wins. */
+export function withBankHolidays(saved: Holiday[]) {
+  const have = new Set(saved.map((h) => h.date));
+  return [...saved, ...BUILT_IN_HOLIDAYS.filter((h) => !have.has(h.date))].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function watchHolidays(onChange: (h: Holiday[]) => void, onError: (e: Error) => void) {
-  return onSnapshot(holidaysCol, (snap) => onChange(snap.docs.map((d) => ({ ...(d.data() as Omit<Holiday, 'id'>), id: d.id }))
-    .sort((a, b) => a.date.localeCompare(b.date))), onError);
+  return onSnapshot(holidaysCol, (snap) => onChange(withBankHolidays(snap.docs.map((d) => ({ ...(d.data() as Omit<Holiday, 'id'>), id: d.id })))), onError);
 }
 
 /** Leave and office holidays, kept up to date. Empty while loading or when they can't be read. */
@@ -66,7 +77,7 @@ export function useLeaves() {
   const [holidays, setHolidays] = useState<Holiday[] | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => watchLeaves(setLeaves, (e) => { setErr(e.message); setLeaves([]); }), []);
-  useEffect(() => watchHolidays(setHolidays, (e) => { setErr(e.message); setHolidays([]); }), []);
+  useEffect(() => watchHolidays(setHolidays, (e) => { setErr(e.message); setHolidays(withBankHolidays([])); }), []);
   return { leaves, holidays, err, loading: leaves === null || holidays === null };
 }
 
@@ -129,18 +140,6 @@ export async function addHoliday(by: string, date: string, name: string) {
   if (!name.trim()) throw new Error('Give the holiday a name, like "Republic Day".');
   await setDoc(doc(holidaysCol, date), { date, name: name.trim().slice(0, 80), addedBy: memberId(by), addedAt: serverTimestamp() });
   await logActivity(by, 'added an office holiday', date);
-}
-
-/** Adds the given office holidays in one go, leaving out dates that already have one. Returns how many were added. */
-export async function addHolidays(by: string, list: { date: string; name: string }[], existing: Holiday[]) {
-  const have = new Set(existing.map((h) => h.date));
-  const todo = list.filter((h) => ISO.test(h.date) && !have.has(h.date));
-  if (!todo.length) return 0;
-  const batch = writeBatch(db);
-  for (const h of todo) batch.set(doc(holidaysCol, h.date), { date: h.date, name: h.name.slice(0, 80), addedBy: memberId(by), addedAt: serverTimestamp() });
-  await batch.commit();
-  await logActivity(by, `added ${todo.length} office holidays`, todo.map((h) => h.date).join(','));
-  return todo.length;
 }
 
 export async function removeHoliday(by: string, date: string) {

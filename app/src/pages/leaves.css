@@ -44,7 +44,7 @@
 .lv-row-main { display: flex; flex-direction: column; min-width: 0; }
 .lv-av { width: 32px; height: 32px; border-radius: 50%; background: var(--teal-soft); color: var(--teal-ink); display: grid; place-items: center; font: 700 12px var(--font-head); }
 .lv-waiting { border-left: 5px solid var(--p-high); }
-.lv-hrow { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--shoot-bg); font-size: 14px; }
+.lv-hrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--shoot-bg); font-size: 14px; }
 
 .lv-clash { padding: 10px 14px; border-radius: var(--radius-sm); background: var(--p-high-tint); color: var(--p-high-ink); font-size: 14px; line-height: 20px; box-shadow: inset 4px 0 0 var(--p-high); }
 .lv-clash .btn-link { margin-left: 4px; }
@@ -61,3 +61,4 @@
   .lv-hol { font-size: 10px; }
   .lv-month { min-width: 0; font-size: 17px; }
 }
+.lv-hrow > :last-child { white-space: nowrap; }
