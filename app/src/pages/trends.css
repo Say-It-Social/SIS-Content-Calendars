@@ -1,0 +1,18 @@
+/* Trends page */
+.tr-file { cursor: pointer; }
+.tr-file:focus-within { outline: 3px solid var(--teal); outline-offset: 2px; }
+.tr-filters { max-width: 560px; }
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 16px; align-items: start; }
+.tr-card { gap: 12px; min-width: 0; }
+.tr-card h2 { font-size: 20px; line-height: 26px; }
+.tr-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tr-ok { background: var(--good-tint); color: var(--good); }
+.tr-wait, .tr-late { background: var(--sun-tint); color: var(--sun-ink); }
+.tr-p { margin: 0; overflow-wrap: anywhere; }
+.tr-links { flex-wrap: wrap; gap: 6px 14px; }
+.tr-idea { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.tr-idea.small { display: block; }
+.tr-brief { width: 100%; box-sizing: border-box; background: var(--soft); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.tr-brief .prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tr-client { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 40px; }
+.tr-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
